@@ -1,4 +1,4 @@
-const CACHE = 'forge-tracker-v42-jarvis';
+const CACHE = 'forge-tracker-v43-jarvis';
 const ASSETS = ['./', './index.html', './photos.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
