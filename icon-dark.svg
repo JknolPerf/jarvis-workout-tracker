@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Forge Workout Tracker">
+  <defs>
+    <!-- DARK-MODE variant of icon.svg (same geometry/composition): tile lifted,
+         glyph brightened, halo strengthened and a crisp mint rim light added so
+         the tile separates from dark browser chrome / dark wallpapers.
+         Selected via media="(prefers-color-scheme: dark)" in index.html. -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#276b82"/>
+      <stop offset="0.5" stop-color="#17465c"/>
+      <stop offset="1" stop-color="#0b2c3e"/>
+    </linearGradient>
+    <!-- Subtle vignette to seat the mark -->
+    <radialGradient id="vig" cx="0.5" cy="0.42" r="0.85">
+      <stop offset="0.62" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.16"/>
+    </radialGradient>
+    <!-- Tight, deliberate glow directly behind the glyph only -->
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2affc4" stop-opacity="0.34"/>
+      <stop offset="0.7" stop-color="#2affc4" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#2affc4" stop-opacity="0"/>
+    </radialGradient>
+    <!-- One mint system: main plates bright, outer plates a step deeper,
+         bar a step deeper again — depth through value, not gloss. -->
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9ffe9"/>
+      <stop offset="0.55" stop-color="#4df2c2"/>
+      <stop offset="1" stop-color="#16cf9f"/>
+    </linearGradient>
+    <linearGradient id="plateOuter" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#74eec9"/>
+      <stop offset="0.55" stop-color="#2ed1a5"/>
+      <stop offset="1" stop-color="#0cad82"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8aeccf"/>
+      <stop offset="1" stop-color="#17b586"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#eafff8"/>
+      <stop offset="0.45" stop-color="#2affc4"/>
+      <stop offset="1" stop-color="#2affc4" stop-opacity="0.35"/>
+    </linearGradient>
+    <filter id="ds" x="-20%" y="-30%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#010b10" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#vig)"/>
+  <ellipse cx="256" cy="256" rx="215" ry="150" fill="url(#halo)"/>
+  <!-- Dumbbell: one continuous bar behind every plate (nothing floats),
+       mirrored plate pairs on a single spacing rhythm (14-unit gaps),
+       consistent corner radii (~30% of plate width), centred on 256,256. -->
+  <g filter="url(#ds)">
+    <rect x="64" y="238" width="384" height="36" rx="18" fill="url(#bar)"/>
+    <rect x="130" y="140" width="54" height="232" rx="16" fill="url(#plate)"/>
+    <rect x="328" y="140" width="54" height="232" rx="16" fill="url(#plate)"/>
+    <rect x="76" y="176" width="40" height="160" rx="12" fill="url(#plateOuter)"/>
+    <rect x="396" y="176" width="40" height="160" rx="12" fill="url(#plateOuter)"/>
+    <!-- Fine top edge light on each plate: 8 units, following the plate top -->
+    <rect x="138" y="148" width="38" height="8" rx="4" fill="#ffffff" opacity="0.40"/>
+    <rect x="336" y="148" width="38" height="8" rx="4" fill="#ffffff" opacity="0.40"/>
+    <rect x="83" y="183" width="26" height="7" rx="3.5" fill="#ffffff" opacity="0.32"/>
+    <rect x="403" y="183" width="26" height="7" rx="3.5" fill="#ffffff" opacity="0.32"/>
+  </g>
+  <rect x="10" y="10" width="492" height="492" rx="102" fill="none" stroke="#2affc4" stroke-width="18" opacity="0.14"/>
+  <rect x="10" y="10" width="492" height="492" rx="102" fill="none" stroke="url(#rim)" stroke-width="7" opacity="0.95"/>
+</svg>
