@@ -1,9 +1,9 @@
-const CACHE = 'forge-tracker-v43-jarvis';
+const CACHE = 'forge-tracker-v44-jarvis';
 const ASSETS = ['./', './index.html', './photos.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null)))) // one missing icon must not fail the whole update.then(() => self.skipWaiting())
   );
 });
 
@@ -28,9 +28,9 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(e.request)
         .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-          return res;
+          // Only cache a good page: a 404/500 must never replace the app offline.
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; }
+          return caches.open(CACHE).then(c => c.match('./index.html')).then(cached => cached || res);
         })
         .catch(() => caches.open(CACHE).then(c => c.match('./index.html')))
     );
