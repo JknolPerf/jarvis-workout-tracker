@@ -1,9 +1,13 @@
-const CACHE = 'forge-tracker-v45-jarvis';
+const CACHE = 'forge-tracker-v46-jarvis';
 const ASSETS = ['./', './index.html', './photos.js', './coach.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null)))) // one missing icon must not fail the whole update.then(() => self.skipWaiting())
+    caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => null))))
+      // One missing icon must not fail the whole update. No skipWaiting
+      // here on purpose: the new worker waits until the user taps
+      // "Update now" (or every tab closes), so a workout in progress
+      // is never swapped out from under them mid-session.
   );
 });
 
@@ -42,7 +46,11 @@ self.addEventListener('fetch', e => {
       c.match(e.request).then(cached => {
         const fresh = fetch(e.request)
           .then(res => {
-            if (res && res.ok) c.put(e.request, res.clone());
+            // Only this app's own known assets, only good same-origin
+            // responses — never an error page, never an arbitrary URL.
+            if (res && res.ok && res.type === 'basic' &&
+                ASSETS.some(a => new URL(a, location.href).pathname === new URL(e.request.url).pathname))
+              c.put(e.request, res.clone());
             return res;
           })
           .catch(() => null);
