@@ -614,7 +614,7 @@
   /* =====================================================================
      Share cards: a training-only model, then canvas
      ===================================================================== */
-  var CARD_FOOTER = 'FORGE · TRAINING STUDIO';
+  var CARD_FOOTER = 'FORGE TRAINING STUDIO';
   var CARD_TYPES = ['latest', 'pr', 'week', 'story'];
 
   function sessionTitle(s) {
@@ -639,7 +639,7 @@
       return fLoad(loadOf(best), u) + ' × ' + repsOf(best);
     }
     var reps = Math.max.apply(null, main.map(repsOf));
-    return '× ' + reps + ' reps';
+    return reps + ' reps';
   }
   function sessionTotals(s, u) {
     var out = { volumeLb: volumeLb(s, u), workingSets: 0, dropSets: 0, reps: 0, exercises: 0 };
@@ -651,6 +651,86 @@
       if (vol.length) out.exercises++;
     });
     return out;
+  }
+
+  /* v60: the full workout, because Jordan asked the obvious question:
+     "should it show the full workout?" A summary card is a poster; the
+     thing people actually send each other is the session. Every exercise
+     that was finished, every finished set in the order it was done, abs
+     and cardio included, records marked. Warm-up sets are left off on
+     purpose: the app excludes them from volume, sets and records
+     everywhere else, they are the longest and least interesting part of
+     a session, and the card says they are not shown when there were any.
+     Unfinished sets are left off too, because they did not happen.
+     Same construction rule as every card: training numbers only, and
+     nothing here reads health, bodyweight, notes, effort or a name. */
+  function cardDetailPref() {
+    return appState().shareCardDetail === 'summary' ? 'summary' : 'full';
+  }
+  function setText(t, u) {
+    var r = repsOf(t);
+    var base = loadOf(t) > 0 ? fLoad(loadOf(t), u) + ' × ' + r : r + ' reps';
+    if (isDrop(t)) return base + ' drop set';
+    if (t && t.type === 'failure') return base + ' to failure';
+    return base;
+  }
+  function fullSession(c, s, u, stats) {
+    var records = {};
+    (s.exercises || []).forEach(function (e) { if (e && e.id && !records[e.id]) records[e.id] = e; });
+    var prIds = {};
+    strengthWalk(c).prs.forEach(function (x) {
+      if (s.id ? x.sessionId === s.id : x.date === s.date) prIds[x.exerciseId] = true;
+    });
+    function block(id, supersetId) {
+      var e = records[id];
+      if (!e) return null;
+      var sets = doneVolume(e).filter(function (t) { return repsOf(t) > 0; });
+      if (!sets.length) return null;
+      return {
+        name: cap(c.exName(id), 46), pr: Boolean(prIds[id]), superset: '',
+        supersetId: supersetId || null,
+        sets: sets.map(function (t) { return setText(t, u); })
+      };
+    }
+    function section(heading, items) {
+      var out = [];
+      items.forEach(function (it) { var b = block(it.id, it.supersetId); if (b) out.push(b); });
+      /* Plain words, judged on what is actually shown: a partner with no
+         finished sets is not on the card, so it cannot be pointed at. */
+      out.forEach(function (b, i) {
+        if (!b.supersetId) return;
+        if (out[i + 1] && out[i + 1].supersetId === b.supersetId) b.superset = 'Superset with the next exercise';
+        else if (out[i - 1] && out[i - 1].supersetId === b.supersetId) b.superset = 'Superset with the exercise above';
+      });
+      out.forEach(function (b) { delete b.supersetId; });
+      return out.length ? { heading: heading, exercises: out } : null;
+    }
+    var mainItems = Array.isArray(s.dayExercises) ? s.dayExercises.filter(function (x) { return x && x.id; }) : [];
+    var absItems = Array.isArray(s.absExercises) ? s.absExercises.filter(function (x) { return x && x.id; }) : [];
+    var covered = {};
+    mainItems.concat(absItems).forEach(function (x) { covered[x.id] = true; });
+    /* Older sessions carry no template, and a repaired one can still hold
+       a record the template never named. Nothing finished gets dropped. */
+    (s.exercises || []).forEach(function (e) {
+      if (e && e.id && !covered[e.id]) { mainItems.push({ id: e.id }); covered[e.id] = true; }
+    });
+    var sections = [section('', mainItems), section('Abs', absItems)].filter(Boolean);
+    var cardioMin = Math.round(Number(s.cardioMin) || 0);
+    var hadWarmups = (s.exercises || []).some(function (e) {
+      return ((e && e.sets) || []).some(function (t) { return t && t.done && isWarm(t); });
+    });
+    var words = stats.map(function (x) {
+      if (x.label === 'Time') return x.value.replace(' min', ' minutes');
+      if (x.label === 'Cardio') return x.value.replace(' min', ' minutes of cardio');
+      return x.value + ' ' + x.label.toLowerCase();
+    });
+    return {
+      sections: sections,
+      cardio: cardioMin > 0 ? cardioMin + (cardioMin === 1 ? ' minute' : ' minutes') : '',
+      statsLine: words.join(', '),
+      note: hadWarmups ? 'Warm-up sets are not shown.' : '',
+      exercises: sections.reduce(function (a, x) { return a + x.exercises.length; }, 0)
+    };
   }
 
   function cardModel(type, opts) {
@@ -680,7 +760,15 @@
         var top = topSetText(e, u);
         if (top) rows.push({ label: cap(c.exName(e.id), 36), value: top });
       });
+      /* Full is the default: it is what Jordan expected the card to be,
+         and a summary is one tap away for a cleaner post. The choice is
+         a real setting (state.shareCardDetail), so it rides in backups
+         and the import normalizer whitelists it like the tab bar. */
+      var detail = (opts && (opts.detail === 'full' || opts.detail === 'summary'))
+        ? opts.detail : cardDetailPref();
       return Object.assign(base, {
+        detail: detail,
+        full: detail === 'full' ? fullSession(c, s, u, stats) : null,
         eyebrow: 'LATEST WORKOUT', title: sessionTitle(s), subtitle: fLong(s.date),
         hero: t.volumeLb > 0
           ? { value: fVol(t.volumeLb, u), label: 'total volume, warm-ups excluded' }
@@ -747,7 +835,7 @@
         rowsHeading: 'Training days',
         rows: days.slice(-5).map(function (d) {
           return {
-            label: cap(fDate(d) + ' · ' + byDay[d].names.join(' + '), 40),
+            label: cap(fDate(d) + ': ' + byDay[d].names.join(' and '), 40),
             value: byDay[d].volumeLb > 0 ? fVol(byDay[d].volumeLb, u) : 'done'
           };
         }),
@@ -790,6 +878,23 @@
   function cardLines(type, opts) {
     var m = cardModel(type, opts);
     if (!m) return [];
+    if (m.full) {
+      var fullOut = [m.brand + '.', m.eyebrow, m.title, m.subtitle, m.hero.value,
+        (m.hero.label.indexOf('volume') >= 0 ? 'Total volume. ' : '') + m.full.statsLine];
+      m.full.sections.forEach(function (sec) {
+        if (sec.heading) fullOut.push(sec.heading);
+        sec.exercises.forEach(function (e) {
+          fullOut.push(e.name);
+          if (e.pr) fullOut.push('NEW PR');
+          if (e.superset) fullOut.push(e.superset);
+          e.sets.forEach(function (t) { fullOut.push(t); });
+        });
+      });
+      if (m.full.cardio) fullOut.push('Cardio', m.full.cardio);
+      if (m.full.note) fullOut.push(m.full.note);
+      fullOut.push(m.footer);
+      return fullOut.filter(function (x) { return x != null && String(x) !== ''; }).map(String);
+    }
     var out = [m.brand + '.', m.eyebrow, m.title, m.subtitle, m.hero.value, m.hero.label];
     m.stats.forEach(function (s) { out.push(s.value, s.label); });
     if (m.rowsHeading) out.push(m.rowsHeading);
@@ -870,33 +975,216 @@
     g.restore();
   }
 
+  function paintCardChrome(g, model, height, PAD, brandY) {
+    var bg = g.createLinearGradient(0, 0, CARD_W * 0.4, height);
+    bg.addColorStop(0, '#10211E'); bg.addColorStop(0.55, INK.bg); bg.addColorStop(1, '#0A0F12');
+    g.fillStyle = bg; g.fillRect(0, 0, CARD_W, height);
+    var glow = g.createRadialGradient(CARD_W - 60, 40, 20, CARD_W - 60, 40, 560);
+    glow.addColorStop(0, 'rgba(37,211,167,.20)'); glow.addColorStop(1, 'rgba(37,211,167,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, CARD_W, 640);
+    g.fillStyle = INK.mint; g.fillRect(0, 0, CARD_W, 8);
+    /* Brand: dumbbell mark in its ring, wordmark beside it. */
+    g.beginPath(); g.arc(PAD + 38, brandY, 38, 0, Math.PI * 2);
+    g.fillStyle = INK.deep; g.fill();
+    g.strokeStyle = 'rgba(37,211,167,.55)'; g.lineWidth = 2; g.stroke();
+    drawDumbbell(g, PAD + 38, brandY, 2.5, INK.mint);
+    g.font = '850 40px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    try { g.letterSpacing = '3px'; } catch (e) { /* ignore */ }
+    g.fillStyle = INK.text; g.fillText(model.brand, PAD + 100, brandY + 16);
+    var brandW = g.measureText(model.brand).width;
+    g.fillStyle = INK.mint; g.fillText('.', PAD + 104 + brandW, brandY + 16);
+    try { g.letterSpacing = '0px'; } catch (e) { /* ignore */ }
+  }
+
+  /* =====================================================================
+     The full-workout card: 1080 wide, as tall as the session needs.
+     One column at reading size until the card would pass about twice its
+     width, then two columns a little smaller (never below 25px for the
+     sets themselves, which is still readable on a phone post). A hard
+     cap at 2700px, because past that the picture stops being a card and
+     starts being a scroll, and if a session ever hits it the card and
+     the sheet both say how many exercises were left off. Nothing is
+     truncated quietly, and no set is ever cut in half: sets wrap whole.
+     ===================================================================== */
+  var FULL_MAX_H = 2700, FULL_MIN_H = 1350, FULL_TWO_COL_AT = 2100;
+
+  function fullBlocks(model) {
+    var blocks = [];
+    model.full.sections.forEach(function (sec) {
+      if (sec.heading) blocks.push({ kind: 'heading', text: sec.heading });
+      sec.exercises.forEach(function (e) { blocks.push({ kind: 'exercise', ex: e }); });
+    });
+    if (model.full.cardio)
+      blocks.push({ kind: 'exercise', ex: { name: 'Cardio', pr: false, superset: '', sets: [model.full.cardio] } });
+    return blocks;
+  }
+  function measureBlock(g, block, colW, type) {
+    if (block.kind === 'heading') return Object.assign({}, block, { height: 66 });
+    var e = block.ex;
+    g.font = '650 ' + type.sets + 'px ' + FONT;
+    var lines = [], line = '';
+    e.sets.forEach(function (t) {
+      var next = line ? line + ', ' + t : t;
+      if (g.measureText(next).width <= colW || !line) line = next;
+      else { lines.push(line); line = t; }
+    });
+    if (line) lines.push(line);
+    var name = fitText(g, e.name, colW - (e.pr ? 142 : 0), '750', type.name, 20);
+    return Object.assign({}, block, {
+      setLines: lines, nameText: name.text, nameSize: name.size,
+      widest: Math.max.apply(null, lines.map(function (l) {
+        g.font = '650 ' + type.sets + 'px ' + FONT; return g.measureText(l).width;
+      }).concat([0])),
+      height: type.nameH + (e.superset ? type.superH : 0) + lines.length * type.setH + type.gap
+    });
+  }
+  function splitColumns(blocks, cols) {
+    if (cols === 1) return [blocks];
+    var total = blocks.reduce(function (a, b) { return a + b.height; }, 0);
+    var best = 1, bestDiff = Infinity, run = 0;
+    for (var i = 1; i < blocks.length; i++) {
+      run += blocks[i - 1].height;
+      if (blocks[i - 1].kind === 'heading') continue; /* a heading never ends a column */
+      if (blocks[i - 1].ex && /next exercise/.test(blocks[i - 1].ex.superset || '')) continue; /* nor half a superset */
+      var diff = Math.abs(total - run * 2);
+      if (diff < bestDiff) { bestDiff = diff; best = i; }
+    }
+    return [blocks.slice(0, best), blocks.slice(best)];
+  }
+  function layoutFullCard(g, model) {
+    var title = wrapTitle(g, model.title, CARD_W - 152);
+    var subtitleY = 220 + title.lines.length * title.size * 1.08 + 50;
+    var panelY = subtitleY + 36, contentY = panelY + 158 + 48;
+    var footReserve = 128 + (model.full.note ? 46 : 0);
+    var shapes = [
+      { cols: 1, pad: 76, gapX: 0, type: { name: 34, nameH: 44, sets: 30, setH: 40, superH: 34, gap: 30 } },
+      { cols: 2, pad: 64, gapX: 48, type: { name: 29, nameH: 38, sets: 26, setH: 35, superH: 30, gap: 26 } }
+    ];
+    function attempt(shape, blocks) {
+      var colW = (CARD_W - shape.pad * 2 - shape.gapX * (shape.cols - 1)) / shape.cols;
+      var measured = blocks.map(function (b) { return measureBlock(g, b, colW, shape.type); });
+      var columns = splitColumns(measured, shape.cols);
+      var colH = Math.max.apply(null, columns.map(function (col) {
+        return col.reduce(function (a, b) { return a + b.height; }, 0);
+      }).concat([0]));
+      return { shape: shape, colW: colW, columns: columns, contentH: colH,
+               height: contentY + colH + footReserve };
+    }
+    var blocks = fullBlocks(model), omitted = 0, omitNote = '';
+    var laid = attempt(shapes[0], blocks);
+    if (laid.height > FULL_TWO_COL_AT) {
+      var two = attempt(shapes[1], blocks);
+      if (two.height < laid.height) laid = two;
+    }
+    /* The cap, out loud. Exercises come off the end whole, the note takes
+       their place, and a heading left with nothing under it goes too. */
+    while (laid.height > FULL_MAX_H && blocks.some(function (b) { return b.kind === 'exercise'; })) {
+      for (var i = blocks.length - 1; i >= 0; i--) {
+        if (blocks[i].kind === 'exercise') { blocks.splice(i, 1); omitted++; break; }
+      }
+      while (blocks.length && blocks[blocks.length - 1].kind === 'heading') blocks.pop();
+      omitNote = 'Plus ' + omitted + ' more ' + plural(omitted, 'exercise') +
+        ' that did not fit on one card.';
+      laid = attempt(shapes[1], blocks.concat([{ kind: 'heading', text: omitNote, note: true }]));
+    }
+    var height = Math.max(FULL_MIN_H, Math.min(FULL_MAX_H, Math.round(laid.height)));
+    /* A short session breathes instead of huddling at the top. */
+    var exCount = laid.columns.reduce(function (a, col) {
+      return a + col.filter(function (b) { return b.kind === 'exercise'; }).length;
+    }, 0);
+    var extra = exCount && laid.height < FULL_MIN_H
+      ? Math.min(40, (FULL_MIN_H - laid.height) / Math.max(1, exCount / laid.shape.cols)) : 0;
+    return {
+      width: CARD_W, height: height, cols: laid.shape.cols, pad: laid.shape.pad,
+      gapX: laid.shape.gapX, colW: laid.colW, type: laid.shape.type, title: title,
+      subtitleY: subtitleY, panelY: panelY, contentY: contentY, columns: laid.columns,
+      omitted: omitted, omitNote: omitNote, extraGap: extra,
+      shown: exCount, setFont: laid.shape.type.sets,
+      fits: laid.columns.every(function (col) {
+        return col.every(function (b) { return b.kind !== 'exercise' || b.widest <= laid.colW + 1; });
+      })
+    };
+  }
+  function drawFullCard(model) {
+    var probe = document.createElement('canvas').getContext('2d');
+    if (!probe) return null;
+    var L = layoutFullCard(probe, model);
+    var cv = document.createElement('canvas');
+    cv.width = L.width; cv.height = L.height;
+    var g = cv.getContext('2d');
+    if (!g) return null;
+    var PAD = L.pad, W = CARD_W - PAD * 2;
+    paintCardChrome(g, model, L.height, PAD, 104);
+    drawText(g, model.eyebrow, PAD, 196, W, '800', 27, 20, INK.mint, 'left', 5);
+    var y = 220;
+    L.title.lines.forEach(function (line) {
+      y += L.title.size * 1.08;
+      drawText(g, line, PAD, y, W, '800', L.title.size, 40, INK.text, 'left', -1);
+    });
+    drawText(g, model.subtitle, PAD, L.subtitleY, W, '600', 32, 22, INK.muted, 'left', 0);
+
+    roundRect(g, PAD, L.panelY, W, 158, 28);
+    g.fillStyle = INK.panel; g.fill();
+    g.strokeStyle = INK.line; g.lineWidth = 2; g.stroke();
+    g.fillStyle = INK.mint; roundRect(g, PAD, L.panelY + 30, 7, 98, 3.5); g.fill();
+    drawText(g, model.hero.value, PAD + 44, L.panelY + 84, W - 88, '850', 76, 42, INK.text, 'left', -2);
+    drawText(g, (model.hero.label.indexOf('volume') >= 0 ? 'Total volume. ' : '') + model.full.statsLine,
+      PAD + 44, L.panelY + 130, W - 88, '600', 28, 19, INK.muted, 'left', 0);
+
+    L.columns.forEach(function (col, ci) {
+      var x = PAD + ci * (L.colW + L.gapX), cy = L.contentY;
+      col.forEach(function (b, bi) {
+        if (b.kind === 'heading') {
+          if (b.note) drawText(g, b.text, x, cy + 34, L.colW, '650', 26, 18, INK.muted, 'left', 0);
+          else drawText(g, b.text.toUpperCase(), x, cy + 38, L.colW, '800', 25, 18, INK.mint, 'left', 4);
+          cy += b.height;
+          return;
+        }
+        var e = b.ex, ty = cy + L.type.name;
+        drawText(g, b.nameText, x, ty, L.colW - (e.pr ? 142 : 0), '750', b.nameSize, 20, INK.text, 'left', 0);
+        if (e.pr) {
+          var pillW = 122, pillX = x + L.colW - pillW;
+          roundRect(g, pillX, cy + 2, pillW, 40, 20);
+          g.fillStyle = 'rgba(37,211,167,.16)'; g.fill();
+          g.strokeStyle = 'rgba(37,211,167,.55)'; g.lineWidth = 1.5; g.stroke();
+          drawText(g, 'NEW PR', pillX + pillW / 2, cy + 29, pillW - 16, '800', 22, 18, INK.mint, 'center', 2);
+        }
+        var ly = cy + L.type.nameH;
+        if (e.superset) {
+          drawText(g, e.superset, x, ly + 22, L.colW, '600', 24, 18, INK.muted2, 'left', 0);
+          ly += L.type.superH;
+        }
+        b.setLines.forEach(function (line) {
+          drawText(g, line, x, ly + L.type.sets, L.colW, '650', L.type.sets, 19, INK.mint, 'left', 0);
+          ly += L.type.setH;
+        });
+        cy += b.height + L.extraGap;
+        if (bi < col.length - 1) {
+          g.strokeStyle = 'rgba(242,247,245,.07)'; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(x, cy - L.type.gap / 2 - L.extraGap / 2);
+          g.lineTo(x + L.colW, cy - L.type.gap / 2 - L.extraGap / 2); g.stroke();
+        }
+      });
+    });
+
+    var footerY = L.height - 72;
+    if (model.full.note)
+      drawText(g, model.full.note, PAD, footerY - 52, W, '600', 26, 19, INK.muted2, 'left', 0);
+    drawText(g, model.footer, PAD, footerY, W, '750', 22, 16, INK.muted2, 'left', 4);
+    drawDumbbell(g, PAD + W - 26, footerY - 8, 2.1, 'rgba(37,211,167,.75)');
+    cv._layout = L;
+    return cv;
+  }
+
   function drawCard(model) {
     if (typeof document === 'undefined' || !model) return null;
+    if (model.full) return drawFullCard(model);
     var cv = document.createElement('canvas');
     cv.width = CARD_W; cv.height = CARD_H;
     var g = cv.getContext('2d');
     if (!g) return null;
     var PAD = 84, W = CARD_W - PAD * 2;
-
-    var bg = g.createLinearGradient(0, 0, CARD_W * 0.4, CARD_H);
-    bg.addColorStop(0, '#10211E'); bg.addColorStop(0.55, INK.bg); bg.addColorStop(1, '#0A0F12');
-    g.fillStyle = bg; g.fillRect(0, 0, CARD_W, CARD_H);
-    var glow = g.createRadialGradient(CARD_W - 60, 40, 20, CARD_W - 60, 40, 560);
-    glow.addColorStop(0, 'rgba(37,211,167,.20)'); glow.addColorStop(1, 'rgba(37,211,167,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, CARD_W, 640);
-    g.fillStyle = INK.mint; g.fillRect(0, 0, CARD_W, 8);
-
-    /* Brand: dumbbell mark in its ring, wordmark beside it. */
-    g.beginPath(); g.arc(PAD + 38, 118, 38, 0, Math.PI * 2);
-    g.fillStyle = INK.deep; g.fill();
-    g.strokeStyle = 'rgba(37,211,167,.55)'; g.lineWidth = 2; g.stroke();
-    drawDumbbell(g, PAD + 38, 118, 2.5, INK.mint);
-    g.font = '850 40px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    try { g.letterSpacing = '3px'; } catch (e) { /* ignore */ }
-    g.fillStyle = INK.text; g.fillText(model.brand, PAD + 100, 134);
-    var brandW = g.measureText(model.brand).width;
-    g.fillStyle = INK.mint; g.fillText('.', PAD + 104 + brandW, 134);
-    try { g.letterSpacing = '0px'; } catch (e) { /* ignore */ }
+    paintCardChrome(g, model, CARD_H, PAD, 118);
 
     var y = 238;
     drawText(g, model.eyebrow, PAD, y, W, '800', 27, 20, INK.mint, 'left', 5);
@@ -977,35 +1265,48 @@
     var dataUrl = cv.toDataURL('image/png');
     var blob = null;
     try { blob = dataUrlToBlob(dataUrl); } catch (e) { blob = null; }
-    cardCache = { type: type, model: model, dataUrl: dataUrl, blob: blob };
+    cardCache = {
+      type: type, detail: model.detail || null, model: model, dataUrl: dataUrl, blob: blob,
+      width: cv.width, height: cv.height, layout: cv._layout || null
+    };
     return cardCache;
   }
   function canShareFiles(prepared) {
+    if (!prepared || !prepared.blob) return false;
+    if (typeof _shareFileFor === 'function')
+      return Boolean(_shareFileFor(prepared.model.fileName, prepared.blob, 'image/png'));
     try {
-      if (!prepared || !prepared.blob || typeof navigator === 'undefined' || !navigator.share) return false;
+      if (typeof navigator === 'undefined' || !navigator.share) return false;
       var file = new File([prepared.blob], prepared.model.fileName, { type: 'image/png' });
       return !navigator.canShare || navigator.canShare({ files: [file] });
     } catch (e) { return false; }
   }
-  function downloadCard(prepared) {
-    if (!prepared) return false;
-    var a = document.createElement('a');
-    a.href = prepared.dataUrl;
-    a.download = prepared.model.fileName;
-    document.body.appendChild(a); a.click(); a.remove();
-    toast('Card saved as a PNG. It was made on this device — nothing was uploaded.');
-    return true;
+  /* What a tap will really do on this device, so the button can say it.
+     v60: the old Download button synthetic-clicked a data: URL, which an
+     installed iPhone app ignores outright, then toasted that the card was
+     saved. Delivery now lives in index.html, shared with every export. */
+  function cardPath(prepared) {
+    if (!prepared || !prepared.blob) return 'fallback';
+    if (typeof fileDeliveryPath === 'function')
+      return fileDeliveryPath(prepared.model.fileName, prepared.blob, 'image/png');
+    return canShareFiles(prepared) ? 'share' : 'download';
   }
-  function shareCard(prepared) {
-    if (!prepared) return;
-    if (!canShareFiles(prepared)) { downloadCard(prepared); return; }
-    var file = new File([prepared.blob], prepared.model.fileName, { type: 'image/png' });
-    navigator.share({ files: [file], title: 'Forge' }).catch(function (err) {
-      /* Cancelling the share sheet is a choice, not an error. */
-      if (err && err.name === 'AbortError') return;
-      downloadCard(prepared);
+  function deliverCard(prepared, mode) {
+    if (!prepared || !prepared.blob) { toast('That card could not be made. Nothing was changed.'); return Promise.resolve({ path: 'error' }); }
+    var go = (typeof deliverFileBlob === 'function')
+      ? deliverFileBlob(prepared.model.fileName, prepared.blob, { type: 'image/png', title: 'Forge', mode: mode })
+      : Promise.resolve({ path: 'error' });
+    return Promise.resolve(go).then(function (r) {
+      var path = (r && r.path) || 'error';
+      if (path === 'shared') toast('Card handed to the share sheet. You chose where it went.');
+      else if (path === 'download') toast('Card downloaded as a PNG, made on this device.');
+      /* Cancelled is a choice and stays quiet. The fallback sheet is its
+         own feedback, and a failure already said so. */
+      return r;
     });
   }
+  function downloadCard(prepared) { return deliverCard(prepared, 'download'); }
+  function shareCard(prepared) { return deliverCard(prepared, 'share'); }
 
   /* =====================================================================
      UI — existing tokens and classes, one injected sheet
@@ -1071,7 +1372,9 @@
     '.ps-stack>:first-child{margin-top:0!important}',
     '.ps-preview{display:block;width:100%;max-width:400px;margin:14px auto 0;border-radius:16px;border:1px solid var(--divider)}',
     '.ps-chooser .btn{width:100%;justify-content:flex-start;text-align:left;min-height:52px}',
-    '.ps-std-seg{margin-top:12px}'
+    '.ps-std-seg{margin-top:12px}',
+    '.ps-detail-seg{margin-top:14px}',
+    '.ps-preview--tall{max-width:360px}'
   ].join('\n');
   function ensureCss() {
     if (typeof document === 'undefined' || document.getElementById('proof-story-css')) return;
@@ -1144,13 +1447,13 @@
       '<div class="statrow" style="margin-top:16px">' +
       statItem('Sessions', String(st.sessions), st.trainingDays + ' training ' + plural(st.trainingDays, 'day')) +
       statItem('PRs', String(st.prCount), st.prCount ? 'Estimated-1RM records' : 'Baselines are set — records come next') +
-      statItem('Working sets', n0(st.workingSets), st.dropSets ? '+ ' + n0(st.dropSets) + ' drop ' + plural(st.dropSets, 'set') : 'Warm-ups excluded') +
+      statItem('Working sets', n0(st.workingSets), st.dropSets ? 'Plus ' + n0(st.dropSets) + ' drop ' + plural(st.dropSets, 'set') : 'Warm-ups excluded') +
       statItem('Reps', n0(st.reps), st.dropSets ? 'Drop sets included' : 'Every finished rep') +
       statItem('Days a week', String(st.daysPerWeek), year ? 'Across ' + year + ' so far' : 'Since your first session') +
       statItem('Best streak', st.streaks.best ? String(st.streaks.best) : '—',
         st.streaks.current ? st.streaks.current + ' and counting' : (year ? 'All time, schedule-aware' : 'Schedule-aware')) +
       (st.cardioMin ? statItem('Cardio', n0(st.cardioMin) + ' min', 'As logged') : '') +
-      (st.durationSessions ? statItem('Time training', st.durationMin >= 120 ? (Math.round(st.durationMin / 6) / 10) + ' h' : n0(st.durationMin) + ' min',
+      (st.durationSessions ? statItem('Time training', st.durationMin >= 120 ? (Math.round(st.durationMin / 6) / 10) + ' hrs' : n0(st.durationMin) + ' min',
         'Across ' + st.durationSessions + ' timed ' + plural(st.durationSessions, 'session')) : '') +
       '</div>' +
       infoMore('How these are counted',
@@ -1162,7 +1465,7 @@
         '<span class="tag gray">ESTIMATED 1RM</span></div>' +
         st.improvements.slice(0, 3).map(function (x) {
           return '<div class="ps-row"><div class="ps-row-main"><strong>' + E(x.name) + '</strong><span>' +
-            E(fLoad0(x.firstLb, u)) + ' on ' + E(fDayYear(x.firstDate)) + ' → ' + E(fLoad0(x.bestLb, u)) +
+            E(fLoad0(x.firstLb, u)) + ' on ' + E(fDayYear(x.firstDate)) + ' to ' + E(fLoad0(x.bestLb, u)) +
             ' on ' + E(fDayYear(x.bestDate)) + '</span></div>' +
             '<div class="ps-row-num">+' + E(fLoad0(x.gainLb, u)) + '<small>+' + (Math.round(x.gainPct * 10) / 10) + '%</small></div></div>';
         }).join('') +
@@ -1235,7 +1538,7 @@
     out.push('<div class="ps-months">' + cal.months.slice().reverse().map(function (m) {
       return '<section class="ps-month" aria-label="' + E(m.label) + '">' +
         '<div class="ps-month-head"><h3>' + E(m.label) + '</h3><span>' +
-        (m.sessions ? m.sessions + ' ' + plural(m.sessions, 'session') + ' · ' + E(fVol(m.volumeLb, u)) : 'No sessions') +
+        (m.sessions ? m.sessions + ' ' + plural(m.sessions, 'session') + ', ' + E(fVol(m.volumeLb, u)) : 'No sessions') +
         '</span></div>' +
         '<div class="ps-dow" aria-hidden="true">' + dow.map(function (d) { return '<span>' + d.slice(0, 1) + '</span>'; }).join('') + '</div>' +
         '<div class="ps-grid">' + m.cells.map(function (cell) {
@@ -1296,7 +1599,7 @@
             '<span>Not logged yet, or not with a main set of 1–10 reps.</span></div>' +
             '<div class="ps-row-num" style="color:var(--muted2)">—</div></div>';
         }
-        return '<div class="ps-row"><div class="ps-row-main"><strong>' + E(r.label) + ' · ' + E(r.level) + '</strong>' +
+        return '<div class="ps-row"><div class="ps-row-main"><strong>' + E(r.label) + ': ' + E(r.level) + '</strong>' +
           '<span>' + E(fLoad0(r.e1rmLb, u)) + ' estimated 1RM (' + (Math.round(r.ratio * 100) / 100) + '× bodyweight), from ' +
           E(fLoad(r.fromSet.weightLb, u)) + ' × ' + r.fromSet.reps + ' on ' + E(fDayYear(r.e1rmDate)) + '.' +
           (r.next ? ' Next, ' + E(r.next.level) + ' at ' + E(fLoad0(r.next.targetLb, u)) + ' — ' + E(fLoad0(r.next.toGoLb, u)) + ' to go.'
@@ -1323,7 +1626,7 @@
     if (tabs.map(function (t) { return t[0]; }).indexOf(tab) < 0) tab = 'story';
     var answer = st.empty
       ? 'Every finished session becomes evidence here — the story, the calendar, the photos and the numbers behind them.'
-      : st.sessions + ' ' + plural(st.sessions, 'session') + ' · ' + fVol(st.tonnageLb, st.unit) + ' moved · ' +
+      : st.sessions + ' ' + plural(st.sessions, 'session') + ', ' + fVol(st.tonnageLb, st.unit) + ' moved and ' +
         st.prCount + ' ' + plural(st.prCount, 'PR') + ' since ' + fDayYear(st.firstDate) + '.';
     var body = '';
     if (tab === 'story') body = storyHtml();
@@ -1377,29 +1680,59 @@
         '<div class="ps-stack ps-chooser" style="margin-top:14px">' + list.map(function (s) {
           var t = sessionTotals(s, c.unit);
           return '<button class="btn secondary" data-action="pstory-open-' + E(s.id) + '">' + IC('dumbbell') + ' ' +
-            E(sessionTitle(s)) + ' · ' + t.workingSets + ' sets' +
-            (t.volumeLb > 0 ? ' · ' + E(fVol(t.volumeLb, c.unit)) : '') + '</button>';
+            E(sessionTitle(s)) + ', ' + t.workingSets + ' sets' +
+            (t.volumeLb > 0 ? ', ' + E(fVol(t.volumeLb, c.unit)) : '') + '</button>';
         }).join('') + '</div>');
     }
 
     if (m.type === 'pstory-share') {
-      var prepared = (cardCache && cardCache.type === m.card) ? cardCache : prepareCard(m.card);
+      var prepared = (cardCache && cardCache.type === m.card &&
+        (m.card !== 'latest' || cardCache.detail === cardDetailPref())) ? cardCache : prepareCard(m.card);
       if (!prepared) {
         return sheet('Share a card', '<h2>' + IC('upload') + ' Nothing to put on a card yet</h2>' +
           '<p>Finish a session first — or, for a PR card, beat a baseline you have already set.</p>' +
           '<div class="modal-buttons"><button class="btn smallbtn" data-action="cancel-modal">Done</button></div>');
       }
+      var path = cardPath(prepared);
       var shareable = canShareFiles(prepared);
+      var isLatest = m.card === 'latest';
+      var detail = prepared.detail || cardDetailPref();
+      var omitted = prepared.layout ? prepared.layout.omitted : 0;
+      /* v60 copy, v59 standard: one short line up top, the rest on tap,
+         and buttons that name what will actually happen on this device.
+         On an iPhone there is no Download button at all, because an
+         installed iPhone app cannot download: the share sheet is the
+         save button, and the hint says which row to pick. */
+      var buttons = path === 'share'
+        ? '<button class="btn" data-action="pstory-share-send">' + IC('upload') + ' Share or save</button>'
+        : path === 'fallback'
+          ? '<button class="btn" data-action="pstory-share-download">' + IC('download') + ' Save the picture</button>'
+          : '<button class="btn" data-action="pstory-share-download">' + IC('download') + ' Download PNG</button>' +
+            (shareable ? '<button class="btn secondary" data-action="pstory-share-send">' + IC('upload') + ' Share</button>' : '');
+      var hint = path === 'share'
+        ? 'Pick Save Image to keep it in Photos. You choose where it goes.'
+        : path === 'fallback'
+          ? 'This phone cannot download from an installed app, so the next screen lets you press and hold the picture to save it.'
+          : prepared.width + ' × ' + prepared.height + ', made on this device.';
       return sheet('Share a card', '<h2>' + IC('upload') + ' Your card</h2>' +
-        '<p>Made on this device just now. Training numbers only — no health data, no bodyweight, no notes, no effort ratings and no name.</p>' +
-        '<img class="ps-preview" src="' + prepared.dataUrl + '" alt="' +
+        '<p>Training numbers only. No health data or notes.</p>' +
+        infoMore('What stays off the card',
+          'Health data, bodyweight, notes, effort ratings and your name never go on a card, in either version. ' +
+          'The picture is made on this device and nothing is uploaded to make it.') +
+        (isLatest
+          ? '<div class="segmented ps-detail-seg" role="group" aria-label="How much of the workout to show">' +
+            [['full', 'Full workout'], ['summary', 'Summary']].map(function (x) {
+              return '<button class="' + (detail === x[0] ? 'selected' : '') +
+                '" data-action="pstory-card-detail-' + x[0] + '" aria-pressed="' + (detail === x[0]) + '">' + x[1] + '</button>';
+            }).join('') + '</div>'
+          : '') +
+        '<img class="ps-preview' + (prepared.height > 1600 ? ' ps-preview--tall' : '') + '" src="' + prepared.dataUrl + '" alt="' +
         E('Preview of your ' + prepared.model.eyebrow.toLowerCase() + ' card: ' + prepared.model.title + ', ' +
           prepared.model.hero.value + ' ' + prepared.model.hero.label) + '">' +
-        '<div class="actions' + (shareable ? '' : ' actions--stack') + '">' +
-        (shareable ? '<button class="btn" data-action="pstory-share-send">' + IC('upload') + ' Share</button>' : '') +
-        '<button class="btn ' + (shareable ? 'secondary' : '') + '" data-action="pstory-share-download">' +
-        IC('download') + ' Download PNG</button></div>' +
-        '<p class="hint" style="margin-top:12px">1080 × 1350, sized for a phone post. Nothing is uploaded to make it, and where it goes next is entirely up to you.</p>');
+        (omitted ? '<p class="hint" style="margin-top:12px">' + omitted + ' more ' +
+          plural(omitted, 'exercise') + ' did not fit on one card, and the card says so too.</p>' : '') +
+        '<div class="actions' + (path === 'download' && shareable ? '' : ' actions--stack') + '">' + buttons + '</div>' +
+        '<p class="hint" style="margin-top:12px">' + E(hint) + '</p>');
     }
     return null;
   }
@@ -1440,6 +1773,17 @@
       return true;
     }
     if (rest.indexOf('open-') === 0) { openSession(rest.slice(5)); return true; }
+    if (rest === 'card-detail-full' || rest === 'card-detail-summary') {
+      var want = rest.slice(12);
+      if (typeof state !== 'undefined' && state) {
+        state.shareCardDetail = want;
+        if (typeof save === 'function') save();
+      }
+      cardCache = null;
+      if (!prepareCard('latest')) { toast('Nothing to put on that card yet.'); return true; }
+      if (typeof renderModal === 'function') renderModal();
+      return true;
+    }
     if (rest.indexOf('card-') === 0) {
       var type = rest.slice(5);
       if (CARD_TYPES.indexOf(type) < 0) return true;
@@ -1476,6 +1820,15 @@
       equivalent: equivalent,
       milestonesFor: milestonesFor,
       drawCard: drawCard,
+      prepareCard: prepareCard,
+      cardPath: cardPath,
+      deliverCard: deliverCard,
+      cardDetailPref: cardDetailPref,
+      cardLayout: function (type, opts) {
+        var model = cardModel(type, opts);
+        if (!model || !model.full || typeof document === 'undefined') return null;
+        return layoutFullCard(document.createElement('canvas').getContext('2d'), model);
+      },
       standardsStorageKey: STD_KEY,
       reset: function () { tab = 'story'; period = 'all'; calAll = false; cardCache = null; },
       setTab: function (t) { tab = t; }

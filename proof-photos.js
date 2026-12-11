@@ -74,12 +74,17 @@ const _uid = () => (typeof uniqueId === 'function' ? uniqueId()
 function _state(){ try { return state; } catch (e) { return root.state || (root.state = {}); } }
 function _modal(){ try { return modal; } catch (e) { return root.modal || null; } }
 function _setModal(m){ try { modal = m; } catch (e) { root.modal = m; } }
+/* v60: the app's one file-delivery path (share sheet on an iPhone, a real
+   download where downloads work, an in-app sheet as the last resort). The
+   standalone fallback below only exists for unit tests without index.html,
+   and even it keeps the blob URL alive for a minute instead of a second. */
 function _download(name, content, type){
-  if (typeof download === 'function') return download(name, content, type);
+  if (typeof download === 'function') return download(name, content, type, {title: 'Forge progress photos'});
   const u = URL.createObjectURL(new Blob([content], {type}));
   const a = document.createElement('a'); a.href = u; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 1000);
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+  return Promise.resolve({path: 'download'});
 }
 const _el = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 const _val = id => { const e = _el(id); return e ? String(e.value) : ''; };
@@ -468,7 +473,7 @@ function sectionHtml(){
     <p class="sub">The scale lies some weeks. A photo every few weeks, same light and pose, does not.</p>
     <div class="empty pp-empty"><h3>No photos yet</h3><p>Front, side and back today gives every later photo something honest to stand next to.</p></div>`
   : `
-    <p class="sub"><strong style="color:var(--text)">${all.length} photo${all.length===1?'':'s'}</strong> · latest ${POSE_LABELS[latest.pose].toLowerCase()}, ${daysAgo(latest.date)} · ${formatBytes(photoBytes())} on this device</p>
+    <p class="sub"><strong style="color:var(--text)">${all.length} photo${all.length===1?'':'s'}</strong>, latest ${POSE_LABELS[latest.pose].toLowerCase()} ${daysAgo(latest.date)}, ${formatBytes(photoBytes())} on this device</p>
     <div class="segmented pp-filter" role="group" aria-label="Show pose">${['all',...POSES].map(p =>
       `<button data-action="pphoto-filter" data-pose="${p}" class="${_filter===p?'selected':''}" aria-pressed="${_filter===p}">${p==='all'?'All':POSE_LABELS[p]}</button>`).join('')}</div>
     ${shown.length ? `<div class="pp-grid">${shown.map(p => thumb(p,'pphoto-open')).join('')}</div>`
@@ -527,14 +532,14 @@ function measurementsHtml(){
   const rows = withData.map(s => {
     const list = entriesFor(m.entries, s.id), last = list[list.length-1], first = changeSinceFirst(list);
     return `<button class="pp-row${_site===s.id?' pp-row--on':''}" data-action="pmeas-site" data-site="${s.id}" aria-pressed="${_site===s.id}">
-      <span class="pp-row-main"><strong>${s.label}</strong><span>${_esc(_fmtDate(last.date))}${first ? ` · ${fmtDelta(first.deltaCm, unit)} since first` : ' · first reading'}</span></span>
+      <span class="pp-row-main"><strong>${s.label}</strong><span>${_esc(_fmtDate(last.date))}</span><span>${first ? `${fmtDelta(first.deltaCm, unit)} since first` : 'First reading'}</span></span>
       <span class="pp-row-num">${fmtMeas(last.cm, unit)}</span></button>`;
   }).join('');
   const site = siteById(_site), list = entriesFor(m.entries, _site);
   const last = list[list.length-1], c30 = changeSince(list, 30), cFirst = changeSinceFirst(list);
   return `<section class="card" id="pp-meas" style="margin-top:16px">${head}
   <div class="pp-rows">${rows}</div>
-  <div class="chart-answer"><strong>${fmtMeas(last.cm, unit)}</strong><span>${site.label} · ${_esc(_fmtDate(last.date))}${c30 ? ` · ${fmtDelta(c30.deltaCm, unit)} in ${c30.days} days` : cFirst ? ` · ${fmtDelta(cFirst.deltaCm, unit)} in ${cFirst.days} days` : ''}</span></div>
+  <div class="chart-answer"><strong>${fmtMeas(last.cm, unit)}</strong><span>${site.label} on ${_esc(_fmtDate(last.date))}${c30 ? `, ${fmtDelta(c30.deltaCm, unit)} over ${c30.days} days` : cFirst ? `, ${fmtDelta(cFirst.deltaCm, unit)} over ${cFirst.days} days` : ''}</span></div>
   ${list.length > 1 ? measChartHtml(list, unit)
     : `<p class="hint" style="margin-top:10px">One reading is a starting line. The trend appears from the second.</p>`}
   <div class="statrow" style="margin-top:14px">
@@ -562,7 +567,7 @@ function settingsHtml(){
   return `<div class="set-group"><h2 class="set-group-head">Progress photos</h2>
   <section class="card settings-block set-card" id="pp-settings"><div class="set-block">
   <div class="set-row-main"><span class="set-label">${n === null ? 'Loading your photos…'
-    : n ? `${n} photo${n===1?'':'s'} · ${formatBytes(photoBytes())}`
+    : n ? `${n} photo${n===1?'':'s'} using ${formatBytes(photoBytes())}`
         : 'No progress photos yet'}</span>
   <span class="set-desc">${n ? 'On this device only. Not in the workout backup — export separately and keep the file private.'
     : 'Add them from Proof. Photos are not in the workout backup.'}</span></div>
@@ -587,7 +592,7 @@ function photoFormHtml(m, isNew){
   <div class="field pp-field"><label for="pp-date">Date taken</label>
     <input id="pp-date" type="date" max="${_today()}" value="${_esc(m.date || _today())}"></div>
   <div class="field pp-field"><label for="pp-note">Note (optional)</label>
-    <input id="pp-note" type="text" maxlength="200" value="${_esc(m.note || '')}" placeholder="e.g. End of week 12" autocomplete="off"></div>
+    <input id="pp-note" type="text" maxlength="200" value="${_esc(m.note || '')}" placeholder="For example, end of week 12" autocomplete="off"></div>
   <div class="modal-buttons">
     <button class="btn ghost" data-action="cancel-modal">Cancel</button>
     <button class="btn" data-action="${isNew ? 'pphoto-save-new' : 'pphoto-save-edit'}">${isNew ? 'Save photo' : 'Save'}</button>
@@ -597,8 +602,8 @@ function photoViewHtml(m){
   const p = photoById(m.id);
   if (!p) return sheet('Progress photo', `<h2>That photo is gone</h2><p class="hint">It may have been removed already.</p>`);
   return sheet(photoAlt(p), `
-  <h2>${POSE_LABELS[p.pose]} · ${_esc(_fmtDate(p.date))}</h2>
-  <p class="hint">${daysAgo(p.date)}${p.note ? ' · ' + _esc(p.note) : ''}</p>
+  <h2>${POSE_LABELS[p.pose]}, ${_esc(_fmtDate(p.date))}</h2>
+  <p class="hint">${daysAgo(p.date)}${p.note ? '. ' + _esc(p.note) : ''}</p>
   <div class="pp-big"><img src="${_esc(urlFor(p))}" alt="${_esc(photoAlt(p))}"></div>
   <div class="actions">
     <button class="btn secondary" data-action="pphoto-edit-open" data-id="${_esc(p.id)}">Edit details</button>
@@ -610,11 +615,11 @@ function compareHtml(m){
   const a = photoById(m.a), b = photoById(m.b);
   if (!a || !b) return sheet('Compare photos', `<h2>Pick two photos</h2><p class="hint">One of those photos is no longer here.</p>`);
   const days = Math.abs(daysBetween(a.date, b.date));
-  const weeks = days >= 14 ? ` · about ${Math.round(days/7)} weeks` : '';
+  const weeks = days >= 14 ? `, about ${Math.round(days/7)} weeks` : '';
   const side = (p, slot) => `<div class="pp-cmp-side">
       <div class="pp-cmp-img"><img src="${_esc(urlFor(p))}" alt="${_esc(photoAlt(p))}"></div>
       <strong>${_esc(_fmtDate(p.date))}</strong>
-      <span>${POSE_LABELS[p.pose]}${p.note ? ' · ' + _esc(p.note) : ''}</span>
+      <span>${POSE_LABELS[p.pose]}</span>${p.note ? `<span>${_esc(p.note)}</span>` : ''}
       <button class="btn secondary pp-cmp-change" data-action="pphoto-compare-pick" data-slot="${slot}">Change</button></div>`;
   let picker = '';
   if (m.picking){
@@ -717,9 +722,15 @@ async function exportPhotos(){
           bytesToBase64(new Uint8Array(p.data)) }));
   const json = JSON.stringify({app:'Forge Workout Tracker', kind:'progress-photos',
     version: 1, exportedAt: new Date().toISOString(), photos});
-  _download('forge-progress-photos-' + _today() + '.json', json, 'application/json');
-  _toast(_photos.length + ' photo' + (_photos.length===1?'':'s') + ' exported, about ' +
-    formatBytes(json.length) + '. Keep that file somewhere private.');
+  /* v60: feedback waits for the file to go somewhere, and cancelling the
+     share sheet is quiet rather than a false "exported". */
+  const r = await Promise.resolve(_download('forge-progress-photos-' + _today() + '.json', json, 'application/json'));
+  const path = (r && r.path) || 'download';
+  if (path === 'shared' || path === 'download')
+    _toast(_photos.length + ' photo' + (_photos.length===1?'':'s') +
+      (path === 'shared' ? ' handed to the share sheet, about ' : ' exported, about ') +
+      formatBytes(json.length) + '. Keep that file somewhere private.');
+  return r;
 }
 async function importPhotosFile(file){
   try {
@@ -820,7 +831,7 @@ function action(act, target){
     return true;
   }
   if (act === 'pphoto-export'){ exportPhotos(); return true; }
-  if (act === 'pphoto-import'){ pickFile('application/json,.json', importPhotosFile); return true; }
+  if (act === 'pphoto-import'){ pickFile('application/json,.json,.txt,text/plain', importPhotosFile); return true; }
 
   if (act === 'pmeas-unit'){
     if (d.unit === 'in' || d.unit === 'cm'){ meas().unit = d.unit; _save(); _render(); }

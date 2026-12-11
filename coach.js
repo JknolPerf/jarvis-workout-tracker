@@ -376,6 +376,13 @@
     if (a == null || b == null) return null;
     return Math.round((b - a) / DAY_MS);
   }
+  /* Copy only: '2026-12-02' is a storage key, not something to read
+     at the gym. UTC because the key is a calendar day, not a moment. */
+  function displayDate(key) {
+    var t = keyToUTC(key); if (t == null) return key;
+    return new Date(t).toLocaleDateString(undefined,
+      { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
   function shiftKey(key, days) {
     var t = keyToUTC(key); if (t == null) return null;
     var d = new Date(t + days * DAY_MS);
@@ -820,7 +827,7 @@
       return result('first-time', null, fill(null), fill(low),
         bwFirst
           ? 'First time — aim for ' + low + 's and stop a couple of reps shy of failure.'
-          : 'First time — pick a weight you could do ~2 more reps with.');
+          : 'First time — pick a weight you could do about 2 more reps with.');
     }
 
     var last = history[history.length - 1];
@@ -1561,6 +1568,13 @@
     else if (isObj(x)) Object.keys(x).forEach(function (k) { if (x[k]) out[k] = true; });
     return out;
   }
+  /* Swap reasons read as one plain list, no dot separators: "Same
+     muscle, compound, machine — no rack needed, and you did ...".
+     No closing period — callers embed this in their own sentence. */
+  function reasonList(parts) {
+    if (parts.length < 3) return parts.join(' and ');
+    return parts.slice(0, -1).join(', ') + ', and ' + parts[parts.length - 1];
+  }
   function rankSwaps(candidates, currentMeta, todayIds, hidden, opts) {
     opts = isObj(opts) ? opts : {};
     var cur = isObj(currentMeta) ? currentMeta : {};
@@ -1596,13 +1610,13 @@
         if (hasHistory && isObj(c.lastSet) && repsOf(c.lastSet) != null) {
           var w = weightOf(c.lastSet);
           parts.push('you did ' + (w > 0 ? formatWeight(w, unit) + ' × ' : '') +
-            repsOf(c.lastSet) + (lastDate ? ' on ' + lastDate : ''));
+            repsOf(c.lastSet) + (lastDate ? ' on ' + displayDate(lastDate) : ''));
         } else if (hasHistory) {
           parts.push('you’ve done it before');
         }
         return {
           id: c.id, name: c.name || null, meta: meta, score: score,
-          recommended: false, why: parts.join(' · '), reasonParts: parts,
+          recommended: false, why: reasonList(parts), reasonParts: parts,
           hasHistory: hasHistory, lastDate: lastDate,
           lastSet: isObj(c.lastSet) ? cleanSetView(c.lastSet) : null
         };
@@ -1811,7 +1825,7 @@
       var cut = Math.min(cardio, Math.ceil(estimate() - budget));
       cardio -= cut;
       trims.push({ type: 'cardio', minutesRemoved: cut, savingMin: cut,
-                   label: 'Cut cardio by ' + cut + ' min' });
+                   label: 'Cut cardio by ' + cut + ' minute' + (cut === 1 ? '' : 's') });
     }
     var after = estimate();
     return {
@@ -2079,7 +2093,7 @@
     });
     return {
       items: copies, params: params, autoApply: false,
-      reason: 'Four to seven days at about 60% of the sets and 95% of the load, stopping 3-5 reps short. Progression stays frozen, so an easier week never drags your numbers down.'
+      reason: 'Four to seven days at about 60% of the sets and 95% of the load, stopping 3 to 5 reps short. Progression stays frozen, so an easier week never drags your numbers down.'
     };
   }
   function assessDeload(input) {
@@ -2184,7 +2198,7 @@
       preview: suggested ? deloadParams() : null,
       reason: suggested
         ? present.map(function (s) { return s.label.toLowerCase(); }).join(' and ') +
-          ' — that is fatigue talking. An easier 4-7 days (about 60% of the sets, 95% of the load, well short of failure) usually gives it back. Your call, nothing changes unless you tap it.'
+          ' — that is fatigue talking. An easier 4 to 7 days (about 60% of the sets, 95% of the load, well short of failure) usually gives it back. Your call, nothing changes unless you tap it.'
         : present.length === 1
           ? 'One fatigue signal (' + present[0].label.toLowerCase() +
             ') is not a pattern yet — train as planned and we will keep an eye on it.'
@@ -2342,7 +2356,7 @@
       var reduced = Math.max(0, roundToIncrement(current * (1 - pct), loadableD, unit, 'down'));
       out.kind = 'reduce'; out.proposedTmLb = reduced; out.changeLb = reduced - current;
       out.reason = 'Missed the minimum (' + missed.map(function (t) {
-          return formatWeight(t.weightLb, unit) + ' x ' + t.reps + ' of ' + t.minimumReps;
+          return formatWeight(t.weightLb, unit) + ' × ' + t.reps + ' of ' + t.minimumReps;
         }).join(', ') + ') — training max down ' + Math.round(pct * 100) + '% to ' +
         formatWeight(reduced, unit) + ' and build back through it. Preview only.';
       return out;
@@ -2352,7 +2366,7 @@
       var stepLb = unit === 'kg' ? stepD * LB_PER_KG : stepD;
       out.kind = 'increase';
       out.proposedTmLb = current + stepLb; out.changeLb = stepLb;
-      out.reason = 'Top set ' + formatWeight(decisive.weightLb, unit) + ' x ' + decisive.reps +
+      out.reason = 'Top set ' + formatWeight(decisive.weightLb, unit) + ' × ' + decisive.reps +
         ' against a minimum of ' + decisive.minimumReps +
         (out.e1rmLb ? ' (estimated 1RM about ' + formatWeight(out.e1rmLb, unit) + ')' : '') +
         ' — training max up ' + formatWeight(stepLb, unit) + ' to ' +
@@ -2360,7 +2374,7 @@
       return out;
     }
     out.kind = 'hold';
-    out.reason = 'Top set ' + formatWeight(decisive.weightLb, unit) + ' x ' + decisive.reps +
+    out.reason = 'Top set ' + formatWeight(decisive.weightLb, unit) + ' × ' + decisive.reps +
       ' against a minimum of ' + decisive.minimumReps +
       ' — through, but not by enough to raise the max. Same training max, earn a clearer cycle.';
     return out;

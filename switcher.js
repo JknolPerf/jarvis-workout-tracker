@@ -986,7 +986,7 @@ function countsLine(c,parsed){
   if(parsed.counts.badRows)bits.push(plural(parsed.counts.badRows,'row')+' unreadable (bad date or no exercise)');
   if(parsed.counts.skippedSets)bits.push(plural(parsed.counts.skippedSets,'set')+' skipped (no reps, or an impossible value)');
   if(parsed.counts.restRows)bits.push(plural(parsed.counts.restRows,'rest-timer row')+' ignored');
-  return bits.length?bits.join(' · ')+'.':'Nothing had to be skipped.';
+  return bits.length?bits.join('. ')+'.':'Nothing had to be skipped.';
 }
 function refreshReviewCounts(){
   if(typeof document==='undefined'||!_pending)return;
@@ -1003,8 +1003,8 @@ function refreshReviewCounts(){
 function exerciseRow(n,i,library,editable){
   var choice=choiceFor(_pending.choices,n.name,n.matched);
   var libName=function(id){var e=libraryIndex(library).byId[id];return e?e.name:id};
-  var meta=plural(n.sessions,'workout')+' · '+plural(n.sets,'set')+
-    (n.matched?' · matched to '+libName(n.matched):' · not in this library');
+  var meta=plural(n.sessions,'workout')+' and '+plural(n.sets,'set')+
+    (n.matched?', matched to '+libName(n.matched):', not in this library');
   if(!editable)
     return '<div class="switch-exrow"><div class="switch-exname">'+E(n.name)+'</div>'+
       '<div class="switch-exmeta">'+E(meta)+'</div></div>';
