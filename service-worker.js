@@ -1,5 +1,5 @@
-const CACHE = 'forge-tracker-v57-jarvis';
-const ASSETS = ['./', './index.html', './photos.js', './coach.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE = 'forge-tracker-v58-jarvis';
+const ASSETS = ['./', './index.html', './photos.js', './coach.js', './proof-photos.js', './proof-story.js', './switcher.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
