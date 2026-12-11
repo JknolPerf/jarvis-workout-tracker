@@ -2138,6 +2138,63 @@ html[data-theme="light"] .toast{background:#122B24!important;color:#F4FAF7!impor
 .btn.quiet-danger,.quiet-row .btn.quiet-danger{color:var(--red)!important;font-weight:800}
 .v63-set-del{position:relative}
 .v63-set-del:after{content:"×";font-size:11px;margin-left:2px;opacity:.75;font-weight:800}
+
+/* ===== v64: one disclosure pattern, and tappable things look tappable =====
+   Jordan, 2026-12-11: "Your details and starting targets i didnt even
+   realize was a button to expand." It was a bare heading -- no surface,
+   no chevron, nothing. The app had three disclosure dialects: that one,
+   mint "+ " text links (.info-more, 30 of them across four files), and
+   the health guides, which were already proper cards. Now there is one,
+   styled here and finished by _v64Disclosures() below, which adds the
+   rotating vector chevron, the one-line summary of what is inside,
+   aria-expanded and remembered state to every <details> wherever it is
+   rendered from -- so a disclosure added next month inherits the
+   pattern instead of reinventing it.
+   The rules: a visible card surface with a border, a title in full
+   text colour (a heading you can tap, not a hint), a muted line saying
+   what is inside or what it is currently set to, a chevron in a tinted
+   circle that turns over when open, and at least 52px of tap area.
+   details.disc rides every selector too (v64 test pass): the enhancer
+   adds that class to ANY details, so a future section written without
+   one of the three known classes still gets the whole pattern, not a
+   chevron on a bare row. */
+details.info-more,details.health-guide,details.d2-details,details.disc{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);overflow:hidden}
+details.info-more>summary,details.health-guide>summary,details.d2-details>summary,details.disc>summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;cursor:pointer;list-style:none;color:var(--text);font-size:15px;font-weight:700;line-height:1.35;-webkit-tap-highlight-color:transparent}
+details.info-more>summary::-webkit-details-marker,details.health-guide>summary::-webkit-details-marker,details.d2-details>summary::-webkit-details-marker,details.disc>summary::-webkit-details-marker{display:none}
+details.info-more>summary:after,details.info-more[open]>summary:after{content:none}
+details.info-more>summary:hover,details.health-guide>summary:hover,details.d2-details>summary:hover,details.disc>summary:hover{background:var(--accent-soft)}
+details.info-more>summary:focus-visible,details.health-guide>summary:focus-visible,details.d2-details>summary:focus-visible,details.disc>summary:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.disc-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.disc-meta{color:var(--muted);font-size:13px;font-weight:600;line-height:1.45}
+.disc-chev{flex:none;width:30px;height:30px;border-radius:999px;background:var(--accent-soft);color:var(--mint);display:grid;place-items:center;transition:transform .22s ease}
+.disc-chev .ico{width:18px;height:18px;display:grid;place-items:center}
+.disc-chev svg{width:18px;height:18px}
+details[open]>summary .disc-chev{transform:rotate(180deg)}
+details[open].info-more>summary,details[open].health-guide>summary,details[open].d2-details>summary,details[open].disc>summary{border-bottom:1px solid var(--divider)}
+/* whatever a disclosure holds sits inside the card, on the card's padding */
+details.info-more>*:not(summary),details.disc:not(.health-guide):not(.d2-details)>*:not(summary){margin-left:14px;margin-right:14px}
+details.info-more>*:not(summary):first-of-type{margin-top:12px}
+details.info-more>p{padding-bottom:0}
+details.info-more>*:last-child,details.disc:not(.health-guide):not(.d2-details)>*:last-child{margin-bottom:14px}
+details.health-guide .hg-body{padding:12px 14px 14px}
+details.d2-details{margin-top:16px}
+details.d2-details>section{margin:10px;border-radius:12px}
+@media(prefers-reduced-motion:reduce){.disc-chev{transition:none}}
+/* Affordance re-audit (v64 inventory): rows that opened something but
+   carried no mark saying so. Muscle rows open a detail sheet, food rows
+   add the food, measurement rows pick a site -- each now says which. */
+.heat-row{grid-template-columns:13px minmax(0,1fr) auto auto}
+.row-chev{color:var(--muted2);display:inline-flex;flex:none}
+.row-chev .ico,.row-chev svg{width:18px;height:18px}
+.d2-row{grid-template-columns:minmax(0,1fr) auto auto}
+.d2-add{flex:none;width:30px;height:30px;border-radius:999px;background:var(--accent-soft);color:var(--mint);display:grid;place-items:center}
+.d2-add .ico,.d2-add svg{width:17px;height:17px}
+body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height:9px;margin-right:3px;border-top:2.2px solid var(--muted2);border-right:2.2px solid var(--muted2);transform:rotate(45deg)}
+.abs-clear{text-decoration:underline;text-underline-offset:4px}
+/* v64 test pass: "Don't suggest" in the swap sheet was the last bare
+   tappable -- muted text, transparent border (the ghost border is
+   removed above), no icon. Same quiet-action rule as Remove all abs. */
+.coach-swap-row .coach-hide{text-decoration:underline;text-underline-offset:4px}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./photos.js"></script>
@@ -2147,7 +2204,7 @@ html[data-theme="light"] .toast{background:#122B24!important;color:#F4FAF7!impor
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v63';
+const APP_VERSION='v64';
 /* ===== v63: ONE validation system (NN/g + GOV.UK + Apple HIG + WCAG 3.3.1/3.3.3).
    Rules, app-wide: validate on blur/submit, never while first typing; once a
    field is in error re-check every keystroke so it clears the instant it is
@@ -2497,7 +2554,7 @@ const photoSrc=u=>u&&u.indexOf('ph:')===0?((typeof PHOTOS!=='undefined'&&PHOTOS[
 const imgFor=e=>(e.images&&photoSrc(e.images[0]))||'';
 const mediaBadge=e=>e.mediaPending?'<span class="tag gold">NO PHOTO YET</span>':'';
 
-const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],shareCardDetail:'full',hintsSeen:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
+const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],shareCardDetail:'full',hintsSeen:{},disclosures:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
 /* ===== v44: backup import migrator + boot self-heal =====
    The ORIGINAL Forge app exported only {version,units,sound,sessions,draft},
    and its sessions/drafts carried no dayExercises/absExercises template.
@@ -2826,6 +2883,7 @@ function normalizeState(data){
   tabBar:_cleanTabBar(data.tabBar), /* v58: whitelisted, deduped, always three real tabs */
   shareCardDetail:data.shareCardDetail==='summary'?'summary':'full', /* v60: session card detail, whitelisted; old backups get the full workout */
   hintsSeen:_cleanHintsSeen(data.hintsSeen), /* v62: first-use tips, whitelisted keys, true only */
+  disclosures:_cleanDisclosures(data.disclosures), /* v64: which sections you left open; slug keys, booleans only, capped */
   sessions,draft,
   lastBackupAt:_numOrNull(data.lastBackupAt),
   programRun:_cleanRun(data.programRun),
@@ -3721,6 +3779,24 @@ function _cleanTabBar(v){
 }
 /* v62: hoisted and self-contained for the same boot reason as
    _cleanTabBar. Only known tip keys, only literally true. */
+/* v64: remembered disclosure state. Keys are built by the app from a
+   screen name and a section title, so the whitelist is the shape, not a
+   list that would go stale every time a section is added: lowercase
+   slug, bounded length, boolean value, bounded count. Nothing from a
+   hostile backup can ride in on it. */
+function _cleanDisclosures(v){
+ const out={};
+ /* v64 test pass: keep the LAST 80, not the first. A backup carrying 80
+    junk slug keys used to fill the cap, so every real toggle after it
+    was cleaned straight back out and nothing ever remembered again.
+    The toggle handler re-inserts its key, so the newest choice is
+    always the one that survives. */
+ if(v&&typeof v==='object'&&!Array.isArray(v)){
+  const good=Object.keys(v).slice(0,400)
+   .filter(k=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(k)&&typeof v[k]==='boolean');
+  for(const k of good.slice(-80))out[k]=v[k];}
+ return out;
+}
 function _cleanHintsSeen(v){
  const ok=['pause-weights','change-workout','warmup-sets','drop-set','failure','pair','health-import','shorten','training-max','plateau','easier-week','restore','complete'],out={};
  if(v&&typeof v==='object'&&!Array.isArray(v))for(const k of ok)if(v[k]===true)out[k]=true;
@@ -3801,7 +3877,7 @@ function _leadSplit(raw){
 function leadProse(raw,moreLabel,cls){
  const p=_leadSplit(raw);
  if(!p[0])return '';
- return `<p class="${cls||'sub'}">${esc(p[0])}</p>${p[1]?`<details class="info-more"><summary>${esc(moreLabel||'More detail')}</summary><p>${esc(p[1])}</p></details>`:''}`;
+ return `<p class="${cls||'sub'}">${esc(p[0])}</p>${p[1]?`<details class="info-more" data-disc="session"><summary>${esc(moreLabel||'More detail')}</summary><p>${esc(p[1])}</p></details>`:''}`;
 }
 function proseBlock(label,raw,moreLabel){
  if(!String(raw==null?'':raw).trim())return '';
@@ -4255,7 +4331,7 @@ function heatCardHtml(){
   `<div class="heat-figures" data-heat-view="${heatView==='back'?'back':'front'}" style="margin-top:10px">${fig('front')}${fig('back')}</div>`+
   `<div class="heat-legend">${HEAT_LEGENDS[mode].map(([s,l])=>`<span><i style="background:var(--hm-${s})" aria-hidden="true"></i>${esc(l)}</span>`).join('')}</div></div>`+
   `<div class="heat-list" role="list" aria-label="Muscles">${d.rows.map(r=>{const t=heatRowText(r,mode);
-    return `<button class="heat-row" data-action="heat-muscle" data-muscle="${r.key}" aria-label="${esc(labels[r.key])}"><span class="heat-dot" style="background:var(--hm-${states[r.key]})" aria-hidden="true"></span><span class="heat-name"><b>${esc(r.label)}</b><small>${esc(t.sub)}</small></span><span class="heat-val">${esc(t.value)}</span></button>`}).join('')}</div></div>`+
+    return `<button class="heat-row" data-action="heat-muscle" data-muscle="${r.key}" aria-label="${esc(labels[r.key])}"><span class="heat-dot" style="background:var(--hm-${states[r.key]})" aria-hidden="true"></span><span class="heat-name"><b>${esc(r.label)}</b><small>${esc(t.sub)}</small></span><span class="heat-val">${esc(t.value)}</span><span class="row-chev" aria-hidden="true">${ic('chevright')}</span></button>`}).join('')}</div></div>`+
   `<p class="hint heat-note">${esc(HEAT_NOTES[mode])}</p><details class="info-more"><summary>How this is counted</summary><p>${esc(HEAT_DETAILS[mode])}</p></details></section>`;
 }
 /* ----- muscle detail sheet ----- */
@@ -7659,7 +7735,7 @@ function d2PickerListHtml(m){
  if(!groups.length)return `<p class="hint" id="d2-none">Nothing matches that search. Type it in below takes ten seconds, and it will show up here next time.</p>`;
  return groups.map(([title,items,note])=>`<div class="d2-group"><h3 class="d2-group-title">${esc(title)}</h3>${note?`<p class="hint d2-group-note">${esc(note)}</p>`:''}${items.map(it=>{
   const i=_d2Items.push(it)-1;
-  return `<button class="d2-row" data-action="diet2-pick-${i}"><span class="d2-row-main"><strong>${esc(it.name)}</strong>${it.kind==='template'&&!String(m.q||'').trim()?'':`<span>${esc(it.sub)}</span>`}</span><span class="d2-row-num">${it.protein} g<small>${it.calories?it.calories+' calories':'calories unknown'}</small></span></button>`}).join('')}</div>`).join('');
+  return `<button class="d2-row" data-action="diet2-pick-${i}"><span class="d2-row-main"><strong>${esc(it.name)}</strong>${it.kind==='template'&&!String(m.q||'').trim()?'':`<span>${esc(it.sub)}</span>`}</span><span class="d2-row-num">${it.protein} g<small>${it.calories?it.calories+' calories':'calories unknown'}</small></span><span class="d2-add" aria-hidden="true">${ic('plus')}</span></button>`}).join('')}</div>`).join('');
 }
 /* A meal tap updates the list and the lit tab, nothing else: the
    sheet, its scroll position and the search box are never rebuilt,
@@ -7965,8 +8041,22 @@ function diet2TopHtml(){
  </section>`;
 }
 function diet2DetailsHtml(){
+ /* v64: not filled in yet, there is no disclosure at all -- the card is
+    simply there, open, until it has been answered. Once it has, it
+    folds away, but it says what it is set to on the outside, so nobody
+    has to open it to find out (and nobody mistakes it for a heading).
+    Every number here is already on this screen; nothing health-side is
+    pulled in to decorate it. */
  if(!nutrition.proteinTargetG)return dietDetailsCard();
- return `<details class="d2-details"><summary>Your details and starting targets</summary>${dietDetailsCard()}</details>`;
+ const bits=[];
+ const w=Number(dietProfile.weight);
+ if(w>0)bits.push(w+' '+(dietProfile.weightUnit==='kg'?'kg':'lb'));
+ if(GOAL_LABELS[dietProfile.goal])bits.push(GOAL_LABELS[dietProfile.goal].toLowerCase());
+ bits.push(nutrition.proteinTargetG+' g protein');
+ const cal=String(nutrition.calorieTarget||'').trim();
+ /* word joiners: at 390px the band split as "2,800– / 3,000 calories" */
+ if(cal)bits.push(cal.replace(/\d{4,}/g,n=>Number(n).toLocaleString()).replace(/–/g,'\u2060–\u2060')+' calories');
+ return `<details class="d2-details" data-disc-meta="${esc(bits.join(', '))}"><summary>Your details and starting targets</summary>${dietDetailsCard()}</details>`;
 }
 function diet2SettingsHtml(){
  const on=nutrition.barcodeLookup===true;
@@ -8980,4 +9070,107 @@ function showUpdateBar(){const el=document.getElementById('updatebar');if(el)el.
 function applyUpdate(){const reg=window.__swReg;if(reg&&reg.waiting){reg.waiting.postMessage('skipWaiting');return}if('serviceWorker' in navigator){navigator.serviceWorker.getRegistration().then(r=>{if(r&&r.waiting){r.waiting.postMessage('skipWaiting')}else{location.reload()}})}}
 function checkForUpdates(){showToast('Checking for updates…');if(!('serviceWorker' in navigator)){showToast("You're on app version "+APP_VERSION+". Updates install automatically when you're back online.");return}navigator.serviceWorker.getRegistration().then(reg=>{if(!reg){showToast("You're on app version "+APP_VERSION+".");return}return reg.update().then(()=>{if(reg.waiting){showUpdateBar();showToast('Update found — tap Update now to switch to it.')}else if(reg.installing){showToast('Update found \u2014 installing\u2026 the Update now bar will appear in a moment.')}else{showToast("You're up to date — app version "+APP_VERSION+".")}})}).catch(()=>showToast("Couldn't check for updates right now — you're on app version "+APP_VERSION+"."))}
 if(location.protocol==='https:'&&'serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').then(reg=>{window.__swReg=reg;const watch=()=>{const w=reg.installing||reg.waiting;if(w&&!w.__watched){w.__watched=true;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)showUpdateBar()})}};reg.addEventListener('updatefound',watch);watch();reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{location.reload()})}
+
+/* ===== v64: every expandable section, one pattern =====
+   The app renders disclosures from five files, so the pattern is
+   applied to the finished DOM rather than copied into 35 templates:
+   any <details> that appears -- page, sheet, a file written next
+   month -- gets the card surface (CSS), a rotating vector chevron, a
+   one-line summary of what is inside, aria-expanded kept in step, a
+   short opening animation, and its open or closed state remembered.
+   Native <details> stays native: the tap, the keyboard and the screen
+   reader semantics are the browser's, and state changes instantly
+   (the v59 lesson -- an animation must never own whether a panel is
+   open). Only the arrival is animated, and never for anyone who has
+   asked their phone for less motion.
+   Remembered where it means something: sections on a screen persist in
+   state.disclosures and ride the backup. Sections inside a sheet, and
+   the repeated "more about" prose that carries the same label on every
+   exercise, are remembered for the session only -- reopening an import
+   review or a different exercise should start clean. */
+const _V64_DISC_META={
+ 'How diet plans work':'One plan at a time, and you see the targets first',
+ 'How these are worked out':'Protein per lb of bodyweight, maintenance plus your goal',
+ 'How this is counted':'What the muscle map counts, and what it leaves out',
+ 'What counts as a record':'Main sets only, never warm-ups or drop sets',
+ 'How sets are counted':'Direct sets per muscle, drop sets included',
+ 'How the coach decides':'Reps first, then the smallest weight jump',
+ 'Why weigh in':'The trend underneath the daily noise',
+ 'Add the ready-made Shortcut — three taps, nothing to build':'Add it, run it once, then paste the data here',
+ 'Build the starter Shortcut — about 5 minutes, sleep + resting heart rate':'Two blocks and a clipboard, built once',
+ 'Already use Health Auto Export?':'Export its JSON and import it here instead',
+ 'Set up the free Apple Health Shortcut — step by step':'The full version, saved as a file on your phone',
+ 'How importing works':'Paste it in or import the file, overlapping days are safe',
+ 'What it is used for, and backups':'Heads-ups and your own trends, and what a backup holds',
+ 'The full rules':'Warm-up, reps in reserve, and how the weights go up',
+ 'Logging tips':'Dumbbells, bodyweight, and filling in from last time',
+ 'How this chart works':'Per dumbbell, zoomed to your own numbers',
+ 'What is in each file':'The full backup, and the version without health data',
+ 'Install details':'Offline, no account, and what clearing storage does',
+ 'The full privacy picture':'Everything stays on this device, in detail',
+ 'Exactly what happens':'Just the barcode numbers go to Open Food Facts',
+ 'What gets sent':'Just the barcode numbers, nothing about you',
+ 'What counts as a complete day':'Marked complete, with calories on every food',
+ 'Why this number':'The complete days and weigh-ins behind the suggestion',
+ 'Why protein first':'Muscle repairs on rest days too',
+ 'Switching programs':'Your history, bests and weights carry over',
+ 'Which ones, and why':'Proven programs left out, and the time reason',
+ 'Privacy and backups':'Photos stay on this device and export separately',
+ 'Measuring well, and privacy':'Same time, same spot, tape snug',
+ 'Why photos are separate':'So the workout backup stays small enough to export often',
+ 'How these are counted':'Finished sessions only, warm-ups never counted',
+ 'Where these come from, and what they cannot tell you':'Rounded published tables, not percentiles',
+ 'What stays off the card':'No health data, bodyweight, notes or name',
+ 'Where to find the file':'Where Strong and Hevy keep their export',
+ 'How this import behaves':'Workouts merge in under their own names and dates'};
+const _v64DiscSession={};
+function _v64DiscSlug(t){return String(t||'').toLowerCase().replace(/\(\d+\)/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,68)}
+function _v64DecorateDisclosure(d){
+ if(d.dataset.v64)return;
+ const sum=d.querySelector(':scope > summary');
+ if(!sum)return;
+ d.dataset.v64='1'; d.classList.add('disc');
+ sum.querySelectorAll('.ico').forEach(n=>n.remove()); /* the health guides carried their own static chevron */
+ const title=sum.textContent.trim().replace(/\s+/g,' ');
+ const meta=d.dataset.discMeta||_V64_DISC_META[title]||
+  (/^Matched exercises/.test(title)?'Check any that landed on the wrong move':'');
+ const text=document.createElement('span'); text.className='disc-text';
+ const name=document.createElement('span'); name.className='disc-title'; name.textContent=title;
+ text.appendChild(name);
+ if(meta){const m=document.createElement('span');m.className='disc-meta';m.textContent=meta;text.appendChild(m)}
+ const chev=document.createElement('span');
+ chev.className='disc-chev'; chev.setAttribute('aria-hidden','true'); chev.innerHTML=ic('chevdown');
+ sum.textContent=''; sum.appendChild(text); sum.appendChild(chev);
+ /* Where the state lives. A screen name in the key keeps two sections
+    that happen to share a title from opening each other. */
+ const inSheet=!!d.closest('.modal,.overlay,.more-sheet');
+ const forget=d.dataset.disc==='session'; /* same label on every exercise: never restored */
+ const key=((typeof view==='string'&&view)?view:'app')+'-'+_v64DiscSlug(title);
+ const store=()=>inSheet?_v64DiscSession:
+  (state.disclosures=state.disclosures&&typeof state.disclosures==='object'&&!Array.isArray(state.disclosures)?state.disclosures:{});
+ if(!forget&&typeof store()[key]==='boolean')d.open=store()[key];
+ sum.setAttribute('aria-expanded',String(d.open));
+ let settled=false; requestAnimationFrame(()=>{settled=true});
+ d.addEventListener('toggle',()=>{
+  sum.setAttribute('aria-expanded',String(d.open));
+  if(!settled)return; /* the browser reports the restored state too; that is not a tap */
+  if(!forget&&store()[key]!==d.open){delete store()[key];store()[key]=d.open; /* newest last, so the cap evicts stale keys, never this tap */
+   if(!inSheet){state.disclosures=_cleanDisclosures(state.disclosures);save()}}
+  if(d.open&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+   [...d.children].filter(c=>c!==sum).forEach(c=>
+    c.animate&&c.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],
+     {duration:200,easing:'ease'}));
+ });
+}
+function _v64Disclosures(){
+ state.disclosures=_cleanDisclosures(state.disclosures);
+ const scan=()=>document.querySelectorAll('details:not([data-v64])').forEach(_v64DecorateDisclosure);
+ scan();
+ let queued=false; /* a rest timer ticking must not rescan the page every second */
+ const soon=()=>{if(queued)return;queued=true;
+  requestAnimationFrame(()=>{queued=false;scan()})};
+ if(window.MutationObserver)new MutationObserver(soon)
+  .observe(document.documentElement,{childList:true,subtree:true});
+}
+_v64Disclosures();
 </script></body></html>
