@@ -592,7 +592,7 @@ function photoFormHtml(m, isNew){
   <div class="field pp-field"><label for="pp-date">Date taken</label>
     <input id="pp-date" type="date" max="${_today()}" value="${_esc(m.date || _today())}"></div>
   <div class="field pp-field"><label for="pp-note">Note (optional)</label>
-    <input id="pp-note" type="text" maxlength="200" value="${_esc(m.note || '')}" placeholder="For example, end of week 12" autocomplete="off"></div>
+    <input id="pp-note" type="text" maxlength="200" value="${_esc(m.note || '')}" autocomplete="off"></div>
   <div class="modal-buttons">
     <button class="btn ghost" data-action="cancel-modal">Cancel</button>
     <button class="btn" data-action="${isNew ? 'pphoto-save-new' : 'pphoto-save-edit'}">${isNew ? 'Save photo' : 'Save'}</button>
@@ -651,7 +651,7 @@ function measEditHtml(m){
   <div class="pp-fields">
     <div class="field"><label for="pp-meas-value">Reading (${unit==='in'?'inches':'cm'})</label>
       <input id="pp-meas-value" type="number" inputmode="decimal" step="0.1" min="0"
-        value="${e ? cmToDisplay(e.cm, unit).toFixed(1) : ''}" placeholder="${unit==='in' ? '33.5' : '85.0'}"></div>
+        value="${e ? cmToDisplay(e.cm, unit).toFixed(1) : ''}"></div>
     <div class="field field--wide pp-meas-date"><label for="pp-meas-date">Date</label>
       <input id="pp-meas-date" type="date" max="${_today()}" value="${_esc(e ? e.date : _today())}"></div>
   </div>
