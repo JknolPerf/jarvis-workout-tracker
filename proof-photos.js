@@ -38,10 +38,11 @@
    IndexedDB was broken in older WebKit, ArrayBuffer never was. Object
    URLs are minted lazily and cached per photo.
 
-   COORDINATOR NOTE (CSP): index.html currently ships
-   "img-src 'self' data:" — blob: object URLs will be BLOCKED until
-   that becomes "img-src 'self' data: blob:". blob: URLs here only
-   ever point at bytes already on the device; they cannot phone home.
+   CSP, settled: index.html ships "img-src 'self' data: blob:", which
+   these object URLs need. blob: URLs here only ever point at bytes
+   already on the device; they cannot phone home. (The v58 draft of
+   this file warned the policy still lacked blob: -- fixed before it
+   shipped; the warning outlived the problem until v71.)
 
    Data shapes
    - IDB "forge-proof-photos" v1, store "photos", keyPath "id":
@@ -309,6 +310,14 @@ function validatePhotoBackup(obj){
 /* ---------- IndexedDB ------------------------------------------------ */
 const DB_NAME = 'forge-proof-photos', STORE = 'photos';
 let _db = null;
+/* IndexedDB, versioned, one store. Opening is lazy and failure is a
+   normal outcome, not an exception path: private browsing, storage
+   pressure and older WebKit all land here, and the UI must say photos
+   are unavailable while the rest of the app carries on. Bytes are
+   ArrayBuffer plus MIME type, never Blob (broken in older WebKit), and
+   object URLs are minted lazily and cached per photo. A schema change
+   means a version bump and an upgrade path that keeps every photo --
+   there is no server copy to fall back on. */
 function openDb(){
   if (_db) return Promise.resolve(_db);
   return new Promise((resolve, reject) => {

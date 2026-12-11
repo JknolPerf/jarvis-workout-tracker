@@ -1,4 +1,16 @@
-const CACHE = 'forge-tracker-v70-jarvis';
+/* Forge service worker: offline cache and update strategy, small on
+   purpose. CACHE is versioned and bumped in step with APP_VERSION in
+   index.html, every release; a file not listed in ASSETS is not
+   available offline. Three promises shape everything below. A new
+   version waits for the user's tap, so a workout in progress is never
+   swapped out mid-session. Only good same-origin responses for this
+   app's own known assets are ever cached, so an error page can never
+   replace the app offline. And one missing icon must not fail a whole
+   update. Pages are network-first with a cached fallback; assets are
+   cache-first with a background refresh. Detail: CODE-GUIDE.md section
+   11. Test updates as a journey -- old build open, new build deployed,
+   bar appears, tap, data intact -- not as a fresh install. */
+const CACHE = 'forge-tracker-v71-jarvis';
 const ASSETS = ['./', './index.html', './photos.js', './coach.js', './proof-photos.js', './proof-story.js', './switcher.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

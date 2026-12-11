@@ -1,0 +1,860 @@
+# Forge Workout Tracker — code guide
+
+*Written against app version v71. This guide explains the systems, the
+reasons behind them, and the traps. The code itself carries the detail:
+most blocks open with a comment saying what broke once and why the code
+looks the way it does. Read this first, then read the block you care about.*
+
+## 1. What this app is
+
+Forge is an offline-first workout tracker that runs entirely in the
+browser. No framework, no build step, no bundler, no server code, no
+account. A static host serves a handful of files; after the first load
+the service worker has them cached and the app works with no connection
+at all — which matters, because gyms have bad signal.
+
+Everything the user logs lives on their own device: `localStorage` for
+workouts, diet and health, IndexedDB for progress photos. The only
+network request the app itself ever makes, beyond loading its own files,
+is the opt-in barcode lookup to Open Food Facts, and that sends digits
+only. Exercise video links are ordinary links the user taps.
+
+That shape drives almost every design decision in here:
+
+- **There is no server to validate anything**, so the app treats its own
+  stored data and every imported file as untrusted input and cleans it
+  on the way in (§6).
+- **There is no database backup but the user's export**, so losing or
+  corrupting local data is the worst possible bug. Data rules outrank
+  features (§13).
+- **The phone is the real test environment.** Desktop Chromium honours
+  things iOS Safari ignores. A whole catalogue of those differences is
+  in §12, and most of them were found by a screenshot, not a test.
+- **No build step means the source is the shipped code.** Comments ship
+  too, so they are kept useful and finite, and this guide exists so the
+  long explanations have one home.
+
+Security posture in one paragraph: `index.html` carries a strict
+Content-Security-Policy in a `<meta>` tag (static hosting cannot set
+response headers). Default deny; only the app's own scripts, its inline
+style, `data:`/`blob:` images, and the one barcode endpoint may load.
+`'unsafe-inline'` for script is the honest limit of an inline-script app,
+so CSP is the second wall — the first is that imported data is normalised
+into inert values and everything user-typed is escaped with `esc()` at
+render.
+
+## 2. File map
+
+| File | What it is |
+|---|---|
+| `index.html` | The app. Head (CSP, theme-before-paint script), the whole stylesheet, then one large inline script: validation, built-in data, state and cleaners, layout, navigation, workout flow, coach UI, health, session rescue, every page renderer, diet, programs, info sheets, render, file delivery, event dispatch, sheets and gestures, updates, disclosures. |
+| `coach.js` | Pure training algorithms, one global: `Coach`. No DOM, no storage, no network, no reading app globals — everything is passed in, so it runs and is tested in Node as-is. |
+| `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
+| `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
+| `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
+| `photos.js` | Generated data, not code: `PHOTOS`, a map of `"<exercise-id>-<index>"` to base64 JPEG data URLs (Free Exercise DB, Unlicense). Split out so the page stays small and the service worker caches it on its own; since v71 it is also loaded only after the first render has painted, because it is most of the download and nothing on the first screen needs it. Never hand-edit it. |
+| `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
+| `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
+
+The module files share one contract, stated at the top of each: **they
+load before the inline script and touch no app global at load time.**
+`state`, `esc`, `save`, `render` and friends are read inside functions,
+at call time, usually behind a `typeof` guard with a safe fallback. That
+is what lets the pure logic run standalone in Node, and it means a missing
+or failed module degrades a feature instead of white-screening the app
+(the render table falls back to the dashboard if `ProofStory` is absent,
+for example).
+
+Top-level `let`/`const` in the inline script live in the shared global
+lexical environment, which is why a module can refer to bare `state` or
+assign bare `modal` without anything being exported. It works, but it is
+invisible coupling: renaming an inline global can break a module that
+never mentions it in an import. Search all files before renaming.
+
+### Finding your way around `index.html`
+
+The inline script is organised in systems, roughly in dependency order,
+and each opens with a banner comment (`/* ===== ... ===== */`). Grep for
+`=====` and you have the table of contents. The order is not cosmetic:
+cleaners and defaults must exist before stored state is read and healed,
+and several helpers are function declarations rather than `const` arrows
+precisely so hoisting makes them available to the boot self-heal that runs
+before their block. If you move code, check what runs at load time versus
+what only runs when called.
+
+The built-in content is one big JSON literal, `APP` (default days, the
+exercise library, built-in programs), with `EX` and `DAYS` as id lookups
+derived from it, and `SWAP_INFO` later in the file mapping every exercise
+id to `{part, body, equip, equipKey, type}`. `SWAP_INFO` is the metadata
+the coach, filters, swaps and muscle map all read; an exercise missing
+from it is invisible to those systems even if it renders fine.
+
+## 3. Boot sequence
+
+1. **Theme before paint.** A tiny script in `<head>`, before the
+   stylesheet, reads just the theme preference out of stored state and
+   sets `data-theme` on `<html>`. Without it, a dark-mode user gets a
+   white flash on every cold start. It deliberately does not trust or
+   keep anything else it parsed.
+2. **Stylesheet**, then the body skeleton: `#app`, the toast, the update
+   bar, and two hidden file inputs (backup import, health import).
+3. **Module scripts** in order: `coach.js`, `proof-photos.js`,
+   `proof-story.js`, `switcher.js`. Each only defines its global.
+   `photos.js` is deliberately not here (v71): 4.65 MB of base64 used to
+   block the parser and the first render on every cold load. The first
+   render uses the placeholders the app already had — same fixed-size
+   boxes, so nothing moves — and `_v71LoadPhotos()` fetches the file
+   once that render has painted, from the same URL, so the service
+   worker precache still serves it offline. Arrival patches waiting
+   `data-ph` nodes in place and never re-renders: a render would drop
+   the caret, close the keyboard and eat typed-but-uncommitted values
+   to fill in some thumbnails. Failure leaves the placeholders (never a
+   broken image, never `src=""`) and retries when the phone is back
+   online.
+4. **Inline script.** Validation system first (it installs a
+   `MutationObserver` that enhances fields as they appear), then `APP`,
+   then diet and profile are read from storage with defaults merged in,
+   then every default and cleaner is defined.
+5. **State is read, then healed.** The raw stored string is kept in
+   `_rawBackup` before parsing. `normalizeState()` converts whatever
+   shape was found — original app, intermediate version, half-migrated
+   import, hand-edited JSON — into the current valid shape, and the
+   healed copy is saved only if it differs. If the history itself is
+   unreadable, the raw copy is set aside under a `-corrupt` key and the
+   app starts clean rather than crash-looping; the user is told once per
+   distinct damaged copy. We never silently delete the only copy of
+   anything. Nutrition and profile go through their own normalisers.
+6. The rest of the systems define themselves, event listeners attach,
+   then `applyTheme(); render(); _v71SchedulePhotos();` draws the first
+   screen and queues the exercise photos behind its paint.
+7. **Service worker registration** (HTTPS only), then the disclosure
+   layer starts observing the DOM (§10).
+
+Two consequences worth remembering. First, **boot is a migration**: any
+change to the stored shape must be handled in the normalisers, because
+that is the one door old data walks through. Second, code that runs at
+load time is dangerous in a way called code is not — a throw during
+definition stops the whole script and the user gets a blank page. New
+load-time code needs a reason and a `try`.
+
+## 4. State and storage
+
+### The keys
+
+| Key | Holds |
+|---|---|
+| `forge-workout-tracker-v1` (`KEY`) | `state` — workouts and almost everything else |
+| `forge-workout-tracker-nutrition-v1` (`NUTRITION_KEY`) | `nutrition` — targets, days of food and water, favourites, fasting, diet plan |
+| `forge-workout-tracker-diet-profile-v1` (`PROFILE_KEY`) | `dietProfile` — weight, height, age, goal, activity, for target maths |
+| `forge-builder-draft-v1` | An unsaved custom program, so leaving the builder loses nothing |
+| `forge-health-guide-v1` (`HEALTH_GUIDE_KEY`) | Which setup-guide steps are ticked. Setup progress, not health data |
+| `forge-proof-standards-v1` | Which published standards set to compare against, one word |
+| `KEY + '-corrupt'`, `KEY + '-corrupt-notified'` | A damaged state copy set aside at boot, and the signature of the one the user was already told about |
+
+Progress photos are **not** in `localStorage`: they live in IndexedDB
+(`forge-proof-photos`, store `photos`). The header of `proof-photos.js`
+has the full reasoning; the short version is that iOS gives
+`localStorage` about 5 MB per origin as UTF-16 strings, and workout data
+must never compete with photos for that quota. Image bytes are stored as
+`ArrayBuffer` plus MIME type, not `Blob`, because Blob-in-IndexedDB was
+broken in older WebKit.
+
+Old keys are removed, not read, when a rule changes — the library filter
+keys are the example (§10). Delete-all sweeps the app's keys and wipes the
+photo database; a new key must start with `forge-` so that sweep catches it, and belongs in this table.
+
+### The shape of `state`
+
+`defaultState()` is the authoritative list. The important fields:
+`sessions` (finished workouts), `draft` (the one in-progress workout, or
+`null`), `programRun` and `programRuns` (current and past program runs),
+`planSwaps`, `customPrograms`, `absPresets`, `coach` (settings),
+`health`, `measurements`, plus preferences — `units`, `theme`, `sound`,
+`tabBar`, `pageLayout`, `hintsSeen`, `disclosures`, `shareCardDetail`,
+`lastBackupAt`. Health and measurements live inside `state` on purpose,
+so backup, import, self-heal and delete-all cover them with no extra key
+to forget — and so the without-health export can strip exactly known
+keys (§6).
+
+A **session** carries its date, day identity, timestamps, the template it
+was performed from (`dayExercises`, `absExercises` — the prescription:
+sets, rep range, rest), and one **record** per exercise (`exercises`:
+`{id, sets, rir?}`). Keeping the template inside the session is what makes
+history honest after programs change: the workout screen renders the
+template and looks each record up by id, so the two must agree, and the
+cleaner rebuilds the template from the records actually present. History
+is the truth; the template just describes it.
+
+A **set** is `{weightLb, reps, done, type?}` where `type` is absent for an
+ordinary working set, or `'warmup'`, `'drop'`, `'failure'`.
+
+### Canonical units and dates — the invariants
+
+These are load-bearing. Break one and screens start disagreeing quietly.
+
+- **Weights are always stored in pounds** (`weightLb`). `state.units` is
+  display only. `fromLb`/`toLb` convert at the edges with one constant,
+  `2.20462262`, shared by every file. Dumbbells are per dumbbell, as
+  logged. Bodyweight is `0`/`null` added load. Coach increment overrides
+  and plate sets follow the same rule (see the `coach.js` header).
+- **Measurements are canonical centimetres**; inches are display.
+- **Dates are local calendar strings**, `'YYYY-MM-DD'`, made by
+  `todayLocal()`. They compare correctly as strings, so windows never
+  depend on the time of day. `dateObj()` parses at **noon**
+  (`T12:00:00`) so daylight-saving shifts can never move a date across
+  midnight. `_isRealDate()` rejects `2026-02-31` instead of letting the
+  engine roll it into March. Future-dated sessions are excluded
+  everywhere numbers are shown.
+- **One record per exercise per session.** Importers merge duplicates to
+  keep this true.
+- **IDs are short slugs.** They land in HTML attributes all over the app,
+  so `_cleanId()` accepts only `[A-Za-z0-9._-]{1,80}` and refuses
+  `__proto__` and friends; anything else is regenerated or dropped.
+
+### One counting rule for sets
+
+The single most important shared definition in the app, mirrored in
+`coach.js` as `SET_COUNTING`:
+
+- **Warm-up** sets count for nothing but warm-up time.
+- **Drop** sets are real work — weekly volume, tonnage, recovery, session
+  time — but they were done tired at a reduced load on purpose, so they
+  never gate progression, PRs, e1RM, records, plateau or training maxes,
+  and an undone drop never blocks finishing.
+- **Failure** sets are ordinary main sets plus 0-RIR evidence.
+- **Working** (absent type) sets count normally.
+
+Mind the naming trap, documented where it lives: `_workingSets()` in
+`index.html` is the **main/gating** view (drops out), because that is what
+its many callers have always wanted, while `Coach.workingSets()` keeps its
+original meaning (everything that is not a warm-up, drops in).
+`_volumeSets()` / `Coach.volumeSets()` name the volume view, and
+`Coach.gatingSets()` is the gating view. When you add a number to a
+screen, say which view it uses, and reuse the existing helper — a second
+opinion about what a set is will eventually contradict another screen.
+Tonnage has one rule too (`_setVolumeLb`): external load × reps as logged;
+unloaded reps are reps, not pounds; plank seconds are seconds; assisted
+help is help, not load.
+
+### View state is not data
+
+`view`, `modal`, `expanded`, `historyDetail`, `navStack`, filter state,
+timers and caches are plain variables, never persisted. A reload starts
+clean at the dashboard with the draft intact. If something must survive a
+reload, it belongs in `state` (cleaned, backed up) or its own key with a
+reason — not in a variable someone hopes persists.
+
+## 5. The render model
+
+There is no virtual DOM. A page renderer is a function that returns an
+HTML string; `render()` puts it in the page. Simple, fast enough at this
+scale, and easy to reason about — with a few carefully defended edges.
+
+**`shell(content)`** wraps page content in the chrome: sidebar (desktop),
+top bar with the date, mobile tab bar, the floating rest timer, and
+`#modal-host`. Page renderers return content only and never draw chrome.
+
+**`render()`** does more than draw, and the order matters:
+
+1. Persist a dirty builder draft; remember scroll position; capture any
+   open sheet's scroll **before** touching the DOM (detaching a node
+   resets its `scrollTop`, so the pre-render capture is the truth).
+2. `ensureProgramRun()` — the one place a program run may be seeded from
+   pre-program history, guarded so trying a single workout never silently
+   starts a 12-week program.
+3. Pick the renderer from a table keyed by `view` (`dashboard`, `plan`,
+   `workout`, `history`, `progress`, `guide`, `settings`, `diet`,
+   `programs`, `builder`, `health`, `proof`), defaulting to the
+   dashboard. Set `#app.innerHTML = shell(content)`.
+4. Apply the post-render layers, each in its own `try`: `_v67Apply()`
+   (page arrangement), then `_v70Apply()` (info sheets). A layout fault
+   must never take a page down.
+5. **Put the old `#modal-host` node back.** A page render never rebuilds
+   an open sheet — that was a real bug class: entrance animations
+   replaying and scroll resetting under the user's finger on every tap.
+6. `renderModal()`, library filters if needed, scroll lock sync, restore
+   scroll position.
+
+**`renderModal()`** draws whatever `modal` describes, via
+`_renderModalBody()` dispatching on `modal.type` (prefixes route to
+modules: `pphoto-`/`pmeas-`, `pstory-`, and so on). Its real job is
+continuity: an in-sheet tap keeps the very same sheet node with new
+content moved into it, keeps scroll when it is the same sheet
+(`_sheetKey()`), plays the entrance animation only on an actual open, and
+moves focus into a newly opened sheet without stealing it from a field
+being typed in. `_wrapSheetScroll()` gives every sheet one inner scroller
+so no template has to remember.
+
+The practical rules that fall out of this:
+
+- **Renderers are pure-ish string builders.** They read state; they do not
+  save, navigate, or fix data. (`todayNutrition()` creating today's empty
+  day is the tolerated exception, and it is idempotent.)
+- **Escape everything that came from a person or a file** with `esc()`.
+  Template literals do not escape for you. `plainMeta()`/`escLines()`
+  exist for display-cleaning structured strings from older versions —
+  display only, the stored string is never rewritten, and prose the user
+  typed is left exactly as written.
+- **State first, instantly; animation never owns truth.** Whether a panel
+  is open is a variable, flipped synchronously. An earlier version closed
+  a panel in an animation callback, and a second tap left a button that
+  did nothing.
+- **Full re-render is the default move** after a change: mutate, `save()`,
+  `render()`. Reach for surgical DOM updates only where re-render would
+  hurt (typing in a field, a ticking timer, filter keystrokes), and say
+  why in a comment.
+
+### Events: one delegated click handler
+
+Almost every tap in the app is a `data-action` attribute, handled by one
+document-level listener, `handleClick(event)`. It finds the closest
+`[data-action]`, then routes in a deliberate order:
+
+1. Info sheets and help, then the first-use hint gate (a hint can
+   intercept an action once, remember the pending target, and replay it).
+2. Prefix routes to systems and modules: `v67-`, `pphoto-`/`pmeas-`,
+   `pstory-`, `switch-`/`onboard-`, `theme-`, `diet2-`, `coach-`,
+   `health-`, `heat-`, `rescue-`, then the builder.
+3. The long tail of specific and prefixed actions (`nav-`, `start-`,
+   `set-`, `swap-`, `food-`, …), most specific prefix first — `swap-to-`
+   and `swap-back-` must be tested before `swap-`, or the general case
+   swallows them.
+
+Some actions encode an id in the string (`swap-<exercise-id>`), which is
+why a few parsers match the longest known id first: exercise ids contain
+hyphens, so naive splitting breaks. Newer code prefers `data-id` beside a
+plain action name; do that.
+
+Inputs are the other half: delegated `input`/`change` listeners route by
+`data-` attributes, and validation (`V63_FIELDS`, `v63Validate()` and
+friends) is one system with one bounds table, so messages are generated
+from the same numbers that do the checking and copy cannot drift from the
+check. Its rules are app-wide and worth repeating: validate on blur or
+submit, never while first typing; once in error, re-check every keystroke
+so it clears the instant it is fixed; **the typed value is never
+destroyed, reverted or silently clamped**; the error sits inline under
+the field naming the accepted range; toasts are for success and undo,
+never the sole carrier of a blocking error. Hard bounds reject only the
+impossible; soft bounds ask "save anyway?" once for that exact value.
+
+Navigation follows the standard mobile pattern and is documented at
+`navStack`: root destinations switch only by tab bar, sidebar or menu
+(`rootNavigate()`, which clears the back stack); Back exists only on
+pushed detail screens and goes exactly one level back. `canGoBack()` is
+the single gate for both the Back button and the edge-swipe gesture, so
+the swipe can never do anything the button would not. Do not invent
+gestures here; this was corrected twice before it settled.
+
+## 6. Data in, data out
+
+### Import: never trust a file
+
+`normalizeImport(parsed)` is the front door for backups. It detects the
+format — **original** (the first version of the app: only
+`{version, units, sound, sessions, draft}`, no session templates),
+**intermediate**, or **current** — converts the whole file, and returns
+cleaned data plus a plain-language summary for the confirm step.
+**Validation finishes before anything is applied**, so a bad file can
+never wipe existing data; `confirmModal()` only swaps state in after the
+user confirms what was found.
+
+`normalizeState()` does the real work, and the same function heals stored
+state at boot, which is the point: one definition of "valid". Its habits,
+which new fields must follow:
+
+- Start from defaults, spread the incoming data, then **overwrite every
+  known field with its cleaned version**, so cleaned always wins.
+  Unknown future fields ride through within a size budget
+  (`_v71UnknownBudget`, 256 KB per section, v71) — graceful, not lost,
+  but never at the price of the storage quota history lives in.
+- Whitelists for enums, slug checks for ids, real-date checks for date
+  keys, numbers coerced and range-checked, lists capped. A crafted backup
+  once could store script in food fields that render raw; now everything
+  numeric is a number and every string is length-capped text.
+- A damaged **finished** session rejects the file with a clear error; a
+  damaged **draft** is dropped and reported, because history matters more
+  than an in-progress workout. Unknown exercise ids keep their sets and
+  render by name where possible (`exFor()` falls back gracefully).
+- Every list is capped and every section cleaned, including the ones
+  the v71 data audit caught travelling verbatim (`planSwaps`,
+  `programRuns`, `absPresets`); two finished sessions may never share an
+  id (later copies are regenerated, nothing dropped — the draft is
+  exempt, because editing history copies its id on purpose); and a run
+  status whitelist must contain the statuses the app itself writes
+  (`completed`/`ended` were missing until v71, so boot self-heal quietly
+  resurrected finished runs as active).
+- `schemaVersion` is still 1 — no field has ever changed meaning, and
+  additive-optional-cleaned is the rule that keeps it that way — but
+  since v71 it is *read*: a backup from a newer schema is refused whole
+  with a plain "update the app first, nothing was changed", instead of
+  being imported and mangled. Bump it only the day a change is genuinely
+  breaking.
+- Module-owned sections are cleaned by their modules
+  (`ProofPhotos.cleanMeasurements`, `Switcher.cleanLastImport`), guarded
+  so a missing module degrades to empty, never to trusting the file.
+- Normal values pass through unchanged. A current backup must round-trip
+  exactly, and the test gate proves it (§14).
+
+The original-app migration is the cautionary tale in the banner comment:
+old drafts had no template, so rendering them against today's default
+days crashed one screen and silently hid logged ab work on another. The
+fix generalises: rebuild each session's template from the exercises
+actually recorded in it.
+
+Strong/Hevy import (`switcher.js`) follows the same discipline with its
+own twists, all in its header: columns found by name, three Strong
+layouts told apart by header, an ambiguous weight unit **asked about,
+never guessed** (a 2.2× history is worse than one question), imported
+sessions given `imported-strong`/`imported-hevy` day ids so they can
+never seed a program run, every built session passed through the app's
+own `_cleanSession()`, merge-only with dedupe, one-tap undo, and nothing
+silently dropped — what cannot be stored is counted and named in the
+review.
+
+### Export: two backups, honestly labelled
+
+`exportBackup()` writes `{app, appVersion, schemaVersion, exportedAt,
+data, nutrition, dietProfile}`. The **full** backup contains health data,
+because it must be able to restore everything, and the UI says so
+plainly. The **without-health** version is a deep copy with
+`state.health` and `state.measurements` deleted, every session and the
+draft passed through `_stripHealthSession()` (check-ins, pain detail and
+undo snapshots ride inside workouts), the diet profile's body fields
+blanked, and `nutrition.calcKey` cleared — it was a JSON string of exactly
+those fields, which is the kind of hiding place to hunt for whenever a
+new field is derived from body data. The without-health file does not
+count as the last backup, because it cannot restore everything and the
+reminder should stay honest. `lastBackupAt` is rolled back if the file
+never actually left the phone (a cancelled share sheet is not a backup).
+
+CSV export is workout data only; effort/RIR is deliberately excluded.
+Progress photos export separately, from `proof-photos.js`, with their own
+hostile-file validation on the way back in — so the workout backup stays
+small enough to export often.
+
+Getting a file **out** of an installed iPhone app is its own system
+(`deliverFileBlob()` and friends, §12): share sheet with a real `File`
+where supported, a genuine download where downloads work, an in-app sheet
+holding the finished file as the last resort. Every export goes through
+it. Never add a bare `<a download>` again.
+
+## 7. The coach
+
+`coach.js` is pure algorithms; `index.html` owns the UI, the settings, and
+the decision of when to ask. The header of `coach.js` is a full API
+reference with data shapes — read it before changing a signature. Two
+principles run through everything: **heuristics are labelled heuristics**
+(the UI must never present an engineering choice as physiology), and
+**the coach suggests, the user decides** (`autoApply: false` appears in
+result shapes on purpose).
+
+- **Estimated 1RM** (`e1rm`, `e1rmValid`): mean of Epley and Brzycki,
+  exactly the load at 1 rep, `null` past 12 reps where the equations
+  diverge. Headline numbers — PRs, strength series, training maxes — use
+  1–10 reps only. Never change the equation later: consistency over time
+  matters more than the choice. Effort-adjusted e1RM exists for detail
+  views only, because RIR is optional and a headline that jumps when a
+  chip is tapped would make screens disagree.
+- **Progression** (`suggestProgression`): double progression — reps
+  first, then the smallest weight jump — with a documented decision order
+  where first match wins: first time, exempt, comeback after a long gap,
+  bodyweight rules, below range (with a bad-day guard so one wrecked
+  session cannot cut a weight), fewer sets than prescribed, all at the
+  top (increase, or earn reps first when the jump is big relative to the
+  load), in range. The subtle part is **ramps**: real logs are full of
+  feeder sets logged as working sets, so sets within 10% of the top load
+  are the *deciding* sets and every rule reads only those; feeders keep
+  their own rep target and scale with the ramp when it moves. Assisted
+  work never has its number moved. Deload, training-max and exempt
+  sessions are skipped as history. Every result carries a one-line
+  `reason` in the display unit — a suggestion without its reason does not
+  ship. `coachPrefill()` in `index.html` is the bridge: it gathers
+  history and context, asks, and turns the answer into set rows plus the
+  hint stored on the record.
+- **Increments** (`incrementFor`): equipment-aware smallest jumps,
+  computed in the display unit, big barbell patterns taking the larger
+  step, a per-exercise user override winning over everything.
+- **Records and PRs** (`exerciseRecords`, `detectPRs`): warm-ups never
+  count, ties keep the earliest date and are not PRs, the first exposure
+  sets baselines silently, and a record type with no prior value is a new
+  baseline, not a beaten PR.
+- **Recovery** (`recoveryByMuscle`): a recent-load model, direct sets
+  only, last 7 days, impact decaying exponentially, keyed by muscle
+  rather than sub-part (one chest, not three). Effort weights impact
+  only; the set count stays honest. `finishedAt` is trusted only when it
+  agrees with the session date, because backfilled workouts carry late
+  timestamps. Manual overrides blend back to the model over 48 hours.
+  Bands are words — fresh, ready, fatigued, cooked — because nobody can
+  measure muscle recovery from a log. It is a heads-up, never a gate.
+- **Volume** (`volumeBands`): rolling 7 days, direct sets against
+  published-landmark-style bands, sub-parts aggregated to muscles (2+2+2
+  delts is 6 shoulder sets, not three failing muscles), low-end labels
+  softened for beginners.
+- **Plateau and deload** (`plateauFor`, `plateauScan`, `assessDeload`):
+  strict evidence gates — enough headline exposures over enough weeks,
+  median-smoothed ends, silence when adherence is low, because missed
+  sessions explain a flat line better than physiology does. A deload is
+  suggested only on converging signals and never forced; previews are
+  copies, applied only on a tap.
+- **The supporting cast**: warm-up ramps, a bounded-search plate
+  calculator (exact, then closest, then fewest plates — not greedy),
+  ranked swaps with reasons, duration estimates with a pace factor
+  learned from the user's own sessions (median, with real-history armour
+  against absurd logged durations), trim plans that never touch compounds
+  or training-max work, adaptive rest, and a training-max lifecycle that
+  proposes and waits for confirmation.
+
+Session rescue ("Change workout", in `index.html`) builds on the same
+ideas: `rescuePlan()` produces a plan object describing changes for a
+scenario — short on time, equipment taken, travelling, a cranky joint,
+feeling flat, missed days, deload — the user previews it, `rescueApplyPlan()` applies it, and
+an undo snapshot makes it reversible. Logged work is never silently
+thrown away; that rule also governs swaps (`requestWorkoutSwap()` asks
+first when sets are done, and a swap loads the **new** exercise's own
+numbers, never the old one's).
+
+## 8. Health, and the hard rules
+
+Health data — check-ins, sleep, resting heart rate, HRV, steps,
+bodyweight, measurements, joint flags — is the most sensitive thing in
+the app, and the privacy is structural, not a promise in copy:
+
+- It lives **on the device only**. The health block makes no network
+  request of any kind, and the CSP would forbid one anyway. No accounts,
+  no analytics, no third parties, no server option.
+- **No share surface reads it.** Share cards are built from a plain model
+  object whose fields are training numbers only; the builder never reads
+  health, bodyweight, measurements, check-ins, effort, pain detail, notes
+  or any name. `proof-story.js` exposes the exact strings a card draws so
+  a test can prove no health number is among them. Keep it that way:
+  enforced by construction, verified by test.
+- The full backup warns that it contains health data; the without-health
+  backup strips it from every hiding place (§6); delete-health wipes the health record,
+  measurements and session check-ins; progress photos have their own
+  controls and are wiped by delete-all, which sweeps every `forge-` key
+  plus the photo database and leaves keys absent, the true fresh-install
+  state.
+- The user is never asked to send health data anywhere. Import is a file
+  or paste they create on their own phone.
+
+The model is one record per calendar date in `state.health.days`.
+Bodyweight **is** `days[date].weightLb` — no second list to disagree
+with the chart or the diet profile. Every metric remembers whether it was
+typed or imported, and **a manual value is never overwritten by an
+import**. The check-in lives on the date; the copy stamped on a session is
+context, re-synced when the date's check-in changes.
+
+Apple Health cannot be read by a web app directly, so import is the
+bridge: a user-built iOS Shortcut dumps raw samples, and this app is the
+smart half. The file is untrusted even though the user made it —
+size-capped, range-checked, nothing from it ever rendered, and an
+unrecognised file changes nothing. Aggregation follows what Apple Health
+itself shows: sleep is the **union** of asleep intervals filed on the
+wake date (a watch and phone describing the same night cannot double it),
+steps dedupe by source priority, resting heart rate and HRV are daily
+medians, weight is the last reading of the day. A Health Auto Export
+adapter and a paste path feed the same `healthApplyImport()`.
+
+What the coach may do with health is deliberately modest: a one-line,
+ignorable heads-up after a rough check-in or a short night, bad-day
+protection in progression, trends against the user's **own** rolling
+median. No readiness score, no medical claims, weights never slashed for
+one bad night, nothing blocked.
+
+## 9. Diet
+
+Diet is three stored pieces (§4) and a bias toward fast logging, because
+a logger nobody uses coaches nobody: recents, favourites, repeat-a-meal,
+copy-a-day, quick protein, typed barcodes. Targets come from the profile
+calculator (`calcDietTargets()`), a diet plan, or the user's own numbers —
+manual targets are respected and labelled, and `calcKey` records which
+profile a calculation came from so staleness can be shown instead of
+silently recomputed. Targets commit on change, validated, never per
+keystroke.
+
+The barcode lookup is the app's one network feature and is built like it:
+off until the user turns it on after a plain disclosure, digits only,
+check digit validated locally first, results cached on device, a miss
+becoming a manual entry saved under that barcode. No camera, on purpose —
+the comment at the block explains the iOS reality.
+
+The adaptive calorie coach (`d2Coach()`) estimates maintenance from mean
+intake on **explicitly complete, fully priced days** minus the weight
+trend's own change over the exact same window. Its gates are strict —
+enough complete days, enough weigh-ins at both ends, recent data — because
+a coach that guesses from four partial days is worse than no coach. It
+never applies anything itself, moves at most 200 calories at a time, goes
+quiet if logging stops, and refuses to coach from implausibly low intake
+or dangerously fast loss. Its state lives with health, because it is
+weight-derived, so the without-health export strips it for free.
+
+Fasting, water, meal templates and ideas follow the house rules: safety
+copy is never folded away (§10), a stray delete is undoable, and copying a
+day only works into an empty day so nothing is ever duplicated silently.
+
+## 10. Layout, disclosures, info sheets, filters
+
+Four post-render or per-visit systems that are easy to break by "tidying".
+
+**Page arrangement (v67/v68).** Home, Progress, Diet and Health can be
+reordered and sections hidden, Apple Health style: Edit page in the date
+row, the page folds to title rows, drag handles plus arrows, Done in the
+same spot, reset to a default that was re-derived per page (answer first,
+daily actions before weekly reading, setup last) rather than inherited
+from build order. Architecturally it is a **post-render layer**: renderers
+are untouched, `_v67Collect()` finds the top-level sections of `.main`,
+`_v67SectionId()` gives each a stable id (heading slug, with explicit
+markers for heading-less or renamed cards), `_v67Arrange()` merges saved
+order with defaults, and `_v67Apply()` reorders the DOM. Layout lives in
+`state.pageLayout`, whitelist-cleaned, so it rides the backup; hiding a
+section hides a card, never data; a section a future version adds appears
+at the end, badged New. The bug to remember: top-level **disclosures are
+sections too**. Leaving them out meant cards moved around them and a
+filled-in "Your details" surfaced at the top of Diet — missed by tests
+whose fixture had no protein target, so that card rendered plain. Test
+the state real people are in. Drag is pointer events (HTML5 drag does not
+exist on touch) with the arrows as the foolproof base. If you add a card
+to these pages, give it a stable heading or a marker in
+`_v67SectionId()`, and a place in `V67_PAGES` if it deserves a default
+position.
+
+**Disclosures (v64/v69).** Every `<details>` in the app, from any file,
+gets one pattern applied to the finished DOM by a `MutationObserver`:
+card surface, rotating chevron, a one-line summary of what is inside,
+`aria-expanded` kept in step. Native `<details>` stays native — tap,
+keyboard and screen-reader semantics are the browser's. A page visit owns
+open state: re-renders inside the visit keep sections as they are (a rest
+timer must never slam a section shut), leaving the page resets to
+defaults, and a section holding typed-but-uncommitted values keeps its
+place and its values, so auto-close can never eat what someone typed.
+
+**Info sheets (v70).** Reference depth that used to sit in foldable boxes
+under every card lives behind a quiet circled "i" by the card title, in
+the same bottom sheet as everything else. `_v70Apply()` runs after layout:
+it moves each eligible `details.info-more` explainer's already-escaped
+HTML into a per-render store (`_v70Store`, cleared every render — the ids
+are only valid for the page on screen), leaves a labelled button, and adds
+registry explanations for cards that never had a foldable. The never-fold
+list is the design: warnings, errors, safety notes, essential
+instructions, anything containing controls, first-run invites, and
+arrangeable page sections stay visible. `V70_KEEP` and the control check
+enforce it; extend those, do not bypass them.
+
+**Library filters.** Per-visit only, by decision: filters and search reset
+when you leave the library, the panel is closed on every entry, and the
+old remembered keys are removed, not read. `applyGuideFilters()` filters
+the rendered cards in place by `data-` attributes — no re-render per
+keystroke, so the search field keeps focus — and redraws just the filter
+bar, footer and zero-results state. Search counts as a criterion, with a
+chip, because a hidden filter that empties a page looks like a bug.
+
+## 11. Service worker and updates
+
+`service-worker.js` is small and every line is a decision:
+
+- `CACHE` is versioned (`forge-tracker-v71-jarvis`) and must be bumped in
+  step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
+  that is not listed is not available offline.
+- **Install** caches each asset with individual failure tolerated — one
+  missing icon must not fail the whole update — and deliberately does
+  **not** `skipWaiting`. The new worker waits until the user taps
+  "Update now" (or every tab closes), so a workout in progress is never
+  swapped out mid-session.
+- **Activate** deletes only this app's older caches, then claims clients.
+- **Fetch**: same-origin GET only. Navigations are network-first, caching
+  only a good response — a 404 or 500 must never replace the app offline —
+  and falling back to the cached page. Other assets are cache-first with
+  a background refresh, and only known assets with good same-origin
+  responses are ever written back.
+
+On the page side: registration on HTTPS, an update check on load and on
+returning to the foreground, the update bar when a worker is waiting,
+`applyUpdate()` posting `skipWaiting`, and a reload on
+`controllerchange`. Remember the human consequence when debugging: **the
+phone may be running an older cached build.** Confirm the app version in
+Settings before re-fixing something that is already fixed.
+
+## 12. iOS Safari quirks catalogue
+
+Each of these cost a real bug. Chromium emulation passed every one.
+
+- **Date inputs have an intrinsic minimum width** in WebKit (~175px at
+  16px) that `width:100%` in a grid cell does not shrink — the field
+  paints over its neighbour. Fix by construction: a date field gets a
+  full-width row on a phone, and no layout may put one in a column
+  narrower than about 205px.
+- **Fields under 16px make iOS zoom the page** on focus. Every input,
+  select and textarea renders at 16px, and `min-width:0` lets controls
+  shrink inside their cells.
+- **`<a download>` is ignored in a standalone home-screen app**, and iOS
+  will not navigate to a large `data:` URL — the tap is a silent no-op
+  while a toast claims success. Hence the one delivery path (§6): Web
+  Share with a real `File` first, blob download where it works (URL kept
+  alive a minute, not a second), in-app sheet last. WebKit's `canShare`
+  has rejected `application/json` on some versions, so JSON and CSV are
+  offered under their true type first and `text/plain` second, filename
+  untouched; import pickers accept `.txt` in case a save renames it.
+- **Safe areas are yours to keep clean.** `viewport-fit=cover` plus a
+  translucent status bar lets scrolled content slide under the clock. A
+  fixed opaque strip exactly the safe-area height (`body::before`) stops
+  it, zero pixels where there is no inset. Padding everywhere is computed
+  from `--safe-top`/`--safe-bottom`, never hard-coded.
+- **Collapsed text columns.** `overflow-wrap:anywhere` makes a text
+  span's min-content a single character, so a flex row full of buttons can
+  squeeze a name to one character wide; a grid with an icon column puts a
+  plain-text sentence into the 16px icon column, two characters a line.
+  The fixes are structural: stack the row, or apply the grid only when an
+  icon exists (`:has(>.ico)`). Numbers go under names, never in a column
+  squeezing them. Geometry must never depend on text length.
+- **Sheets and touch.** A drag that starts only on a 5px grabber, without
+  pointer capture or `preventDefault`, is taken over by Safari as a page
+  scroll and cancelled. Sheet drags capture the pointer, lock the page
+  behind, and `touch-action:none` applies to the handle only, so the rest
+  of the page still scrolls like a page.
+- **Safari's `Date.parse` cannot be trusted** with exporter formats like
+  `"2026-12-09 00:00:00 -0500"`; health import normalises to strict ISO
+  first. Date-only strings are parsed at noon (§4) for the same family of
+  reasons.
+- **Storage is evictable.** IndexedDB and `localStorage` can be dropped
+  under pressure, and a plain Safari tab faces tighter caps than an
+  installed app. The app asks for persistence best-effort and tells the
+  user plainly that the export is the real backup.
+- **No usable barcode camera.** iOS has no barcode detector worth the
+  name and live camera in an installed web app re-asks permission and
+  blacks out; typed digits validate the whole pipeline instead.
+- **Placeholders and clear buttons.** An empty box must not reserve space
+  for a clear ✕ that only exists after typing — that reservation clipped
+  examples in narrow fields. Labels stay visible above every field;
+  placeholders are short examples, never the label and never a fake value.
+- **Backdrop blur is expensive** and invisible over opaque surfaces;
+  guide cards and most surfaces turn it off. Long lists render recent
+  first with more on tap, because 540 history rows took a second.
+
+The meta-lesson: a screenshot from the real phone outranks a green
+emulated suite, and "works in Chromium" is a statement about Chromium.
+
+## 13. Hard rules
+
+1. **User data is sacred.** Never lose, silently rewrite, or strand it.
+   Migrations go through the normalisers; damaged copies are set aside,
+   not deleted; destructive moves confirm first and say what is
+   unaffected; logged work is never re-attributed or discarded without
+   asking. Back up before risky work, and keep the original source of any
+   data you transform untouched until the copy is proven.
+2. **Health data stays on the device** (§8). No network, no accounts, no
+   analytics, never on a share card or in a CSV, strippable from backups,
+   wiped by delete-all. New body-derived fields must be hunted into the
+   without-health strip list.
+3. **One definition of everything shared**: set counting, tonnage, dates,
+   units, validation bounds, file delivery, dismissal pattern. A second
+   implementation is a future contradiction.
+4. **Suggestions, not orders.** The coach, rescue and diet systems
+   preview and explain; the user applies. Heuristics are labelled, health
+   nudges are ignorable, nothing blocks a workout.
+5. **Honest UI.** No fake data on first run, no toast claiming a file was
+   saved when it was not, no score that cannot go down, no precision the
+   source does not have. If a number is an estimate, the screen says so.
+6. **Standard patterns over invented ones** — navigation, sheets,
+   disclosures, Edit page. If a platform has a trained expectation, meet
+   it.
+7. **The app is generic.** No personal names or personal data in code,
+   comments, fixtures that ship, or defaults. "The user" is the person.
+
+## 14. Making a change safely
+
+A working order that has kept this app intact through many versions:
+
+1. **Read the banner comment** of the system you are touching, and the
+   comments inside it. They record what broke before; most "odd" code is
+   a scar.
+2. **Decide which layer owns the change.** Pure maths belongs in
+   `coach.js` (testable in Node); data-shape changes belong in the
+   normalisers first; UI in the renderer and its action handler;
+   cross-cutting presentation may belong in a post-render layer, but only
+   with a reason the renderer cannot do it.
+3. **Touch state shape?** Update `defaultState()` (or the diet defaults),
+   the cleaner, the without-health strip if it is body-derived,
+   a `forge-` prefix if it is a new key, so delete-all sweeps it, and this guide. Prove an old backup
+   still imports and a current one round-trips byte-for-byte.
+4. **Add a screen or card?** Renderer in the table, actions with a clear
+   prefix and `data-id`, a stable section id if the page is arrangeable,
+   empty and first-run states, both themes, small and normal widths.
+5. **Write the comment while you know why.** Explain the system, the
+   invariant, or the trap — not what the next line obviously does. If you
+   fixed a bug, say what it looked like; that sentence is what stops the
+   next person reintroducing it.
+6. **Bump the version in step**: `APP_VERSION` in `index.html` and `CACHE`
+   in `service-worker.js`, and list any new asset in `ASSETS`.
+
+### The test gate
+
+Before any deploy, the whole gate runs — not just the new tests:
+
+- **Every past suite re-run.** Pure modules tested in Node; the app driven
+  in a browser harness with realistic fixtures, including the states real
+  people are in (filled-in profiles, long histories, ramps, drop sets,
+  backfilled dates), not only the fresh install.
+- **Data proofs**: backup/restore round-trip identical, original-format
+  import, hostile-file import inert, without-health export searched for
+  every health field, delete-all actually empty, share-card strings free
+  of health numbers.
+- **Core journeys end to end**: start, log, swap, rescue, finish, edit
+  history; log food; import health; arrange a page; export and re-import.
+- **Identical-behaviour proof for refactors** (v71): a computed-style
+  snapshot — every element, every computed property, plus geometry,
+  over the full screen matrix in both themes — diffed before and after,
+  empty or explained element by element; and a file-size budget, so
+  growth is a decision rather than a surprise.
+- **Screens measured** at small and normal widths in both themes —
+  overflow, clipping, tap targets, contrast — and **zero console errors**.
+- Then the honest caveat: emulation is not the phone. Anything touching
+  files, dates, sheets, gestures or storage gets verified on a real
+  iPhone, and the report says what could not be verified.
+
+A change is done when the gate is green and the version on the phone is
+confirmed — not when the code looks right.
+
+## 15. Glossary
+
+- **Gating sets** — main and failure sets; the ones allowed to decide
+  progression, PRs and records. Drops and warm-ups are out.
+- **Volume sets** — gating sets plus drops; the work that counts toward
+  weekly volume and recovery.
+- **Deciding sets** — in a ramp, the sets within 10% of the top load; the
+  only ones progression rules read. The rest are **feeders**.
+- **Exposure** — one session's worth of an exercise, as the coach sees it.
+- **e1RM** — estimated one-rep max from a submaximal set. Headline-valid
+  at 1–10 reps.
+- **RIR** — reps in reserve, the optional one-tap effort on the hardest
+  set: nothing left, 1–2 left, 3+ left.
+- **Double progression** — earn reps across a range first, then add the
+  smallest weight jump and start again.
+- **Training max (TM)** — a working max below the true max that percentage
+  programs are built from; changed only by proposal and confirmation.
+- **Draft** — the one in-progress workout in `state.draft`. History is
+  `state.sessions`; the draft is never counted as history.
+- **Template / prescription** — what a session was supposed to be (sets,
+  rep range, rest), stored inside the session. **Record** — what was
+  actually logged for one exercise.
+- **Normaliser / cleaner** — the function that turns untrusted data into
+  the one valid shape, or rejects it. The app's immune system.
+- **Post-render layer** — code that adjusts the finished DOM (arrangement,
+  info sheets, disclosures) so renderers and data flow stay untouched.
+- **Sheet** — a bottom modal. One node, one scroller, drag/X/backdrop/
+  Escape to close, focus inside.
+- **Heuristic** — an engineering choice with evidence behind its shape but
+  no claim to be physiology. Labelled as an estimate wherever it shows.
+- **The gate** — the full pre-deploy test run (§14). Green or it does not
+  ship.
+
+## 16. A study path
+
+If you are learning from this codebase, read in this order: this guide;
+the `coach.js` header, then `suggestProgression()` (pure functions,
+decision order, defensive inputs); the normalisers in `index.html`
+(untrusted input, whitelists, migration); `render()` and `handleClick()`
+(the whole UI architecture in two functions); one page renderer end to
+end; `_v67Apply()` (a post-render layer and its bug history); the file
+delivery block and §12 together (why real devices matter); and
+`service-worker.js` last, because it is short enough to hold in your head
+and every line earns its place.

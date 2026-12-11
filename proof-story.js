@@ -658,8 +658,8 @@
     return out;
   }
 
-  /* v60: the full workout, because Jordan asked the obvious question:
-     "should it show the full workout?" A summary card is a poster; the
+  /* v60: the full workout, because the user asked the obvious
+     question -- should the card not show the full workout? A summary card is a poster; the
      thing people actually send each other is the session. Every exercise
      that was finished, every finished set in the order it was done, abs
      and cardio included, records marked. Warm-up sets are left off on
@@ -738,6 +738,13 @@
     };
   }
 
+  /* The privacy boundary, enforced by construction: a share card is
+     drawn only from this plain model, and this builder reads training
+     numbers only -- never health, bodyweight, measurements, check-ins,
+     effort, pain detail, notes or any name. Adding a card field means
+     adding it here, in the open, where the test that lists every drawn
+     string can see it. If a number needs health data to compute, it
+     does not go on a card, in any form, including a derived one. */
   function cardModel(type, opts) {
     var c = ctx(opts);
     var u = c.unit;
@@ -765,7 +772,7 @@
         var top = topSetText(e, u);
         if (top) rows.push({ label: cap(c.exName(e.id), 36), value: top });
       });
-      /* Full is the default: it is what Jordan expected the card to be,
+      /* Full is the default: it is what the user expected the card to be,
          and a summary is one tap away for a cleaner post. The choice is
          a real setting (state.shareCardDetail), so it rides in backups
          and the import normalizer whitelists it like the tab bar. */
@@ -1624,6 +1631,12 @@
   }
 
   /* ---------------- the view ---------------- */
+  /* Tabs assemble sections through safeSection, so one section faulting
+     (a missing photos module, an odd history) degrades to a missing
+     card, never a blank view. All numbers come from the app's own
+     counting helpers and Coach -- this module never invents a second
+     streak, tonnage or record definition, because two screens
+     disagreeing about the same history destroys trust in both. */
   function renderProof() {
     ensureCss();
     var st = storyStats({ period: 'all' });

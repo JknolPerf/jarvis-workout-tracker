@@ -1390,6 +1390,14 @@
     pct = Math.round(pct);
     return pct >= 85 ? 'fresh' : pct >= 60 ? 'ready' : pct >= 40 ? 'fatigued' : 'cooked';
   }
+  /* A recent-load heuristic, not a measurement. The constants (impact
+     ceiling, 48-hour decay, 7-day window, effort multipliers) were
+     chosen so ordinary training reads sensibly -- fresh after a rest
+     day, cooked after a genuinely hard session -- and the UI shows
+     words and an estimate label for exactly that reason. Tuning one
+     constant moves every band on every screen, so change them only
+     with fixture histories in hand, and never let the result gate a
+     workout: heads-up only, manual override always available. */
   function recoveryByMuscle(sessions, swapInfo, now, overrides) {
     swapInfo = isObj(swapInfo) ? swapInfo : {};
     var at = nowMs(now);
@@ -1883,6 +1891,14 @@
     }
     return null;
   }
+  /* Silence is a feature. The gates -- enough headline exposures, over
+     enough weeks, median-smoothed ends, low adherence means no verdict
+     -- exist because a flat line is usually missed sessions, a ramp
+     logged oddly, or two bad weeks, and telling someone they have
+     plateaued on that evidence is worse than saying nothing. Deload,
+     training-max and pain-eased work never enter the series. Results
+     carry their evidence and autoApply:false; the UI suggests, the
+     user decides. Loosening a gate needs backtest histories, not vibes. */
   function plateauFor(sessions, exerciseId, opts) {
     opts = isObj(opts) ? opts : {};
     var unit = unitOf(opts.unit);

@@ -233,6 +233,13 @@ function headerIndex(headers){
     return -1;
   };
 }
+/* Detection reads the header row only and commits to nothing it cannot
+   prove: three Strong layouts and Hevy are told apart by column names,
+   columns are then found by name because order varies, and an
+   unrecognised file is refused whole rather than half-parsed. The one
+   ambiguity no header can settle -- Strong's no-unit weights -- is
+   carried through to the review screen as a question. Never guess a
+   unit: a 2.2x history is worse than one question. */
 function detect(input){
   var headers=Array.isArray(input)?input:(input&&Array.isArray(input.headers)?input.headers:
     (typeof input==='string'?parseCSV(input).headers:[]));
@@ -1180,6 +1187,13 @@ function pickFile(){
   });
   input.click();
 }
+/* The only function here that writes. Everything before it is parsing,
+   matching and review, so backing out costs nothing. Built sessions
+   have already passed the app's own _cleanSession, duplicates are
+   skipped rather than merged into existing workouts, existing data is
+   untouched, and state.lastImport records exactly what arrived so one
+   tap can undo the whole import. Merge only, never replace -- that is
+   the promise the review screen makes, and this is where it is kept. */
 function commitImport(){
   var st=appState();
   if(!st||!_pending)return;
