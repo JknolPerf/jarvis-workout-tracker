@@ -2259,6 +2259,89 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
 .v67-confirm{text-align:left}
 .v67-empty{margin-top:16px}
 @media (max-width:360px){.v67-row{gap:3px;padding:7px 6px 7px 10px}.v67-arrow{width:40px}.v67-handle{width:38px}}
+
+/* ===== v69: note rows, one dismissal, safe-area backdrop =====
+   A screenshot caught the class: an inline icon at the start of a
+   paragraph, with the second line wrapping back underneath it and the
+   icon hanging off the first baseline. Notes are rows now, never
+   inline icons: a fixed icon tile, then text that keeps its own
+   column however it wraps. .iconline (v55) stays the small version
+   for one-line hints and banners; .note-row is the titled one. */
+.note-row{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.note-ico{width:36px;height:36px;border-radius:12px;background:var(--icon-tile);color:var(--mint);display:grid;place-items:center;flex:none}
+.note-ico .ico{width:19px;height:19px}
+.note-text{min-width:0;padding-top:1px}
+.note-text strong{display:block;font-size:15px;font-weight:700;line-height:1.35;color:var(--text)}
+.note-text span{display:block;margin-top:2px;font-size:13px;line-height:1.55;color:var(--muted)}
+.iconline .ico{margin-top:2px;color:var(--mint);flex:none}
+.iconline>span{min-width:0}
+/* the same class, smaller: labels and meta lines whose icon could sit
+   mid-wrap or let a second line slide underneath */
+.hstat>span{display:flex;align-items:flex-start;gap:6px}
+.hstat>span .ico{flex:none;margin-top:1px}
+.program-banner-eyebrow{display:inline-flex;align-items:center;gap:6px}
+.program-banner-eyebrow .ico{width:14px;height:14px;flex:none}
+.eyebrow:has(>.ico:first-child){display:flex;align-items:center;gap:6px}
+.eyebrow:has(>.ico:first-child) .ico{width:14px;height:14px;flex:none}
+.cardfoot-meta{align-items:flex-start}
+.cardfoot-meta .ico{flex:none;margin-top:3px}
+.chip .ico{flex:none}
+/* One dismissal, app-wide (iOS text button, same voice as Edit):
+   saying no to a nudge is a quiet mint text button, never a pill
+   competing with the real choices. Pills stay for choices with
+   consequences: Cancel beside a destructive confirm, Snooze (a
+   decision, not a dismissal), Skip on the rest timer. Sheets keep
+   their round close button too, now with a true 44px hit area. */
+.dismiss-text{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 14px;border:0;background:none;color:var(--mint);font:inherit;font-size:15px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:12px}
+.dismiss-text:active{opacity:.55}
+.dismiss-text:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.dismiss-block{display:flex;width:100%}
+.modal-buttons .dismiss-text{min-height:50px;width:100%}
+.actions .dismiss-text{min-height:50px;width:100%}
+.sheet-close{position:relative}
+.sheet-head .sheet-close{position:absolute}
+.sheet-close::after{content:"";position:absolute;inset:-4px}
+/* The status bar area is ours to keep clean: black-translucent plus
+   viewport-fit=cover lets scrolled content slide under the clock, in
+   the installed app and in Safari with its bars minimised (the
+   screenshot: the date and Edit behind the time). A fixed opaque
+   strip exactly the safe-area height stops that; it is zero pixels
+   wherever there is no inset, and sits under sheets and the sticky
+   arranging header, which already pads for the inset itself. */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top,0px);background:var(--bg);z-index:19;pointer-events:none}
+
+/* v69 visual audit (78 screens measured, then eyeballed): the day
+   card was the void -- flex gap plus divider margins stacked to
+   33px of nothing on each side of the line, rows padded around a
+   pill, and the clock icon wrapped onto a line of its own because
+   the meta line was a wrapping flex row. One exercise row now,
+   the pattern Strong, Hevy and Apple Fitness all use: a small
+   photo, the name first at full width, quiet tabular numbers
+   under it, and the action as a quiet text button. Numbers under
+   the name, never a column squeezing it -- long names wrap like
+   sentences, and every row aligns on the same three columns. */
+.daycard{gap:0;padding:var(--pad-card)}
+.daycard h3{margin-top:8px}
+.daycard .sub{margin-top:3px}
+.daycard .divider{margin:14px 0 6px}
+.divider{margin:16px 0}
+.cardfoot{padding-top:12px;gap:10px}
+.cardfoot-meta{display:grid;grid-template-columns:16px minmax(0,1fr);gap:7px;align-items:start}
+.cardfoot-meta .ico{margin-top:3px}
+.ex-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--divider)}
+.ex-row--plain{grid-template-columns:44px minmax(0,1fr)}
+.mini-list>.ex-row:last-child{border-bottom:0}
+.ex-thumb{width:44px;height:44px;border-radius:11px;object-fit:cover;background:var(--photo-bg,var(--panel2));flex:none;display:block}
+.ex-thumb--none{display:grid;place-items:center;color:var(--muted2);background:var(--icon-tile)}
+.ex-thumb--none .ico{width:19px;height:19px}
+.ex-row-main{min-width:0}
+.ex-row-main strong{display:block;font-size:15px;font-weight:650;line-height:1.35;overflow-wrap:break-word}
+.ex-row-main>span{display:block;margin-top:2px;font-size:13px;line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
+.ex-row-main .tag{vertical-align:2px;margin-left:4px}
+.plan-swap{background:none;border:0;color:var(--mint);min-height:44px;min-width:52px;width:auto;padding:0 6px;font-size:14px;font-weight:650;white-space:nowrap}
+.plan-swap:active{opacity:.55}
+.v67-editbtn{white-space:nowrap}
+@media(max-width:360px){.topbar>.eyebrow{letter-spacing:.1em;line-height:1.5}.v67-editbtn{font-size:15px;padding:6px 4px}}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./photos.js"></script>
@@ -2268,7 +2351,7 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v68';
+const APP_VERSION='v69';
 /* ===== v63: ONE validation system (NN/g + GOV.UK + Apple HIG + WCAG 3.3.1/3.3.3).
    Rules, app-wide: validate on blur/submit, never while first typing; once a
    field is in error re-check every keystroke so it clears the instant it is
@@ -3098,8 +3181,14 @@ function _v67Apply(){
  const btn=document.createElement('button');
  btn.className='v67-editbtn'+(editing?' v67-done':'');
  btn.dataset.action=editing?'v67-done':'v67-edit';
- btn.textContent=editing?'Done':'Edit';
- if(!editing)btn.setAttribute('aria-label','Edit the order of sections on this page');
+ /* v69 naming, evidence in design-standards.md: Apple Health can
+    say Edit because it sits beside the word Pinned; Apple Fitness,
+    editing a whole screen, says Edit Summary. Our button sits in a
+    date row on pages full of editable data, so Edit alone asks
+    "edit what?" Verb plus object wins: Edit page. No icon -- the
+    words are the clarity, and the header is tight at 320px. */
+ btn.textContent=editing?'Done':'Edit page';
+ if(!editing)btn.setAttribute('aria-label','Edit page: reorder or hide sections on this page');
  const tr=main.querySelector('.topbar .topright');
  if(tr){tr.insertBefore(btn,tr.querySelector('.avatar'));
   if(editing)tr.closest('.topbar').classList.add('v68-editing')}
@@ -3112,8 +3201,8 @@ function _v67Apply(){
   if(ordered.every(i=>hidden.has(i.id))){
    const e=document.createElement('section');e.className='card v67-empty';
    e.innerHTML=`<h3>Everything here is hidden</h3>
-    <p class="hint">Nothing is deleted. Tap Edit and bring back what you want, or reset to the default arrangement.</p>
-    <div class="actions"><button class="btn secondary" data-action="v67-edit">Edit sections</button></div>`;
+    <p class="hint">Nothing is deleted. Tap Edit page and bring back what you want, or reset to the default arrangement.</p>
+    <div class="actions"><button class="btn secondary" data-action="v67-edit">Edit page</button></div>`;
    main.insertBefore(e,anchor);
   }
   return;
@@ -3249,7 +3338,7 @@ function _v67SettingsHtml(){
  const lay=_cleanPageLayout(state.pageLayout);
  const changed=Object.keys(lay).filter(p=>lay[p].order.length||lay[p].hidden.length);
  return setGroup('Page layout',
-  `<div class="set-block">${setLabel('Arrange your pages','Home, Progress, Diet and Health each have an Edit button at the top of the page. Drag or use the arrows, hide what you never look at, and the arrangement travels in your backup. Hiding a section never deletes its data.')}
+  `<div class="set-block">${setLabel('Arrange your pages','Home, Progress, Diet and Health each have an Edit page button at the top, beside the date. Drag or use the arrows, hide what you never look at, and the arrangement travels in your backup. Hiding a section never deletes its data.')}
    ${_v67Confirm==='all'
     ?`<p class="hint" style="margin-top:10px">Every page returns to the recommended order, with all sections shown. Your data is untouched.</p>
       <div class="actions"><button class="btn secondary" data-action="v67-reset-cancel">Keep mine</button>
@@ -3298,7 +3387,8 @@ function normalizeState(data){
      Unknown future fields ride ...data untouched — graceful, not lost. */
   measurements:(typeof ProofPhotos!=='undefined'&&ProofPhotos.cleanMeasurements)?ProofPhotos.cleanMeasurements(data.measurements):{unit:null,entries:[]},
   lastImport:(typeof Switcher!=='undefined'&&Switcher.cleanLastImport)?(Switcher.cleanLastImport(data.lastImport)||undefined):undefined,
-  onboarded:data.onboarded===true?true:undefined};
+  onboarded:data.onboarded===true?true:undefined,
+  programSeedOff:data.programSeedOff===true?true:undefined};
  return {state,draftDropped:Boolean(data.draft&&!draft)};
 }
 function normalizeNutrition(n){
@@ -3762,8 +3852,8 @@ let navStack=[];
      no Back (unless a workout is in progress: "Back to workout"). */
 let guidePushed=false;
 function currentLoc(){return {view,programDetail,historyDetail,scrollY:window.scrollY||0}}
-function navigate(to,opts={}){if(view==='guide'&&to!=='guide')resetGuideFilters();if(to==='guide'&&view!=='guide')resetGuideFilters(); /* v45: closed on every library entry */document.body.classList.add('view-enter');setTimeout(()=>document.body.classList.remove('view-enter'),320);moreOpen=false;if(!opts.replace&&to!==view){navStack.push(currentLoc());if(navStack.length>30)navStack.shift()}view=to;if(to==='workout'&&!state.draft){view='plan'};render();if(!opts.keepScroll)window.scrollTo({top:0,behavior:'instant'})}
-function rootNavigate(to){resetGuideFilters();document.body.classList.add('view-enter');setTimeout(()=>document.body.classList.remove('view-enter'),320);moreOpen=false;navStack=[];guidePushed=false;programDetail=null;historyDetail=null;dietPlanDetail=null;view=to;if(to==='workout'&&!state.draft){view='plan'};render();window.scrollTo({top:0,behavior:'instant'})}
+function navigate(to,opts={}){if(to!==view)_v69DiscReset();if(view==='guide'&&to!=='guide')resetGuideFilters();if(to==='guide'&&view!=='guide')resetGuideFilters(); /* v45: closed on every library entry */document.body.classList.add('view-enter');setTimeout(()=>document.body.classList.remove('view-enter'),320);moreOpen=false;if(!opts.replace&&to!==view){navStack.push(currentLoc());if(navStack.length>30)navStack.shift()}view=to;if(to==='workout'&&!state.draft){view='plan'};render();if(!opts.keepScroll)window.scrollTo({top:0,behavior:'instant'})}
+function rootNavigate(to){if(to!==view)_v69DiscReset();resetGuideFilters();document.body.classList.add('view-enter');setTimeout(()=>document.body.classList.remove('view-enter'),320);moreOpen=false;navStack=[];guidePushed=false;programDetail=null;historyDetail=null;dietPlanDetail=null;view=to;if(to==='workout'&&!state.draft){view='plan'};render();window.scrollTo({top:0,behavior:'instant'})}
 /* True only on a pushed/detail screen that shows a Back button — this is
    also the single gate for the edge-swipe back gesture, so the swipe can
    never do anything the Back button would not do. */
@@ -3886,7 +3976,7 @@ const absPresetAddable=(p,s)=>{const cur=new Set((s.absExercises||[]).map(x=>x.i
 function applyAbsPreset(p){const s=state.draft;if(!s||!p)return{added:0,skipped:0};const addable=absPresetAddable(p,s);const skipped=((p&&Array.isArray(p.items))?p.items.length:0)-addable.length;if(!addable.length)return{added:0,skipped};for(const t of [...(s.absExercises||[])])s.exercises=s.exercises.filter(x=>x.id!==t.id);s.absExercises=[];let added=0;for(const t of addable){const sets=Math.round(dClamp(t.sets||3,1,10));const low=Math.round(dClamp(t.low??10,1,600)),high=Math.max(low,Math.round(dClamp(t.high??15,1,600)));const tpl={id:t.id,sets,low,high,reps:(sets===(t.sets||3)&&low===(t.low??10)&&high===(t.high??15)&&t.reps)?t.reps:(sets+' \u00d7 '+low+'\u2013'+high),rest:t.rest||'60 sec',restSec:Math.round(dClamp(t.restSec??60,0,600)),abs:true,...(t.supersetId?{supersetId:t.supersetId}:{})};s.absExercises.push(tpl);const _c=coachPrefill(tpl,{exempt:isDeloadSession(s)||coachIsEditing(s),excludeId:s.id});if(_c)s.exercises.push({id:t.id,sets:_c.sets,coach:_c.hint});else{const prevDone=_doneSets(lastForExercise(t.id,s.id)?.exercise);s.exercises.push({id:t.id,sets:Array.from({length:tpl.sets},(_,i)=>({weightLb:prevDone[i]?.weightLb??null,reps:null,done:false}))})}added++}_repairSupersets(s.absExercises);if(added)expanded=s.absExercises[0].id;save();return{added,skipped}}
 function loadAbsPreset(p){if(!p||!state.draft)return;if(!absPresetAddable(p,state.draft).length){showToast('Nothing from that combo can be added to this workout — your current abs are untouched.');return}if((state.draft.absExercises||[]).length){modal={type:'abs-preset-load',id:p.id};renderModal();return}modal=null;const r=applyAbsPreset(p);render();renderModal();showToast(r.added?('Loaded combo \u201c'+p.name+'\u201d \u2014 '+r.added+' move'+(r.added>1?'s':'')+(r.skipped?', '+r.skipped+' skipped':'')+'.'):'Nothing from that combo could be added to this workout.')}
 function absSectionHtml(s){const items=s.absExercises||[];const mainCount=(s.dayExercises||[]).length;const totalSetsCount=items.reduce((a,x)=>a+(x.sets||0),0);return `<section class="cardio-box"><div class="cardhead" style="margin:0"><div><div class="eyebrow">OPTIONAL FINISHER</div><h3 style="margin-top:5px">Abs</h3></div><span class="tag">${items.length?'ABOUT '+absEstMin(items)+' MIN':'5\u201310 MIN'}</span></div>${items.length?`<div class="exercise-list gym-mode" style="margin-top:14px">${items.map((item,i)=>renderExercise(item,mainCount+i,s)).join('')}</div>`:`<p class="sub" style="margin-top:8px">A short, optional core block at the end, rotated so it never repeats today's main work.</p>`}${!items.length?(()=>{const dp=absPresetById(state.defaultAbsPresetId);if(!dp)return '';const dv=absPresetValidItems(dp);if(!dv.length)return '';return `<div class="abs-default"><div class="abs-default-main"><div class="abs-default-name">${esc(dp.name)} <span class="tag">DEFAULT</span></div><div class="hint" style="margin-top:3px">${esc(absPresetSummary(dp))}<br>About ${absEstMin(dv)} min</div></div><button class="btn smallbtn" data-action="abs-preset-add-${esc(dp.id)}">Add my usual abs</button></div>`})():''}<div class="actions">${items.length?`<button class="btn secondary smallbtn" data-action="abs-open">${ic('plus')} Add ab workout</button><button class="btn ghost smallbtn" data-action="abs-preset-save-open">Save this combo</button>`:`<button class="btn secondary abs-addbtn" data-action="abs-open">${ic('plus')} Add ab workout</button>`}</div>${items.length?`<div class="abs-hintrow"><span class="hint">${items.length} move${items.length>1?'s':''}, ${totalSetsCount} sets, about ${absEstMin(items)} min</span><button class="abs-clear" data-action="abs-clear-all" aria-label="Remove all abs">${ic('trash')} Remove all abs</button></div>`:''}</section>`}
-function startWorkout(id){if(state.draft&&state.draft.dayId!==id){modal={type:'switch',id};renderModal();return}if(!state.draft){state.draft=makeDraft(id);if(!state.draft){showToast('Start this program first, then choose one of its days.');return}healthStampSession(state.draft);save()}expanded=state.draft.exercises.find(e=>_workingSets(e).some(s=>!s.done))?.id||state.draft.exercises[0]?.id;selectedDay=id;navigate('workout')}
+function startWorkout(id){if(!state.programRun&&!state.sessions.length)state.programSeedOff=true;if(state.draft&&state.draft.dayId!==id){modal={type:'switch',id};renderModal();return}if(!state.draft){state.draft=makeDraft(id);if(!state.draft){showToast('Start this program first, then choose one of its days.');return}healthStampSession(state.draft);save()}expanded=state.draft.exercises.find(e=>_workingSets(e).some(s=>!s.done))?.id||state.draft.exercises[0]?.id;selectedDay=id;navigate('workout')}
 function completeWorkout(){const s=state.draft;if(!s)return;
  if(!_isRealDate(s.date)||s.date>todayLocal()){showToast('Check the workout date first \u2014 it needs to be a real date, today or earlier.');render();return}
  /* v59 QA BUG-11: left open for hours? Ask, never record the clock. */
@@ -5015,7 +5105,7 @@ function coachRestHtml(item,record,s){
  if(!sug||!sug.changed||!(Number(sug.restSec)>0))return '';
  const delta=(Number(sug.restSec)-Number(item.restSec))*Math.max(1,_workingSets(record).length);
  const cost=Math.abs(delta)>=45?' That is about '+Math.max(1,Math.round(Math.abs(delta)/60))+' min '+(delta>0?'more':'less')+' on this exercise.':'';
- return `<div class="v53-rest-sug"><p>${esc(sug.reason)}${esc(cost)}</p><button class="btn secondary smallbtn" data-action="coach-rest-use" data-id="${esc(item.id)}" data-sec="${Math.round(Number(sug.restSec))}">Use ${esc(_v53RestLabel(sug.restSec))} today</button><button class="btn ghost smallbtn" data-action="coach-rest-snooze" data-id="${esc(item.id)}">Not this exercise</button></div>`;
+ return `<div class="v53-rest-sug"><p>${esc(sug.reason)}${esc(cost)}</p><button class="btn secondary smallbtn" data-action="coach-rest-use" data-id="${esc(item.id)}" data-sec="${Math.round(Number(sug.restSec))}">Use ${esc(_v53RestLabel(sug.restSec))} today</button><button class="dismiss-text" data-action="coach-rest-snooze" data-id="${esc(item.id)}">Not this exercise</button></div>`;
 }
 /* Drop and failure capture, fast enough for a gym: one tap adds a drop
    row at about 70% of the load before it (reps stay blank — Done still
@@ -5365,7 +5455,7 @@ function _v54PlateauEvidence(r){
   (r.noNewBest?', and no new best in the last three':'');
 }
 function _v54InsightButtons(r){
- return `<div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-plateau-open" data-id="${esc(r.exerciseId)}">What to try</button><button class="btn ghost smallbtn" data-action="coach-plateau-snooze" data-id="${esc(r.exerciseId)}">Snooze 2 weeks</button><button class="btn ghost smallbtn" data-action="coach-plateau-dismiss" data-id="${esc(r.exerciseId)}">Not now</button></div>`;
+ return `<div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-plateau-open" data-id="${esc(r.exerciseId)}">What to try</button><button class="btn ghost smallbtn" data-action="coach-plateau-snooze" data-id="${esc(r.exerciseId)}">Snooze 2 weeks</button><button class="dismiss-text" data-action="coach-plateau-dismiss" data-id="${esc(r.exerciseId)}">Not now</button></div>`;
 }
 function coachInsightsHomeHtml(){
  /* At most one card on Home: the easier week you are in, else a deload
@@ -5374,7 +5464,7 @@ function coachInsightsHomeHtml(){
  if(ins.reactive&&_v54ReactiveActive())
   return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('moon')} Easier week</h3><span class="tag gray">THROUGH ${esc(fmtDate(ins.reactive.until)).toUpperCase()}</span></div><p class="sub">Workouts you start are about 60% of the sets at about 95% of the load, stopping 3–5 reps short. Progression stays frozen, your program week and adherence count exactly as normal, and training-max work is untouched.</p><div class="v54-insight-act"><button class="btn ghost smallbtn" data-action="coach-deload-end">End easier week</button></div></section>`;
  if(ins.deload)
-  return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('moon')} Fatigue is adding up</h3></div><p class="sub">${esc(_v54Cap(ins.deload.reason))}</p><p class="hint">Deloads manage fatigue and joints — they are not a growth trick, and this is a heuristic from your own log, not a medical call.</p><div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-deload-open">See easier options</button><button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="btn ghost smallbtn" data-action="coach-deload-dismiss">Not now</button></div></section>`;
+  return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('moon')} Fatigue is adding up</h3></div><p class="sub">${esc(_v54Cap(ins.deload.reason))}</p><p class="hint">Deloads manage fatigue and joints — they are not a growth trick, and this is a heuristic from your own log, not a medical call.</p><div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-deload-open">See easier options</button><button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="dismiss-text" data-action="coach-deload-dismiss">Not now</button></div></section>`;
  const r=ins.plateaus[0];if(!r)return '';
  return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('trending')} ${esc(_v54PlateauTitle(r))}</h3></div><p class="sub">${esc(r.reason)}</p><p class="hint">${esc(_v54PlateauEvidence(r))}. One change at a time, and only if you tap it.</p>${_v54InsightButtons(r)}</section>`;
 }
@@ -5383,7 +5473,7 @@ function coachInsightsProgressHtml(){
  if(!ins.plateaus.length&&!ins.deload&&!ins.reactive)return '';
  const rows=ins.plateaus.slice(0,4).map(r=>
   `<div class="v54-insight-row"><div class="v54-insight-main"><b>${esc(_v54PlateauTitle(r))}</b><span>${esc(_v54PlateauEvidence(r))}</span><span>${esc(r.reason)}</span></div>${_v54InsightButtons(r)}</div>`).join('');
- return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('trending')} Coach insights</h3></div>${ins.reactive&&_v54ReactiveActive()?`<p class="sub">You are in an easier week through ${esc(fmtDate(ins.reactive.until))} — progression frozen, program clock unchanged. <button class="btn ghost smallbtn" data-action="coach-deload-end">End easier week</button></p>`:''}${ins.deload?`<div class="v54-insight-row"><div class="v54-insight-main"><b>Fatigue is adding up</b><span>${esc(_v54Cap(ins.deload.reason))}</span></div><div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-deload-open">See easier options</button><button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="btn ghost smallbtn" data-action="coach-deload-dismiss">Not now</button></div></div>`:''}${rows}<p class="hint">A plateau call needs at least six comparable sessions over four weeks with decent consistency — anything less is silence. Deload, training-max, warm-up and drop sets never enter the maths, and nothing here changes a workout unless you choose it.</p></section>`;
+ return `<section class="card v54-insight" style="margin-top:16px"><div class="cardhead"><h3>${ic('trending')} Coach insights</h3></div>${ins.reactive&&_v54ReactiveActive()?`<p class="sub">You are in an easier week through ${esc(fmtDate(ins.reactive.until))} — progression frozen, program clock unchanged. <button class="btn ghost smallbtn" data-action="coach-deload-end">End easier week</button></p>`:''}${ins.deload?`<div class="v54-insight-row"><div class="v54-insight-main"><b>Fatigue is adding up</b><span>${esc(_v54Cap(ins.deload.reason))}</span></div><div class="v54-insight-act"><button class="btn secondary smallbtn" data-action="coach-deload-open">See easier options</button><button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="dismiss-text" data-action="coach-deload-dismiss">Not now</button></div></div>`:''}${rows}<p class="hint">A plateau call needs at least six comparable sessions over four weeks with decent consistency — anything less is silence. Deload, training-max, warm-up and drop sets never enter the maths, and nothing here changes a workout unless you choose it.</p></section>`;
 }
 function coachPlateauLineHtml(item,s){
  if(!s||coachIsEditing(s)||isDeloadSession(s))return '';
@@ -5440,7 +5530,7 @@ function coachPlateauHtml(m){
  ${row('Check the basics first',
    (vol?vol+' ':'')+'Sleep, food and consistency stall more lifts than programming does. If those have been rough, fixing them beats changing the exercise.')}
  </div>
- <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="coach-plateau-snooze" data-id="${esc(r.exerciseId)}">Snooze 2 weeks</button><button class="btn ghost smallbtn" data-action="coach-plateau-dismiss" data-id="${esc(r.exerciseId)}">Not now</button><button class="btn smallbtn" data-action="cancel-modal">Keep as planned</button></div>`);
+ <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="coach-plateau-snooze" data-id="${esc(r.exerciseId)}">Snooze 2 weeks</button><button class="dismiss-text" data-action="coach-plateau-dismiss" data-id="${esc(r.exerciseId)}">Not now</button><button class="btn smallbtn" data-action="cancel-modal">Keep as planned</button></div>`);
 }
 function coachDeloadHtml(m){
  const ins=coachInsights(),d=ins.deload;
@@ -5458,7 +5548,7 @@ function coachDeloadHtml(m){
    :todayId?`<div class="v54-option"><div class="v54-insight-main"><b>Easier session today</b><span>Starts today’s workout, then previews the easier version before anything is applied.</span></div><button class="btn secondary smallbtn" data-action="coach-deload-start">Start and preview easier</button></div>`:''}
  <div class="v54-option"><div class="v54-insight-main"><b>Easier week</b><span>For the next seven days, workouts you start have about 60% of the sets at close to your normal weights, stopping well short of failure. Every workout you start from now through ${esc(fmtDate(_shiftKey(todayLocal(),6)))} is built lighter. ${s?'The session already open stays exactly as it is unless you preview the easier session above. ':''}Finished sessions are never rewritten, and you can end the week any time from Home or Settings.</span></div><button class="btn secondary smallbtn" data-action="coach-deload-week">Make this an easier week</button></div>
  </div>
- <div class="modal-buttons">${d?`<button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="btn ghost smallbtn" data-action="coach-deload-dismiss">Not now</button>`:''}<button class="btn smallbtn" data-action="cancel-modal">Train as planned</button></div>`);
+ <div class="modal-buttons">${d?`<button class="btn ghost smallbtn" data-action="coach-deload-snooze">Snooze a week</button><button class="dismiss-text" data-action="coach-deload-dismiss">Not now</button>`:''}<button class="btn smallbtn" data-action="cancel-modal">Train as planned</button></div>`);
 }
 /* Reactive deload session: structurally a rescue plan, so it IS one —
    clone, preview with reasons, apply, one undo snapshot, an adjustment
@@ -6498,8 +6588,8 @@ function healthCheckInHtml(date,opts={}){
  const exact=d.sleepHours!=null;
  return `<div class="health-label">${opts.workout?'Before you start — how do you feel?':'How do you feel today?'}</div>
  <div class="health-seg" role="group" aria-label="Daily check-in">${HEALTH_FEELINGS.map(f=>`<button data-action="health-feel-${f}" data-date="${esc(date)}" class="${d.feeling===f?'selected':''}" aria-pressed="${d.feeling===f}">${HEALTH_FEELING_LABELS[f]}</button>`).join('')}</div>
- ${exact?(opts.tiles?`<p class="hint" style="margin-top:10px">${ic('moon')} Sleep is in${(d.src||{}).sleepHours==='manual'?', entered by hand':', from your import'} — no need to tap a range.</p>`
-   :`<p class="hint" style="margin-top:10px">${ic('moon')} Sleep last night: <strong style="color:var(--text)">${esc(healthFmtHours(d.sleepHours))}</strong>${(d.src||{}).sleepHours==='manual'?', entered by hand':', from your import'}</p>`)
+ ${exact?(opts.tiles?`<p class="hint iconline" style="margin-top:10px">${ic('moon')}<span>Sleep is in${(d.src||{}).sleepHours==='manual'?', entered by hand':', from your import'} — no need to tap a range.</span></p>`
+   :`<p class="hint iconline" style="margin-top:10px">${ic('moon')}<span>Sleep last night: <strong style="color:var(--text)">${esc(healthFmtHours(d.sleepHours))}</strong>${(d.src||{}).sleepHours==='manual'?', entered by hand':', from your import'}</span></p>`)
  :`<div class="health-label">Sleep last night, hours</div>
  <div class="health-seg" role="group" aria-label="Sleep last night">${HEALTH_SLEEP_BANDS.map(b=>`<button data-action="health-band-${b}" data-date="${esc(date)}" class="${d.sleepBand===b?'selected':''}" aria-pressed="${d.sleepBand===b}">${HEALTH_BAND_SHORT[b]}</button>`).join('')}</div>`}`;
 }
@@ -6513,7 +6603,7 @@ function healthHeadsUpHtml(date,opts={}){
   if(coachOn()&&coachSettings().duration!==false){
    try{const t=coachTrimPlanNow(state.draft);if(t&&t.needed)trim+=`<button class="btn ghost smallbtn" data-action="coach-trim">See a shorter version</button>`}catch(e){}}
  }
- return `<div class="health-headsup">${ic('info')}<div class="hh-main"><span>${esc(text)}</span><div class="hh-act">${trim}<button class="btn ghost smallbtn" data-action="health-nudge-off" data-date="${esc(date)}">Got it</button></div></div></div>`;
+ return `<div class="health-headsup">${ic('info')}<div class="hh-main"><span>${esc(text)}</span><div class="hh-act">${trim}<button class="dismiss-text" data-action="health-nudge-off" data-date="${esc(date)}">Got it</button></div></div></div>`;
 }
 function healthHomeCardHtml(){
  const t=todayLocal(),w=healthWeightTrend(),sw=healthSleepWeek(),st=healthStepsWeek(),sleep=healthLatest('sleepHours');
@@ -7706,13 +7796,94 @@ function v55HeroHtml(day,active,isRest,percent){
  }
  return `<div class="hero"><div class="hero-eyebrow">${eyebrow}</div><h1>${title}</h1>${body}<div class="hero-actions">${actions}</div></div>`;
 }
-function renderDashboard(){const today=dayOfWeek();const active=state.draft;const day=planDays().find(d=>d.id===(active?.dayId||today))||DAYS[active?.dayId||today]||allPrograms().flatMap(p=>programDays(p)).find(d=>d.id===(active?.dayId||today))||((active||today)?{weekday:'',name:active?.dayName||'Workout',focus:''}:planDays()[0]);const isRest=!today&&!active;const percent=active?Math.round(allCompletedSets(active)/Math.max(1,totalSets(active))*100):0;const recents=sortedSessions().slice(0,3);const _ob=(typeof Switcher!=='undefined')?Switcher.onboardingHtml():''; /* v58: first run shows the three paths INSTEAD of the hero — one welcome, not two */return `${_ob||v55HeroHtml(day,active,isRest,percent)}${backupOverdue()?`<div class="banner-warn"><div>${ic('alert')} ${state.lastBackupAt?`It's been a while since your last backup (${esc(lastBackupText())}).`:'You have never backed up.'} Your history lives only in this browser.</div><button class="btn secondary smallbtn" data-action="export">Back up now</button></div>`:''}<div class="statgrid">${stat('Workouts',completedCount(),'All time')}${stat('This week',weekCoreSessions()+' / '+(planDays().filter(d=>!d.optional).length||4),'Core training days')}${stat('Sets',state.sessions.reduce((a,s)=>a+allCompletedSets(s),0),'Working sets finished')}${stat('Cardio',totalCardio()+' min','All time')}</div>${coachRecoveryCardHtml()}${coachInsightsHomeHtml()}${healthHomeCardHtml()}<div class="grid2" style="margin-top:16px"><section class="card"><div class="cardhead"><h3>${ic('flame')} Streak</h3></div><div class="statrow">${statTile('Current',streaks().current,'Training days')}${statTile('Best',streaks().best,'Training days')}</div><p class="sub">Rest days, rest weeks and pauses never break a streak; optional days only add to it.</p></section><section class="card"><div class="cardhead"><h3>${ic('utensils')} Today's food</h3><button class="btn ghost smallbtn" data-action="nav-diet">Open Diet ${ic('chevright')}</button></div><div class="statrow statrow--3">${statTile('Protein',todayNutrition().proteinG+' g',nutrition.proteinTargetG?'of '+nutrition.proteinTargetG+' g':'No target')}${statTile('Water',waterMlToday()+' ml','of '+waterGoalMl()+' ml')}${statTile('Meals',Object.values(todayNutrition().meals).filter(Boolean).length+' / 4','Today')}</div><div class="actions"><button class="btn secondary smallbtn" data-action="diet2-picker">Log food</button><button class="btn secondary smallbtn" data-action="diet-water-plus">+ 1 glass</button></div></section></div><div class="grid2"><section class="card"><div class="cardhead"><h3>Your weekly split</h3><button class="btn ghost smallbtn" data-action="nav-plan">View full plan ${ic('chevright')}</button></div><div class="mini-list">${planDays().map(d=>`<div class="mini-row"><div class="mini-icon">${d.optional?ic('moon'):ic('dumbbell')}</div><div class="mini-text"><strong>${esc(d.weekday)}: ${esc(d.name)}</strong><span>${esc(plainMeta(d.focus))}</span></div><div class="mini-right">${d.exercises.length} moves</div></div>`).join('')}</div></section><section class="card"><div class="cardhead"><h3>Recent sessions</h3><button class="btn ghost smallbtn" data-action="nav-history">All history ${ic('chevright')}</button></div>${recents.length?`<div class="mini-list">${recents.map(s=>`<div class="mini-row"><div class="mini-icon">${ic('check')}</div><div class="mini-text"><strong>${esc(s.dayName||dayName(s.dayId))}</strong><span>${fmtDate(s.date)}</span></div><div class="mini-right">${allCompletedSets(s)} sets</div></div>`).join('')}</div>`:`<div class="empty"><div class="empty-icon">${ic('clock')}</div><h3>Your story starts here</h3><p>Complete your first workout and it’ll show up here.</p></div>`}<div class="divider"></div><div class="tiny">Tip: hit the top of the rep range on every set and the coach adds a little weight next time.</div></section></div>`}
-function renderPlan(){const _prog=activeProgram();return `<div class="eyebrow">YOUR PROGRAM</div>${_prog?`<div class="banner-info program-banner"><div class="program-banner-text"><span class="program-banner-eyebrow">${ic('clipboard')} Active program</span><strong class="program-banner-name">${esc(_prog.name)}</strong><span class="program-banner-week">Week ${runWeek(state.programRun)} of ${_prog.weeks||'ongoing'}${state.programRun&&state.programRun.status==='paused'?' — paused, the clock is stopped':isRestWeek(_prog,runWeek(state.programRun))?' — full rest week, nothing prescribed. The days below are there if you want an easy session':isDeloadWeek(_prog,runWeek(state.programRun))?' — deload week, lighter on purpose':''}</span></div><button class="btn secondary program-banner-cta" data-action="nav-programs">Programs ${ic('chevright')}</button></div>`:`<div class="banner-info program-banner"><div class="program-banner-text"><span class="program-banner-eyebrow">${ic('clipboard')} No program started yet</span><strong class="program-banner-name">${esc((allPrograms().find(p=>p.default)||{}).name||'A program')} is ready</strong><span class="program-banner-week">As a 12-week program</span></div><button class="btn secondary program-banner-cta" data-action="nav-programs">Browse programs ${ic('chevright')}</button></div>`}${(()=>{const t=planDays().find(d=>d.id===dayOfWeek());const dr=state.draft;
+
+/* ===== v69: first run tells the truth =====
+   Jordan QA-ed a brand-new state in Safari and caught it: "Recovery
+   day" and "Your week." before any program was chosen, streak zeros,
+   a REST DAY tag on Diet, charts of nothing on Progress. A schedule
+   nobody picked is not a welcome, it is fake state. The pattern the
+   good apps share (Apple Fitness, Strong, Hevy; NN/g on empty
+   states): an empty page explains what will live there, offers the
+   one action that fills it, and shows no numbers until they are
+   real. So: no recovery without training, no "your week" before
+   choosing (a suggested starter week is labelled as one, and any
+   session can still be tried once), no zero theatre. The moment a
+   program is chosen the schedule is real and says so; the moment a
+   workout is logged, every number is earned. Existing state renders
+   exactly as v68 did -- the gate asserts the sections. */
+function _v69TrainingStarted(){return Boolean(state.programRun||state.draft||(state.sessions&&state.sessions.length))}
+function _v69StartCard(){
+ return `<section class="card" style="margin-top:16px" aria-label="Getting started">
+  <div class="cardhead"><h3>${ic('dumbbell')} Start training</h3></div>
+  <p class="sub">No program yet, and nothing is scheduled until you choose. Pick a proven program, or just log one workout and decide later.</p>
+  <div class="actions"><button class="btn actions-wide" data-action="nav-programs">Choose a program</button><button class="btn secondary actions-wide" data-action="nav-plan">Log one workout</button></div>
+  <div class="quiet-row">${button('Browse the exercise library','nav-guide','quiet')}</div></section>`;
+}
+function _v69FoodCard(){
+ const t=todayNutrition();
+ const real=nutrition.proteinTargetG||t.proteinG>0||(t.waterMl||0)>0||(t.foods||[]).length||Object.values(t.meals).some(Boolean);
+ const head=`<div class="cardhead"><h3>${ic('utensils')} Today's food</h3><button class="btn ghost smallbtn" data-action="nav-diet">Open Diet ${ic('chevright')}</button></div>`;
+ if(real)return `<section class="card" style="margin-top:16px">${head}<div class="statrow statrow--3">${statTile('Protein',t.proteinG+' g',nutrition.proteinTargetG?'of '+nutrition.proteinTargetG+' g':'No target yet')}${statTile('Water',waterMlToday()+' ml','of '+waterGoalMl()+' ml')}${statTile('Meals',Object.values(t.meals).filter(Boolean).length+' / 4','Today')}</div><div class="actions"><button class="btn secondary smallbtn" data-action="diet2-picker">Log food</button><button class="btn secondary smallbtn" data-action="diet-water-plus">+ 1 glass</button></div></section>`;
+ return `<section class="card" style="margin-top:16px">${head}
+  <div class="note-row"><span class="note-ico" aria-hidden="true">${ic('utensils')}</span><div class="note-text"><strong>Food, when you are ready</strong><span>A meal takes seconds to log, and your protein target comes from your own details. No targets are invented for you.</span></div></div>
+  <div class="actions"><button class="btn secondary smallbtn" data-action="diet2-picker">Log food</button><button class="btn secondary smallbtn" data-action="nav-diet">Set up Diet</button></div></section>`;
+}
+function _v69FreshHome(ob){
+ /* The welcome (or the quiet start card after Not now), how you feel,
+    and food. Streaks, splits, lifetime zeros and recent sessions
+    arrive when there is training to describe. */
+ return `${ob||_v69StartCard()}${healthHomeCardHtml()}${_v69FoodCard()}`;
+}
+function _v69FreshPlan(){
+ const prog=allPrograms().find(x=>x.default)||{};
+ return `<div class="eyebrow">WORKOUT</div><h1 style="margin-top:7px">Choose how to start.</h1>
+ <p class="sub">Nothing is scheduled yet, so there is no recovery day to report. Start a proven program and the week becomes yours, or try a single session first.</p>
+ <section class="card" style="margin-top:16px" aria-label="Getting started">
+  <div class="note-row"><span class="note-ico" aria-hidden="true">${ic('layers')}</span><div class="note-text"><strong>Start a proven program</strong><span>Upper / lower, 5/3/1, GZCLP and more, about 50 minutes a session, tracked week by week.</span></div></div>
+  <div class="actions"><button class="btn actions-wide" data-action="nav-programs">Browse programs</button><button class="btn secondary actions-wide" data-action="nav-guide">Exercise library</button></div>
+ </section>
+ <section class="card" style="margin-top:16px">
+  <div class="cardhead"><h3>Or try one workout</h3><span class="tag gray">SUGGESTED</span></div>
+  <p class="sub">These are the sessions from ${esc(prog.name||'the suggested starter program')}, shown as an example. Starting one logs a single workout. It does not start the program or schedule your week.</p>
+  <div class="mini-list" style="margin-top:8px">${planDays().map(d=>`<div class="mini-row"><div class="mini-icon">${d.optional?ic('moon'):ic('dumbbell')}</div><div class="mini-text"><strong>${esc(d.name)}</strong><span>${esc(plainMeta(d.focus))}</span><span>${d.exercises.length} exercises${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(d)?', about '+coachDayEstimate(d).minutes+' min':''}</span></div><button class="btn secondary smallbtn" data-action="start-${esc(d.id)}">Start</button></div>`).join('')}</div>
+ </section>`;
+}
+function _v69FreshProgress(){
+ const row=(icon,t,sub)=>`<div class="note-row" style="margin-top:14px"><span class="note-ico" aria-hidden="true">${ic(icon)}</span><div class="note-text"><strong>${t}</strong><span>${sub}</span></div></div>`;
+ return `<div class="eyebrow">YOUR NUMBERS</div><h1 style="margin-top:7px">Proof of progress.</h1>
+ <section class="card" style="margin-top:16px" aria-label="Getting started">
+  <div class="cardhead"><h3>${ic('trending')} Your first workout lights this up</h3></div>
+  <p class="sub">No charts of nothing. Finish one session and this page starts keeping the evidence for you.</p>
+  ${row('target','Personal bests','Your strongest sets, collected automatically as you log them.')}
+  ${row('trending','Strength trend','More reps at the same weight counts as stronger, and the chart says so.')}
+  ${row('flame','Muscle map and weekly volume','What you trained, what is recovering, and what is being left behind.')}
+  <div class="actions" style="margin-top:20px"><button class="btn actions-wide" data-action="nav-programs">Choose a program</button><button class="btn secondary actions-wide" data-action="nav-plan">Log one workout</button></div>
+  <p class="hint" style="margin-top:12px">Sleep, steps and bodyweight live on the Health page, workout or not.</p>
+ </section>${healthProgressCardHtml()}`;
+}
+function _v69DietSetupInvite(){
+ if(nutrition.proteinTargetG||(dietProfile.weight!==''&&dietProfile.weight!=null))return '';
+ return `<section class="card" style="margin-top:16px" aria-label="Getting started">
+  <div class="note-row"><span class="note-ico" aria-hidden="true">${ic('utensils')}</span><div class="note-text"><strong>Start with your details</strong><span>Your weight and goal turn into protein and calorie targets that fit you. Until then nothing here pretends to know your numbers, and you can still log food straight away.</span></div></div>
+  <div class="actions"><button class="btn" data-action="dietplan-goto-details">Add your details</button><button class="btn secondary" data-action="diet2-picker">Just log food</button></div></section>`;
+}
+
+/* v69: the one exercise row. Photo keeps its true aspect ratio
+   (cover, never stretched), name first, numbers quiet underneath,
+   action subordinate. Used by plan days and program previews; the
+   live workout header already speaks the same language at gym size. */
+function _v69ExRow(id,sub,actionHtml,tag){
+ const e=exFor(id),img=imgFor(e);
+ return `<div class="ex-row${actionHtml?'':' ex-row--plain'}">${img?`<img class="ex-thumb" src="${img}" alt="" decoding="async">`:`<span class="ex-thumb ex-thumb--none" aria-hidden="true">${ic('dumbbell')}</span>`}<div class="ex-row-main"><strong>${esc(e.name)}${tag||''}</strong><span>${esc(sub)}</span></div>${actionHtml||''}</div>`;
+}
+function renderDashboard(){const today=dayOfWeek();const active=state.draft;const day=planDays().find(d=>d.id===(active?.dayId||today))||DAYS[active?.dayId||today]||allPrograms().flatMap(p=>programDays(p)).find(d=>d.id===(active?.dayId||today))||((active||today)?{weekday:'',name:active?.dayName||'Workout',focus:''}:planDays()[0]);const isRest=!today&&!active;const percent=active?Math.round(allCompletedSets(active)/Math.max(1,totalSets(active))*100):0;const recents=sortedSessions().slice(0,3);const _ob=(typeof Switcher!=='undefined')?Switcher.onboardingHtml():''; /* v58: first run shows the three paths INSTEAD of the hero — one welcome, not two. v69: and no training yet means no streaks, split or zeros under it either. */if(!_v69TrainingStarted())return _v69FreshHome(_ob);return `${_ob||v55HeroHtml(day,active,isRest,percent)}${backupOverdue()?`<div class="banner-warn"><div class="iconline">${ic('alert')}<span>${state.lastBackupAt?`It's been a while since your last backup (${esc(lastBackupText())}).`:'You have never backed up.'} Your history lives only in this browser.</span></div><button class="btn secondary smallbtn" data-action="export">Back up now</button></div>`:''}<div class="statgrid">${stat('Workouts',completedCount(),'All time')}${stat('This week',weekCoreSessions()+' / '+(planDays().filter(d=>!d.optional).length||4),'Core training days')}${stat('Sets',state.sessions.reduce((a,s)=>a+allCompletedSets(s),0),'Working sets finished')}${stat('Cardio',totalCardio()+' min','All time')}</div>${coachRecoveryCardHtml()}${coachInsightsHomeHtml()}${healthHomeCardHtml()}<div class="${state.sessions.length?'grid2':''}" style="margin-top:16px">${state.sessions.length?`<section class="card"><div class="cardhead"><h3>${ic('flame')} Streak</h3></div><div class="statrow">${statTile('Current',streaks().current,'Training days')}${statTile('Best',streaks().best,'Training days')}</div><p class="sub">Rest days, rest weeks and pauses never break a streak; optional days only add to it.</p></section>`:''}<section class="card"><div class="cardhead"><h3>${ic('utensils')} Today's food</h3><button class="btn ghost smallbtn" data-action="nav-diet">Open Diet ${ic('chevright')}</button></div><div class="statrow statrow--3">${statTile('Protein',todayNutrition().proteinG+' g',nutrition.proteinTargetG?'of '+nutrition.proteinTargetG+' g':'No target')}${statTile('Water',waterMlToday()+' ml','of '+waterGoalMl()+' ml')}${statTile('Meals',Object.values(todayNutrition().meals).filter(Boolean).length+' / 4','Today')}</div><div class="actions"><button class="btn secondary smallbtn" data-action="diet2-picker">Log food</button><button class="btn secondary smallbtn" data-action="diet-water-plus">+ 1 glass</button></div></section></div><div class="grid2"><section class="card"><div class="cardhead"><h3>Your weekly split</h3><button class="btn ghost smallbtn" data-action="nav-plan">View full plan ${ic('chevright')}</button></div><div class="mini-list">${planDays().map(d=>`<div class="mini-row"><div class="mini-icon">${d.optional?ic('moon'):ic('dumbbell')}</div><div class="mini-text"><strong>${esc(d.weekday)}: ${esc(d.name)}</strong><span>${esc(plainMeta(d.focus))}</span></div><div class="mini-right">${d.exercises.length} moves</div></div>`).join('')}</div></section><section class="card"><div class="cardhead"><h3>Recent sessions</h3><button class="btn ghost smallbtn" data-action="nav-history">All history ${ic('chevright')}</button></div>${recents.length?`<div class="mini-list">${recents.map(s=>`<div class="mini-row"><div class="mini-icon">${ic('check')}</div><div class="mini-text"><strong>${esc(s.dayName||dayName(s.dayId))}</strong><span>${fmtDate(s.date)}</span></div><div class="mini-right">${allCompletedSets(s)} sets</div></div>`).join('')}</div>`:`<div class="empty"><div class="empty-icon">${ic('clock')}</div><h3>Your story starts here</h3><p>Complete your first workout and it’ll show up here.</p></div>`}<div class="divider"></div><div class="tiny">Tip: hit the top of the rep range on every set and the coach adds a little weight next time.</div></section></div>`}
+function renderPlan(){const _prog=activeProgram();if(!_prog&&!state.draft&&!state.sessions.length)return _v69FreshPlan();return `<div class="eyebrow">YOUR PROGRAM</div>${_prog?`<div class="banner-info program-banner"><div class="program-banner-text"><span class="program-banner-eyebrow">${ic('clipboard')} Active program</span><strong class="program-banner-name">${esc(_prog.name)}</strong><span class="program-banner-week">Week ${runWeek(state.programRun)} of ${_prog.weeks||'ongoing'}${state.programRun&&state.programRun.status==='paused'?' — paused, the clock is stopped':isRestWeek(_prog,runWeek(state.programRun))?' — full rest week, nothing prescribed. The days below are there if you want an easy session':isDeloadWeek(_prog,runWeek(state.programRun))?' — deload week, lighter on purpose':''}</span></div><button class="btn secondary program-banner-cta" data-action="nav-programs">Programs ${ic('chevright')}</button></div>`:`<div class="banner-info program-banner"><div class="program-banner-text"><span class="program-banner-eyebrow">${ic('clipboard')} No program started yet</span><strong class="program-banner-name">${esc((allPrograms().find(p=>p.default)||{}).name||'A program')} is ready</strong><span class="program-banner-week">As a 12-week program</span></div><button class="btn secondary program-banner-cta" data-action="nav-programs">Browse programs ${ic('chevright')}</button></div>`}${(()=>{const t=planDays().find(d=>d.id===dayOfWeek());const dr=state.draft;
  if(dr)return `<div class="today-bar"><div class="today-bar-main"><strong>${esc(dr.dayName||'Workout')} in progress</strong><span>${allCompletedSets(dr)} of ${totalSets(dr)} sets done — pick up where you left off.</span></div><button class="btn" data-action="nav-workout">Resume</button></div>`;
  if(_prog&&state.programRun&&isRestWeek(_prog,runWeek(state.programRun)))return `<div class="today-bar"><div class="today-bar-main"><strong>Full rest week</strong><span>Nothing prescribed this week, and adherence does not count it. Start any day below only if you feel like an easy session.</span></div></div>`;
+ if(!_prog)return ''; /* v69: history but no program is still no schedule -- no recovery day, no prescribed today */
  if(!t)return `<div class="today-bar"><div class="today-bar-main"><strong>Recovery day</strong><span>Nothing scheduled today. Start any day below if you want to train anyway.</span></div></div>`;
  return `<div class="today-bar"><div class="today-bar-main"><strong>Today: ${esc(t.name)}</strong>${t.focus?`<span>${esc(plainMeta(t.focus))}</span>`:''}${t.exercises?`<span>${t.exercises.length} exercises${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(t)?', about '+coachDayEstimate(t).minutes+' min':''}</span>`:''}</div><button class="btn" data-action="start-${esc(t.id)}">Start</button></div>`})()}
-<h1 style="margin-top:26px">Your week.</h1>${_prog&&_prog.id!=='current'?`<div class="statrow" style="margin-top:16px">${statTile('Training days',planDays().length,'In this program')}${statTileSplit('Per session',_prog.sessionMin)}</div>`:`<p class="sub">Four focused lifting days, one optional accessory day. About 40–55 minutes per session, including warm-up and cardio.</p>`}<div class="quiet-row" style="margin-top:8px">${button('Exercise library, photos and form tips','nav-guide','quiet')}</div><div class="daygrid" style="margin-top:24px">${planDays().map(d=>`<div class="daycard ${dayOfWeek()===d.id?'today':''}"><div class="dayhead"><span class="daylabel">${esc((d.weekday||d.short||'').toUpperCase())}${dayOfWeek()===d.id?', TODAY':''}</span><span class="tag gray">${d.exercises.length} EXERCISES</span></div><h3>${esc(d.name)}</h3><p class="sub">${esc(plainMeta(d.focus))}</p><div class="divider"></div><div class="mini-list">${applyPlanSwaps(d.id,d.exercises).map((shown,ei)=>{const e=d.exercises[ei];const disp=shown.id;return `<div class="mini-row plan-row"><span class="plan-row-name">${esc(exFor(disp).name)}${disp!==e.id?' <span class="tag">Swapped</span>':''}</span><span class="plan-row-sets">${esc(e.reps)}</span><button class="btn ghost plan-swap" data-action="swap-plan-${esc(d.id)}-${esc(e.id)}">Swap</button></div>`}).join('')}</div><div class="cardfoot"><p class="cardfoot-meta">${ic('clock')} ${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(d)?'About '+coachDayEstimate(d).minutes+' min total, including ':''}${d.cardio} min cardio${d.mobility?' + mobility':''}</p>${button(state.draft?.dayId===d.id?'Resume workout':'Start workout','start-'+d.id,(state.draft?.dayId===d.id||dayOfWeek()===d.id?'':'secondary ')+'cardfoot-btn')}</div></div>`).join('')}</div><section class="card" style="margin-top:20px"><h3>How to progress</h3><p class="sub">Hit the top of the rep range on every set, and the coach adds a little weight next time.</p><details class="info-more"><summary>The full rules</summary><p>Warm up for 7–10 minutes. Leave around 2 reps in reserve on most sets (3 in week one). The coach uses double progression: when every working set reaches the top of its rep range with clean technique, next time adds one small, loadable increment and resets the rep targets to the bottom of the range; otherwise the weight stays and you chase one more rep. Every suggestion shows its reason in the workout and can be edited, big dumbbell jumps are earned with extra reps first, and training-max and deload work are never auto-progressed. Paired movements alternate before resting. Aim to build toward 150 minutes of moderate cardio weekly, including walks outside the gym.</p></details></section>`}
+<h1 style="margin-top:26px">${_prog?'Your week.':'Train without a program.'}</h1>${_prog&&_prog.id!=='current'?`<div class="statrow" style="margin-top:16px">${statTile('Training days',planDays().length,'In this program')}${statTileSplit('Per session',_prog.sessionMin)}</div>`:`<p class="sub">${_prog?'':'The suggested starter split, there when you want a session. Nothing is scheduled until you start a program. '}Four focused lifting days, one optional accessory day. About 40–55 minutes per session, including warm-up and cardio.</p>`}<div class="quiet-row" style="margin-top:8px">${button('Exercise library, photos and form tips','nav-guide','quiet')}</div><div class="daygrid" style="margin-top:24px">${planDays().map(d=>`<div class="daycard ${dayOfWeek()===d.id?'today':''}"><div class="dayhead"><span class="daylabel">${esc((d.weekday||d.short||'').toUpperCase())}${dayOfWeek()===d.id?', TODAY':''}</span><span class="tag gray">${d.exercises.length} EXERCISES</span></div><h3>${esc(d.name)}</h3><p class="sub">${esc(plainMeta(d.focus))}</p><div class="divider"></div><div class="mini-list">${applyPlanSwaps(d.id,d.exercises).map((shown,ei)=>{const e=d.exercises[ei];const disp=shown.id;return _v69ExRow(disp,e.reps+(e.rest==='paired'?', paired':e.rest?', '+e.rest+' rest':''),`<button class="btn plan-swap" data-action="swap-plan-${esc(d.id)}-${esc(e.id)}" aria-label="Swap ${esc(exFor(disp).name)}">Swap</button>`,disp!==e.id?' <span class="tag">Swapped</span>':'')}).join('')}</div><div class="cardfoot"><p class="cardfoot-meta">${ic('clock')} ${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(d)?'About '+coachDayEstimate(d).minutes+' min total, including ':''}${d.cardio} min cardio${d.mobility?' + mobility':''}</p>${button(state.draft?.dayId===d.id?'Resume workout':'Start workout','start-'+d.id,(state.draft?.dayId===d.id||dayOfWeek()===d.id?'':'secondary ')+'cardfoot-btn')}</div></div>`).join('')}</div><section class="card" style="margin-top:20px"><h3>How to progress</h3><p class="sub">Hit the top of the rep range on every set, and the coach adds a little weight next time.</p><details class="info-more"><summary>The full rules</summary><p>Warm up for 7–10 minutes. Leave around 2 reps in reserve on most sets (3 in week one). The coach uses double progression: when every working set reaches the top of its rep range with clean technique, next time adds one small, loadable increment and resets the rep targets to the bottom of the range; otherwise the weight stays and you chase one more rep. Every suggestion shows its reason in the workout and can be edited, big dumbbell jumps are earned with extra reps first, and training-max and deload work are never auto-progressed. Paired movements alternate before resting. Aim to build toward 150 minutes of moderate cardio weekly, including walks outside the gym.</p></details></section>`}
 function renderWorkout(){const s=state.draft;if(!s)return renderPlan();const day={...(DAYS[s.dayId]||{}),weekday:DAYS[s.dayId]?.weekday||allPrograms().flatMap(p=>programDays(p)).find(d=>d.id===s.dayId)?.weekday||'',name:s.dayName||DAYS[s.dayId]?.name||'Workout',focus:s.dayFocus||DAYS[s.dayId]?.focus||'',cardio:s.dayCardio??DAYS[s.dayId]?.cardio??8};if(s.dayExercises&&s.dayExercises.length)day.exercises=s.dayExercises;const nextEx=_v54NextRecord(s); /* v54: next-up respects whose turn it is in a pair */const nextTxt=(()=>{if(!nextEx)return 'All sets done — finish strong!';const row=nextEx.sets.find(t=>!t.done&&!_isDrop(t)); /* v53: next-up never points at a drop row */const work=_workingSets(nextEx);if(row&&_isWarmup(row)){const wn=nextEx.sets.filter(t=>_isWarmup(t)).indexOf(row)+1;return `Next: ${esc(exFor(nextEx.id).name)}, warm-up ${wn}`}return `Next: ${esc(exFor(nextEx.id).name)}, set ${work.findIndex(t=>!t.done)+1} of ${work.length}`})();const completed=allCompletedSets(s),total=totalSets(s),percent=Math.round(completed/Math.max(total,1)*100);return `<div class="workout-head"><div><div class="eyebrow">${coachIsEditing(s)?'EDITING SAVED WORKOUT':'LIVE SESSION'}${day.weekday?', '+esc(day.weekday.toUpperCase()):''}</div><h1 style="margin-top:7px">${esc(day.name)}</h1><p class="sub">${esc(plainMeta(day.focus))}</p><div class="workout-info"><label class="chip">${ic('clock')} <input aria-label="Workout date" type="date" data-session-field="date" value="${esc(s.date)}" style="background:transparent;color:var(--text);border:0;max-width:160px;min-height:44px;height:44px"></label></div></div><div class="workout-controls">${button('Exercise library','nav-guide','secondary smallbtn')}</div></div><div class="progress-caption"><span>${completed} of ${total} sets done</span><strong>${percent}%</strong></div><div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div><div class="nextup">${nextTxt}</div>${healthWorkoutHtml(s)}${coachWorkoutBarHtml(s)}${rescueBarHtml(s)}${draftProgramPill(s)}<div class="exercise-list gym-mode">${day.exercises.map((item,i)=>renderExercise(item,i,s)).join('')}</div>${absSectionHtml(s)}<section class="cardio-box"><div class="cardhead" style="margin:0"><div><div class="eyebrow">FINISH STRONG</div><h3 style="margin-top:5px">Cardio & session notes</h3></div><span class="tag gray">${day.cardio} MIN</span></div><div class="cardio-fields"><div class="field"><label for="cardio-min">Cardio minutes</label><input id="cardio-min" data-session-field="cardioMin" type="number" min="0" max="600" step="1" inputmode="numeric" placeholder="${day.cardio}" value="${esc(s.cardioMin)}"></div><div class="field"><label for="cardio-rpe">Cardio effort (1–10)</label><input id="cardio-rpe" data-session-field="cardioRpe" type="number" min="1" max="10" step="1" inputmode="numeric" value="${esc(s.cardioRpe)}" placeholder="e.g. 5"></div><div class="field field--wide-sm"><label for="energy">How you felt</label><select id="energy" data-session-field="energy"><option value="">Select</option>${['Great','Good','Okay','Tough'].map(x=>`<option value="${x}" ${s.energy===x?'selected':''}>${x}</option>`).join('')}</select></div></div>${coachIsEditing(s)?`<div class="field" style="margin-top:13px"><label for="session-duration">Duration (minutes)</label><input id="session-duration" data-session-field="durationMinEdit" type="number" min="1" max="240" step="1" inputmode="numeric" placeholder="Not recorded" value="${saneDurationMin(s)??''}"></div>`:''}<div class="field" style="margin-top:13px"><label for="session-notes">Notes (optional)</label><textarea id="session-notes" data-session-field="notes" maxlength="2000" placeholder="Energy, equipment changes, aches, a personal best">${esc(s.notes)}</textarea></div>${day.mobility?`<p class="hint">Optional day also includes ${day.mobility} minutes of mobility.</p>`:''}</section><div class="finishbar"><div><strong>${coachIsEditing(s)?'Done editing?':'Ready to wrap up?'}</strong><div class="statrow" style="margin-top:10px">${statTile('Sets',completed+' / '+total,'Done')}${statTile('Lifted',fmtVolume(sessionVolume(s)),'Total volume')}</div>${coachIsEditing(s)?'<p class="hint">The original date and duration stay unless you change the date above.</p>':`<p class="hint">Elapsed <strong id="finish-elapsed">${sessionMins(s)} min</strong> this session.</p>`}</div>${button(coachIsEditing(s)?'Save changes':'Finish & save workout','finish')}</div><p class="hint" style="text-align:center;margin-top:13px">Your entries save automatically in this browser.</p><div class="quiet-row" style="justify-content:center">${button(coachIsEditing(s)?'Discard these edits':'Discard workout','discard','quiet quiet-danger')}</div>`}
 function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder">${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">PAIR ${_pair[0].id===item.id?'A':'B'}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${_pair&&expanded!==item.id?'':e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img src="${photoSrc(img)}" alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} Photos coming soon — use the form cue and video link below.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}<span class="muted small ex-rest-note">${esc(item.rest)} rest</span><button class="btn ghost smallbtn" data-action="swap-${esc(item.id)}">${ic('repeat')} Swap exercise</button>${item.abs?`<button class="btn ghost smallbtn" data-action="abs-remove-${esc(item.id)}">${ic('x')} Remove</button>`:item.added===true?`<button class="btn ghost smallbtn" data-action="heat-remove-${esc(item.id)}">${ic('x')} Remove</button>`:''}${lastForExercise(item.id,s.id)?`<button class="btn ghost smallbtn" data-action="fill-prev-${esc(item.id)}">Fill from last time</button>`:''}</div>${record.swappedFrom?`<p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers. <button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></p>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are targets — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure.</p></details></div>`:''}</article>`}
 let _foodUndo=null; /* v59 QA BUG-27: one stray tap is undoable */
@@ -7749,6 +7920,7 @@ function renderProgress(){
     as PRs and recovery, so screens cannot disagree. Without coach.js the
     helpers fall back to the v44 heaviest-set numbers. */
  const sessions=sortedSessions(),setCount=state.sessions.reduce((a,s)=>a+allCompletedSets(s),0);
+ if(!sessions.length)return _v69FreshProgress(); /* v69: no zeros, no chart of nothing */
  const vals=coachChartVals(progressExercise);
  const options=APP.exercises.map(e=>`<option value="${esc(e.id)}" ${progressExercise===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
  const e1=coachChartMode!=='heaviest'&&coachOn();
@@ -7833,7 +8005,7 @@ const V62_HINTS={
  'failure':['Last set to failure','Take the last set until you cannot finish another clean rep, then log what you got. Best saved for machines and smaller exercises, not heavy squats or deadlifts.','Mark it to failure'],
  'pair':['Pair with next','Also called a superset: do a set of each exercise back to back, then rest once. It saves real time, and the app will walk you through whose turn it is.','Pair them'],
  'health-import':['Apple Health import','Your health data comes in through a free iPhone Shortcut and stays on this phone. No account, no server, nobody else ever sees it, and the coach only offers gentle heads-ups, never automatic cuts.','Continue']};
-V62_HINTS['edit-layout']=['Arrange this page','Sections fold into rows you can drag into your own order, or hide what you never look at. Hiding never deletes data, Reset brings back the recommended arrangement, and your layout travels in your backup.','Edit sections'];
+V62_HINTS['edit-layout']=['Arrange this page','Sections fold into rows you can drag into your own order, or hide what you never look at. Hiding never deletes data, Reset brings back the recommended arrangement, and your layout travels in your backup.','Edit page'];
 let _v62Pending=null;
 function _v62HintSeen(key){return Boolean(state.hintsSeen&&state.hintsSeen[key]===true)}
 function _v62MarkSeen(key){state.hintsSeen=_cleanHintsSeen(state.hintsSeen);state.hintsSeen[key]=true;save()}
@@ -7857,7 +8029,7 @@ function _v62HintHtml(m){
  const h=V62_HINTS[m.key];if(!h)return '';
  return rescueSheetWrap(h[0],`<h2>${ic('info')} ${esc(h[0])}</h2><p>${esc(h[1])}</p>
  <p class="hint" style="margin-top:10px">Shown once. Every word the app uses is explained in Settings, under How this app works.</p>
- <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="hint-not-now">Not now</button><button class="btn smallbtn" data-action="hint-do-it">${esc(h[2])}</button></div>`);
+ <div class="modal-buttons"><button class="dismiss-text" data-action="hint-not-now">Not now</button><button class="btn smallbtn" data-action="hint-do-it">${esc(h[2])}</button></div>`);
 }
 function _v62ExerciseOptionsHtml(m){
  const s=state.draft;if(!s)return '';
@@ -7899,7 +8071,7 @@ const V62_GLOSSARY=[
   ['To failure','Continuing a set until another clean rep is not possible. Useful in small doses, mostly on machines and smaller exercises.'],
   ['Reps left','How many more clean reps you had in you on your hardest set. One optional tap that helps the coach judge the next jump.'],
   ['Paired exercises (superset)','Two exercises done back to back, one set each, with a single shared rest after the pair. Saves time without cutting work.'],
-  ['Edit sections','The Edit button at the top of Home, Progress, Diet and Health, beside the date. Drag sections into your own order, hide what you never look at, or reset to the recommended arrangement. Hiding never deletes data, and your layout travels in your backup.'],
+  ['Edit page','The Edit page button at the top of Home, Progress, Diet and Health, beside the date. Drag sections into your own order, hide what you never look at, or reset to the recommended arrangement. Hiding never deletes data, and your layout travels in your backup.'],
   ['Setup reminder','Your own note pinned to an exercise, like seat height or grip, shown every time you log it.'],
   ['Abs finisher','A short block of core work at the end of a workout, usually three moves. Always optional, first thing skipped on a short day.']]],
  ['The coach',[
@@ -8049,7 +8221,7 @@ function renderSettings(){
 }
 
 const MEAL_IDEAS={breakfast:{name:'Breakfast',idea:'Eggs, toast and fruit, or Greek yogurt with oats and berries.',swaps:'tofu scramble instead of eggs, cottage cheese instead of yogurt, whole-grain toast instead of oats'},lunch:{name:'Lunch',idea:'Chicken, tuna or beans with rice or a wrap, plus salad.',swaps:'tofu, beans or eggs instead of chicken; a wrap or potatoes instead of rice'},dinner:{name:'Dinner',idea:'Lean meat, fish or lentils with potatoes or rice and vegetables.',swaps:'lentils, fish or tofu instead of meat; rice or pasta instead of potatoes'},snack:{name:'Snack',idea:'Cottage cheese or yogurt, a handful of nuts, or a protein shake.',swaps:'yogurt and nuts instead of a shake, hard-boiled eggs instead of cottage cheese'}};
-function dietDayType(){const t=dayOfWeek();if(!t)return 'Rest day';const d=planDays().find(x=>x.id===t)||DAYS[t];if(!d)return 'Training day';if(d.optional)return 'Optional day — training day';if(/\b(lower|legs)\b/i.test(d.name||''))return 'Training day — Lower body';if(/\bupper\b/i.test(d.name||''))return 'Training day — Upper body';return 'Training day'}
+function dietDayType(){if(!_v69TrainingStarted()||!state.programRun&&!state.draft)return 'No schedule yet — the same protein either way';const t=dayOfWeek();if(!t)return 'Rest day';const d=planDays().find(x=>x.id===t)||DAYS[t];if(!d)return 'Training day';if(d.optional)return 'Optional day — training day';if(/\b(lower|legs)\b/i.test(d.name||''))return 'Training day — Lower body';if(/\bupper\b/i.test(d.name||''))return 'Training day — Upper body';return 'Training day'}
 const FAST_PROTOCOLS={'12:12':12,'14:10':14,'16:8':16,'18:6':18,'20:4':20,'OMAD':23}; /* v62: stored keys unchanged; people see hours */ const fastLabel=p=>p==='OMAD'?'One meal a day':(FAST_PROTOCOLS[p]?FAST_PROTOCOLS[p]+' h':String(p||'')); const fastLabelLong=p=>{const h=FAST_PROTOCOLS[p];return h?(p==='OMAD'?'one meal a day, about 23 hours fasting and 1 hour eating':h+' hours fasting, '+(24-h)+' hours eating'):String(p||'')};
 const fastingState=()=>{if(!nutrition.fasting||typeof nutrition.fasting!=='object')nutrition.fasting={enabled:false,protocol:'16:8',active:null,history:[]};const f=nutrition.fasting;if(typeof f.enabled!=='boolean')f.enabled=false;if(!FAST_PROTOCOLS[f.protocol])f.protocol='16:8';if(!Array.isArray(f.history))f.history=[];if(f.active&&!(Number(f.active.startedAt)>0))f.active=null;return f};
 const fmtFastDur=ms=>{ms=Math.max(0,Number(ms)||0);const m=Math.floor(ms/60000),h=Math.floor(m/60);return h?h+'h '+String(m%60).padStart(2,'0')+'m':m+'m'};
@@ -8273,7 +8445,7 @@ function diet2BarcodeHtml(m){
  if(nutrition.barcodeLookup!==true)return d2Sheet('Barcode lookup',`<h2>Barcode lookup</h2>
   <p class="hint">The only feature that uses the internet: the digits you type go to Open Food Facts, who can see your IP address and the barcode. Nothing about you or your health is sent.</p>
   <details class="info-more"><summary>Exactly what happens</summary><p>${esc(D2_BARCODE_DISCLOSURE)}</p><p>No camera and no permission prompts — type or paste the numbers under the bars. Canadian store brands are hit-or-miss, so a miss becomes a quick manual entry saved under that barcode.</p></details>
-  <div class="modal-buttons"><button class="btn ghost" data-action="cancel-modal">Not now</button><button class="btn" data-action="diet2-barcode-on">Turn it on</button></div>`);
+  <div class="modal-buttons"><button class="dismiss-text" data-action="cancel-modal">Not now</button><button class="btn" data-action="diet2-barcode-on">Turn it on</button></div>`);
  if(m.loading)return d2Sheet('Barcode lookup','<h2>Looking it up…</h2><p class="hint">Just the digits, to Open Food Facts. A few seconds at most.</p>');
  if(m.result)return diet2BarcodeResultHtml(m);
  return d2Sheet('Barcode lookup',`<h2>Barcode lookup</h2>
@@ -8421,7 +8593,7 @@ function diet2CoachHtml(){
  return `<section class="card d2-card"><div class="cardhead"><h3>Calorie coach</h3><span class="tag">Suggestion ready</span></div>
  <div class="statrow">${statTile('Now',c.current?c.current.toLocaleString():'—',c.current?'Calories a day':'Not set')}${statTile('Suggested',c.suggested.toLocaleString(),'Calories a day')}${statTile('Maintenance',c.expenditure.toLocaleString(),'Estimated, a day')}${statTile('Confidence',c.confidence==='good'?'Good':'Fair','From your logs')}</div>
  <details class="info-more"><summary>Why this number</summary><p>${c.completeDays} complete days over ${c.gap} days (${esc(fmtDate(c.from))} to ${esc(fmtDate(c.end))}) averaged ${c.mean.toLocaleString()} calories while your trend was ${esc(rate)}, which puts maintenance near ${c.expenditure.toLocaleString()}. The suggestion aims for ${esc(goalLine)}${c.current&&Math.abs(c.ideal-c.current)>200?', moved at most 200 calories at a time':''}. An estimate from your own logs, not a prescription.${c.manual?' You set your target by hand, so it stays exactly as it is unless you choose Apply.':''}${activeDietPlan()?' Your diet plan stays active — carbs and fat rescale around the same protein.':''}</p></details>
- <div class="actions"><button class="btn" data-action="diet2-coach-apply">Use ${c.suggested.toLocaleString()} calories</button><button class="btn secondary" data-action="diet2-coach-snooze">Not this week</button></div></section>`;
+ <div class="actions"><button class="btn" data-action="diet2-coach-apply">Use ${c.suggested.toLocaleString()} calories</button><button class="dismiss-text" data-action="diet2-coach-snooze">Not this week</button></div></section>`;
 }
 function diet2ProteinHtml(){
  const today=todayLocal(),target=Number(nutrition.proteinTargetG)||0;
@@ -8637,7 +8809,7 @@ document.addEventListener('input',e=>{
 });
 function renderDiet(){if(dietPlanDetail){const dp=dietPlanById(dietPlanDetail);if(dp)return renderDietPlanDetail(dp);dietPlanDetail=null}const t=todayNutrition();const mealsDone=Object.values(t.meals).filter(Boolean).length;const strip=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const nd=nutrition.days[key];strip.push({key,label:d.toLocaleDateString(undefined,{weekday:'short'}),protein:nd?dRound1(nd.proteinG):0,water:nd?(nd.waterMl||(nd.waterGlasses||0)*250):0,meals:nd?Object.values(nd.meals||{}).filter(Boolean).length:0})}
 const pTarget=nutrition.proteinTargetG||0;const pPct=pTarget?Math.min(1,t.proteinG/pTarget):0;const wGoal=waterGoalMl();const wPct=Math.min(1,(t.waterMl||0)/wGoal);const pLeft=dRound1(Math.max(0,pTarget-t.proteinG));const recents=recentFoods();const favs=nutrition.favourites||[];const yest=new Date();yest.setDate(yest.getDate()-1);const yestKey=[yest.getFullYear(),String(yest.getMonth()+1).padStart(2,'0'),String(yest.getDate()).padStart(2,'0')].join('-');const lastDay=lastFoodDay(todayLocal());const calToday=t.foods.reduce((a,f)=>a+(Number(f.calories)||0),0);
-return `<div class="eyebrow">NUTRITION</div><h1 style="margin-top:7px">Eat to build.</h1><p class="sub">Protein-forward, enough food to support training — no deficit, no extreme rules.</p><details class="info-more"><summary>Why protein first</summary><p>Protein repairs muscle after training; undereating is the most common reason a good programme stalls. If your weight is not moving up slowly over a few weeks, add a snack or a bigger carb portion — do not cut food. The protein target is the same on rest days, because muscle repairs then too.</p></details>${diet2TopHtml()}
+return `<div class="eyebrow">NUTRITION</div><h1 style="margin-top:7px">Eat to build.</h1><p class="sub">Protein-forward, enough food to support training — no deficit, no extreme rules.</p>${_v69DietSetupInvite()}<details class="info-more"><summary>Why protein first</summary><p>Protein repairs muscle after training; undereating is the most common reason a good programme stalls. If your weight is not moving up slowly over a few weeks, add a snack or a bigger carb portion — do not cut food. The protein target is the same on rest days, because muscle repairs then too.</p></details>${diet2TopHtml()}
 <section class="card" style="margin-top:16px"><div class="cardhead"><h3>Today</h3><span class="tag gray">${esc(splitStatValue(dietDayType())[0].toUpperCase())}</span></div>
 ${(()=>{const calNums=String(nutrition.calorieTarget||'').match(/\d[\d,]*/g);
  const calMid=calNums?calNums.reduce((a,n)=>a+Number(n.replace(/,/g,'')),0)/calNums.length:0;
@@ -8767,7 +8939,7 @@ function mondayOfDate(dstr){const x=new Date(dstr+'T12:00:00');const dow=(x.getD
    history and no runs still seeds, as before. */
 function ensureProgramRun(){
  if(!state.programRuns)state.programRuns=[];
- if(state.programRun||state.programRuns.length||!state.sessions.length)return;
+ if(state.programRun||state.programRuns.length||!state.sessions.length||state.programSeedOff)return; /* v69: trying one workout never silently starts a 12-week program; the seed is only for pre-program history arriving whole */
  const defaultIds=new Set(APP.days.map(d=>d.id));
  const first=state.sessions.filter(s=>defaultIds.has(s.dayId)&&_validDateStr(s.date)&&s.date<=todayLocal())
   .sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -8826,7 +8998,7 @@ if(action==='builder-save'){if(!builderDraft)return true;const b=builderDraft;if
 if(action.startsWith('builder-ex-')){if(!builderDraft)return true;const parts=action.slice(11).split('-');const kind=parts[0],di=Number(parts[1]),ei=Number(parts[2]),dir=parts[3];const d=builderDraft.days[di];if(!d)return true;const x=d.exercises[ei];if(kind==='swap'){if(!x)return true;modal={type:'swap',exerciseId:x.id,originalId:x.id,context:'builder',dayIdx:di,exIdx:ei};renderModal();return true}if(!x)return true;if(kind==='sets'){x.sets=Math.min(6,Math.max(1,x.sets+(dir==='plus'?1:-1)));builderExReps(x)}else if(kind==='reps'){const dd=dir==='plus'?1:-1;x.low=Math.min(30,Math.max(1,x.low+dd));x.high=Math.min(50,Math.max(x.low,x.high+dd));builderExReps(x)}else if(kind==='rest'){const opts=[30,60,90,120,180];const ix=opts.indexOf(x.restSec);x.restSec=opts[(ix+1)%opts.length];builderExReps(x)}else if(kind==='remove'){d.exercises.splice(ei,1)}else if(kind==='up'&&ei>0){const a=d.exercises;a[ei-1]=a.splice(ei,1,a[ei-1])[0]}else if(kind==='down'&&ei<d.exercises.length-1){const a=d.exercises;a[ei+1]=a.splice(ei,1,a[ei+1])[0]}else if(kind==='ss'){const next=d.exercises[ei+1];if(x.supersetId){const gid=x.supersetId;d.exercises.forEach(y=>{if(y.supersetId===gid)delete y.supersetId})}else if(next&&!next.supersetId){const gid=('ss'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)).slice(0,24);x.supersetId=gid;next.supersetId=gid}}_repairSupersets(d.exercises);render();return true}
 return false}
 
-function renderPrograms(){const run=state.programRun;const prog=run?programById(run.programId):null;if(programDetail){const p=programById(programDetail);if(!p){programDetail=null}else{const days=programDays(p);return `<button class="btn ghost smallbtn" data-action="program-back">${ic('chevleft')} All programs</button><div class="eyebrow" style="margin-top:24px">PROGRAM, ${esc(plainMeta(p.focus).toUpperCase())}</div><h1 style="margin-top:7px">${esc(p.name)}</h1><p class="sub">${esc(p.author)}</p><div class="statrow" style="margin-top:16px">${statTileSplit('Days a week',p.daysPerWeek,'Training days')}${statTileSplit('Per session',p.sessionMin,'Including warm-up')}${statTileSplit('Length',p.lengthLabel)}</div><section class="card">${proseBlock('The program',p.description,'More about this program')}${proseBlock('Progression',p.progression,'How weights go up')}${proseBlock('Deload',p.deload,'About the easier week')}${p.id==='531'?`<p style="margin-top:8px"><strong>Your training maxes</strong> ${run&&run.programId==='531'?'(saved for your current program)':'(estimated from your best lifts, at about 90%)'}:</p><div class="statrow" style="margin-top:10px"><div class="statitem"><span>Squat</span><strong>${tmDisplay('barbell-back-squat')}</strong></div><div class="statitem"><span>Bench</span><strong>${tmDisplay('barbell-bench-press')}</strong></div><div class="statitem"><span>Deadlift</span><strong>${tmDisplay('barbell-deadlift')}</strong></div><div class="statitem"><span>Press</span><strong>${tmDisplay('barbell-overhead-press')}</strong></div></div>${run&&run.programId==='531'?`<div class="actions"><button class="btn secondary smallbtn" data-action="coach-tm-adjust">${ic('target')} Adjust training maxes</button></div>${Array.isArray(run.tmHistory)&&run.tmHistory.length?`<p class="hint">Last training-max change: ${esc(exFor(run.tmHistory[run.tmHistory.length-1].exId).name)} to ${esc(coachFmtLb(run.tmHistory[run.tmHistory.length-1].toLb))} on ${esc(fmtDate(run.tmHistory[run.tmHistory.length-1].date))}. Maxes only ever move on your confirm.</p>`:''}`:`<p class="hint">You confirm all four training maxes, editable, when you start — estimates are only a starting point.</p>`}`:''}</section><div class="daygrid" style="margin-top:20px">${days.map(d=>`<div class="daycard"><div class="dayhead"><span class="daylabel">${esc((d.weekday||d.short||'').toUpperCase())}</span><span class="tag gray">${d.exercises.length} EXERCISES</span></div><h3>${esc(d.name)}</h3><p class="sub">${esc(plainMeta(d.focus))}</p><div class="divider"></div><div class="mini-list">${applyPlanSwaps(d.id,d.exercises).map((e,ei)=>`<div class="mini-row" style="padding:7px 0"><span style="flex:1;font-size:var(--fs-small)">${esc(exFor(e.id).name)}${e.id!==d.exercises[ei].id?' <span class="tag">Swapped</span>':''}${exFor(e.id).mediaPending?' <span class="tag">NO PHOTO</span>':''}</span><span class="muted2 small">${esc(e.reps)}</span></div>`).join('')}</div><div class="cardfoot"><p class="cardfoot-meta">${ic('clock')} ${d.cardio} min cardio</p>${run&&run.programId===p.id?button('Start workout','start-'+d.id,'secondary cardfoot-btn'):''}</div></div>`).join('')}</div><div class="actions">${run&&run.programId===p.id?`<span class="chip actions-wide">${ic('check')} This is your active program</span>`:button('Start this program','program-start-'+p.id,'actions-wide')}${p.custom?button('Edit','builder-edit-'+p.id,'secondary smallbtn')+button('Duplicate','builder-duplicate-'+p.id,'secondary smallbtn'):''}</div><div class="quiet-row">${button('Back to programs','program-back','quiet')}${p.custom?button('Delete program','builder-delete-'+p.id,'quiet quiet-danger'):''}</div><p class="hint">Some exercises are still waiting on photos & video — they are still loggable. History is keyed to the exercise, never to a program run, so switching never deletes your logs.</p>`}}return `<div class="eyebrow">PROGRAMS</div><h1 style="margin-top:7px">Pick a plan. Run it. Finish it.</h1><p class="sub">Start a program, track it week by week, then restart it or switch to a different one when it is complete.</p><details class="info-more"><summary>Switching programs</summary><p>Your history, personal bests and weights carry over — a program run is a view over your history, never its owner. Run one program for 8–12 weeks before judging it; switching every 2–3 weeks stops progress.</p></details>${run&&prog?(()=>{const adh=runAdherence(run),wk=runWeek(run);
+function renderPrograms(){const run=state.programRun;const prog=run?programById(run.programId):null;if(programDetail){const p=programById(programDetail);if(!p){programDetail=null}else{const days=programDays(p);return `<button class="btn ghost smallbtn" data-action="program-back">${ic('chevleft')} All programs</button><div class="eyebrow" style="margin-top:24px">PROGRAM, ${esc(plainMeta(p.focus).toUpperCase())}</div><h1 style="margin-top:7px">${esc(p.name)}</h1><p class="sub">${esc(p.author)}</p><div class="statrow" style="margin-top:16px">${statTileSplit('Days a week',p.daysPerWeek,'Training days')}${statTileSplit('Per session',p.sessionMin,'Including warm-up')}${statTileSplit('Length',p.lengthLabel)}</div><section class="card">${proseBlock('The program',p.description,'More about this program')}${proseBlock('Progression',p.progression,'How weights go up')}${proseBlock('Deload',p.deload,'About the easier week')}${p.id==='531'?`<p style="margin-top:8px"><strong>Your training maxes</strong> ${run&&run.programId==='531'?'(saved for your current program)':'(estimated from your best lifts, at about 90%)'}:</p><div class="statrow" style="margin-top:10px"><div class="statitem"><span>Squat</span><strong>${tmDisplay('barbell-back-squat')}</strong></div><div class="statitem"><span>Bench</span><strong>${tmDisplay('barbell-bench-press')}</strong></div><div class="statitem"><span>Deadlift</span><strong>${tmDisplay('barbell-deadlift')}</strong></div><div class="statitem"><span>Press</span><strong>${tmDisplay('barbell-overhead-press')}</strong></div></div>${run&&run.programId==='531'?`<div class="actions"><button class="btn secondary smallbtn" data-action="coach-tm-adjust">${ic('target')} Adjust training maxes</button></div>${Array.isArray(run.tmHistory)&&run.tmHistory.length?`<p class="hint">Last training-max change: ${esc(exFor(run.tmHistory[run.tmHistory.length-1].exId).name)} to ${esc(coachFmtLb(run.tmHistory[run.tmHistory.length-1].toLb))} on ${esc(fmtDate(run.tmHistory[run.tmHistory.length-1].date))}. Maxes only ever move on your confirm.</p>`:''}`:`<p class="hint">You confirm all four training maxes, editable, when you start — estimates are only a starting point.</p>`}`:''}</section><div class="daygrid" style="margin-top:20px">${days.map(d=>`<div class="daycard"><div class="dayhead"><span class="daylabel">${esc((d.weekday||d.short||'').toUpperCase())}</span><span class="tag gray">${d.exercises.length} EXERCISES</span></div><h3>${esc(d.name)}</h3><p class="sub">${esc(plainMeta(d.focus))}</p><div class="divider"></div><div class="mini-list">${applyPlanSwaps(d.id,d.exercises).map((e,ei)=>_v69ExRow(e.id,e.reps+(e.rest==='paired'?', paired':e.rest?', '+e.rest+' rest':''),'',(e.id!==d.exercises[ei].id?' <span class="tag">Swapped</span>':'')+(exFor(e.id).mediaPending?' <span class="tag">NO PHOTO</span>':''))).join('')}</div><div class="cardfoot"><p class="cardfoot-meta">${ic('clock')} ${d.cardio} min cardio</p>${run&&run.programId===p.id?button('Start workout','start-'+d.id,'secondary cardfoot-btn'):''}</div></div>`).join('')}</div><div class="actions">${run&&run.programId===p.id?`<span class="chip actions-wide">${ic('check')} This is your active program</span>`:button('Start this program','program-start-'+p.id,'actions-wide')}${p.custom?button('Edit','builder-edit-'+p.id,'secondary smallbtn')+button('Duplicate','builder-duplicate-'+p.id,'secondary smallbtn'):''}</div><div class="quiet-row">${button('Back to programs','program-back','quiet')}${p.custom?button('Delete program','builder-delete-'+p.id,'quiet quiet-danger'):''}</div><p class="hint">Some exercises are still waiting on photos & video — they are still loggable. History is keyed to the exercise, never to a program run, so switching never deletes your logs.</p>`}}return `<div class="eyebrow">PROGRAMS</div><h1 style="margin-top:7px">Pick a plan. Run it. Finish it.</h1><p class="sub">Start a program, track it week by week, then restart it or switch to a different one when it is complete.</p><details class="info-more"><summary>Switching programs</summary><p>Your history, personal bests and weights carry over — a program run is a view over your history, never its owner. Run one program for 8–12 weeks before judging it; switching every 2–3 weeks stops progress.</p></details>${run&&prog?(()=>{const adh=runAdherence(run),wk=runWeek(run);
  /* v58: the card from the user's screenshot, rebuilt to the rules.
     Eyebrow, name at full width, one meta line (the week is said once,
     not in a pill AND a paragraph), numbers as numbers, the bar
@@ -9566,9 +9738,14 @@ function _v64DecorateDisclosure(d){
  const inSheet=!!d.closest('.modal,.overlay,.more-sheet');
  const forget=d.dataset.disc==='session'; /* same label on every exercise: never restored */
  const key=((typeof view==='string'&&view)?view:'app')+'-'+_v64DiscSlug(title);
+ d.dataset.v69Key=key;
  const store=()=>inSheet?_v64DiscSession:
   (state.disclosures=state.disclosures&&typeof state.disclosures==='object'&&!Array.isArray(state.disclosures)?state.disclosures:{});
  if(!forget&&typeof store()[key]==='boolean')d.open=store()[key];
+ if(_v69DiscCarry[key]){ /* typed values ride back in, exactly as left */
+  const vals=_v69DiscCarry[key];delete _v69DiscCarry[key];
+  [...d.querySelectorAll('input,textarea,select')].forEach((f,i)=>{
+   if(vals[i]){f.value=vals[i].v;if(f.type==='checkbox'||f.type==='radio')f.checked=vals[i].c}});}
  sum.setAttribute('aria-expanded',String(d.open));
  let settled=false; requestAnimationFrame(()=>{settled=true});
  d.addEventListener('toggle',()=>{
@@ -9582,8 +9759,39 @@ function _v64DecorateDisclosure(d){
      {duration:200,easing:'ease'}));
  });
 }
+
+/* v69 rule change, Jordan's call: "if u open a drop down on a page
+   and go to another, i believe it should auto close again?" Yes.
+   v64 remembered sections forever; now a page visit owns them.
+   Re-renders inside the visit keep them (a rest timer must never
+   slam a section shut), leaving the page resets every disclosure
+   to its default, Settings included, and a reload starts clean.
+   The one guardrail is data: a section holding typed-but-uncommitted
+   form values keeps its place and its values, so auto-close can
+   never eat what someone typed. Layout and Edit persistence are a
+   different promise and are untouched. */
+var _v69DiscCarry={};
+function _v69DiscReset(){
+ try{
+  _v69DiscCarry=_v69DiscCarry||{}; /* carried forms survive until their page restores them */
+  document.querySelectorAll('details[data-v64]').forEach(d=>{
+   if(!d.open||!d.dataset.v69Key)return;
+   const fields=[...d.querySelectorAll('input,textarea,select')];
+   const dirty=fields.filter(f=>f.tagName==='SELECT'
+     ?[...f.options].some(o=>o.selected!==o.defaultSelected)
+     :f.type!=='checkbox'&&f.type!=='radio'
+     ?String(f.value)!==String(f.defaultValue):f.checked!==f.defaultChecked);
+   if(dirty.length)_v69DiscCarry[d.dataset.v69Key]=
+     fields.map(f=>({v:f.value,c:f.checked}));
+  });
+  state.disclosures={};
+  Object.keys(_v69DiscCarry).forEach(k=>{state.disclosures[k]=true});
+  Object.keys(_v64DiscSession).forEach(k=>delete _v64DiscSession[k]);
+  save();
+ }catch(e){}
+}
 function _v64Disclosures(){
- state.disclosures=_cleanDisclosures(state.disclosures);
+ state.disclosures={}; /* v69: a fresh load is a fresh visit, defaults everywhere */
  const scan=()=>document.querySelectorAll('details:not([data-v64])').forEach(_v64DecorateDisclosure);
  scan();
  let queued=false; /* a rest timer ticking must not rescan the page every second */

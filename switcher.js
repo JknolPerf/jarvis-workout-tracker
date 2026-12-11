@@ -886,13 +886,18 @@ var CSS=[
 '.switch-seg .btn{width:100%;min-height:48px}',
 '.switch-h{margin-top:22px;font-size:16px}',
 '.switch-paths{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}',
-'.switch-path{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;text-align:left;width:100%;min-height:64px;padding:14px;border-radius:16px;border:1px solid var(--divider);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit}',
-'.switch-path .ico{grid-row:1/3;width:22px;height:22px;color:var(--mint)}',
-'.switch-path strong{font-size:15px;line-height:1.35;overflow-wrap:break-word}',
-'.switch-path span{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:break-word}',
+'.switch-path{display:grid;grid-template-columns:40px minmax(0,1fr);gap:3px 13px;align-items:start;text-align:left;width:100%;min-height:68px;padding:15px 16px;border-radius:18px;border:1px solid var(--divider);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}',
+'.switch-path:active{transform:scale(.99)}',
+'.switch-path:focus-visible{outline:2px solid var(--mint);outline-offset:2px}',
+'.switch-path-ico{grid-row:1/3;width:40px;height:40px;border-radius:13px;background:var(--icon-tile);color:var(--mint);display:grid;place-items:center}',
+'.switch-path-ico .ico{width:20px;height:20px}',
+'.switch-path strong{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:break-word;padding-top:2px}',
+'.switch-path-sub{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:break-word}',
 '.switch-path-primary{background:var(--mint);border-color:transparent;color:var(--on-accent)}',
-'.switch-path-primary .ico,.switch-path-primary span{color:var(--on-accent)}',
-'.switch-dismiss{margin-top:12px}',
+'.switch-path-primary .switch-path-ico{background:rgba(4,35,27,.14);color:var(--on-accent)}',
+'.switch-path-primary .switch-path-sub{color:var(--on-accent);opacity:.85}',
+'.switch-privacy{margin-top:18px;padding:0 2px}',
+'.switch-dismiss{margin-top:8px;border-top:1px solid var(--divider);padding-top:6px}',
 '@media(min-width:801px){.switch-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.switch-paths{grid-template-columns:repeat(3,minmax(0,1fr))}.switch-path{align-content:start}}'
 ].join('\n');
 var _wired=false;
@@ -927,24 +932,59 @@ function sheet(label,body,closeAction){
 }
 
 /* ---------- onboarding ---------- */
+/* v69: "new here" means no real use anywhere, not just no workouts.
+   Someone who imported health data, logged food, built a program or
+   measured themselves has started, and being welcomed again reads as
+   the app forgetting them. Settings and layout do NOT count: looking
+   around first should not cost a new person their starting card, and
+   an empty diet day (created just by viewing Home) is not a log. */
+function _hasRealUse(st){
+  var any=function(a){return Array.isArray(a)&&a.length>0};
+  var keys=function(o){return !!(o&&typeof o==='object'&&Object.keys(o).length)};
+  if(st.draft||st.programRun||any(st.sessions)||any(st.programRuns)||
+     any(st.customPrograms)||any(st.absPresets)||st.lastBackupAt||
+     st.lastImport||keys(st.planSwaps))return true;
+  var h=st.health||{};
+  if(h.lastImportAt||keys(h.days))return true;
+  if(st.measurements&&any(st.measurements.entries))return true;
+  var n=(typeof nutrition!=='undefined'&&nutrition)||null;
+  if(n){
+    if(n.proteinTargetG||n.calorieTarget||n.dietPlan||any(n.favourites)||
+       (n.fasting&&(n.fasting.active||any(n.fasting.history))))return true;
+    var days=n.days||{};
+    for(var k in days){var d=days[k]||{};
+      if(any(d.foods)||any(d.proteinLog)||any(d.waterLog)||d.proteinG>0||
+         d.waterMl>0||d.waterGlasses>0||d.calories>0||
+         (d.meals&&Object.keys(d.meals).some(function(m){return !!d.meals[m]})))return true;}
+  }
+  var p=(typeof dietProfile!=='undefined'&&dietProfile)||null;
+  if(p&&(p.weight!==''&&p.weight!=null&&p.weight!==0||p.age!==''&&p.age!=null))return true;
+  return false;
+}
 function onboardingHtml(){
   var st=appState();
-  if(!st||st.onboarded===true||st.draft||st.programRun||(st.sessions&&st.sessions.length))return ''; /* v59 QA BUG-08: choosing a program IS onboarding done -- Home shows the workout hero, not 'New here?' again */
+  if(!st||st.onboarded===true||_hasRealUse(st))return '';
   ensureCss();
   var today=(typeof dayOfWeek==='function')?dayOfWeek():null;
+  var path=function(cls,act,icon,title,sub){
+    return '<button class="switch-path'+cls+'" data-action="'+act+'">'+
+      '<span class="switch-path-ico" aria-hidden="true">'+I(icon)+'</span>'+
+      '<strong>'+title+'</strong><span class="switch-path-sub">'+sub+'</span></button>';};
   return '<section class="card" style="margin-top:16px" aria-label="Getting started">'+
     '<div class="cardhead"><h3>'+I('dumbbell')+' New here? Start in a minute</h3></div>'+
-    '<p class="sub">Pick whichever fits. You can change your mind any time — your logged workouts stay yours either way.</p>'+
+    '<p class="sub">Pick whichever fits. You can change your mind any time \u2014 your logged workouts stay yours either way.</p>'+
     '<div class="switch-paths">'+
-      '<button class="switch-path switch-path-primary" data-action="onboard-program">'+I('layers')+
-        '<strong>Start a proven program</strong><span>Upper / lower, 5/3/1, GZCLP and more, about 50 minutes a session.</span></button>'+
-      '<button class="switch-path" data-action="onboard-log">'+I('play')+
-        '<strong>Log a workout today</strong><span>'+(today?'Today\u2019s session is ready — tap, log each set, done.':'Choose any day from the plan and log it now.')+'</span></button>'+
-      '<button class="switch-path" data-action="onboard-import">'+I('upload')+
-        '<strong>Import from Strong or Hevy</strong><span>Strong and Hevy are other workout apps — bring your history with you.</span></button>'+
+      path(' switch-path-primary','onboard-program','layers','Start a proven program',
+        'Upper / lower, 5/3/1, GZCLP and more, about 50 minutes a session.')+
+      path('','onboard-log','play','Log a workout today',
+        today?'Today\u2019s session is ready \u2014 tap, log each set, done.':'Choose any day from the plan and log it now.')+
+      path('','onboard-import','upload','Import from Strong or Hevy',
+        'Strong and Hevy are other workout apps \u2014 bring your history with you.')+
     '</div>'+
-    '<p class="sub" style="margin-top:14px">'+I('shield')+' No account and no server: everything you log stays on this device.</p>'+
-    '<div class="switch-dismiss"><button class="btn ghost smallbtn" data-action="onboard-dismiss">Not now</button></div>'+
+    '<div class="note-row switch-privacy"><span class="note-ico" aria-hidden="true">'+I('shield')+'</span>'+
+      '<div class="note-text"><strong>Private by design</strong>'+
+      '<span>No account and no server. Everything you log stays on this device.</span></div></div>'+
+    '<div class="switch-dismiss"><button class="dismiss-text dismiss-block" data-action="onboard-dismiss">Not now</button></div>'+
     '</section>';
 }
 
