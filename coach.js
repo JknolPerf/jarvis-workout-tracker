@@ -356,7 +356,11 @@
       var m = x.match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (m) {
         var mo = +m[2], d = +m[3];
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return m[1] + '-' + m[2] + '-' + m[3];
+        /* v63: a real calendar day only — 2026-02-31 is not a date */
+        var dt = new Date(Date.UTC(+m[1], mo - 1, d));
+        if (dt.getUTCFullYear() === +m[1] && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d)
+          return m[1] + '-' + m[2] + '-' + m[3];
+        return null;
       }
       var t = Date.parse(x); return Number.isFinite(t) ? dateKey(t) : null;
     }
@@ -1438,7 +1442,7 @@
       var value = model;
       if (p._override) {
         var ageH = (at - num(p._override.at)) / 3600000;
-        var weight = ageH < 0 ? 1 : clamp(1 - ageH / 48, 0, 1);
+        var weight = ageH < 0 ? 0 : clamp(1 - ageH / 48, 0, 1); // v63: a future override is a clock error, not eternal truth
         value = model * (1 - weight) + clamp(num(p._override.value), 0, 100) * weight;
         delete p._override;
       }
@@ -1456,11 +1460,11 @@
     shoulders: [10, 20], calves: [10, 20], core: [10, 20], back: [10, 20]
   };
   var ZONE_LABELS = {
-    'low': 'Probably not enough to grow',
-    'minimum': 'Minimum effective',
-    'growth': 'In the growth zone',
-    'high': 'High — watch recovery',
-    'very-high': 'Very high'
+    'low': 'Probably under-dosed',
+    'minimum': 'Most growth per set',
+    'growth': 'Productive range',
+    'high': 'Diminishing returns — watch recovery',
+    'very-high': 'Diminishing returns'
   };
   function volumeBands(sessions, swapInfo, today, historyWeeks) {
     swapInfo = isObj(swapInfo) ? swapInfo : {};
@@ -1488,9 +1492,25 @@
         if (g.parts.indexOf(part) < 0) g.parts.push(part);
         sets.forEach(function (st) {
           var w = weightOf(st), r = repsOf(st);
-          g.sets++;
-          if (w > 0) g.tonnageLb += w * r; else g.bodyweightReps += r;
+          g.sets++; g.directSets = (g.directSets || 0) + 1;
+          if (w > 0 && e.id !== 'plank' && e.id !== 'side-plank' &&
+              ASSISTED_IDS.indexOf(e.id) < 0) g.tonnageLb += w * r;
+          else if (!(w > 0)) g.bodyweightReps += r;
         });
+        /* v63 fractional sets (Pelland et al., Sports Medicine: counting
+           indirect work as half a set fit the data best). Compounds only,
+           by movement pattern; isolation stays direct. Displayed sets are
+           fractional, directSets keeps the raw count. */
+        if (isObj(swapInfo[e.id]) && swapInfo[e.id].type === 'compound') {
+          var INDIRECT = { chest: ['triceps', 'shoulders'], back: ['biceps'],
+            shoulders: ['triceps'], quads: ['glutes'], hamstrings: ['glutes', 'back'],
+            glutes: ['hamstrings'] };
+          (INDIRECT[gk] || []).forEach(function (ik) {
+            var ig = groups[ik] || (groups[ik] =
+              { key: ik, parts: [], sets: 0, tonnageLb: 0, bodyweightReps: 0, directSets: 0 });
+            ig.sets += sets.length * 0.5;
+          });
+        }
       });
     });
     return Object.keys(groups).map(function (k) {
@@ -1754,7 +1774,12 @@
       try { est = estimateFn(s); } catch (e) { return; }
       var estMin = isObj(est) ? (num(est.minutesExact) != null ? num(est.minutesExact) : num(est.minutes))
         : num(est);
-      if (!(estMin > 0)) return;
+      /* v63: pace never scales cardio, so cardio leaves both sides of
+         the ratio — a long bike ride no longer makes you a slow lifter. */
+      var cardio = isObj(est) && isObj(est.breakdown) ? (num(est.breakdown.cardioMin) || 0)
+        : (num(s.cardioMin) || 0);
+      actual -= cardio; estMin -= cardio;
+      if (!(estMin > 0) || actual < 10) return;
       var ratio = actual / estMin;
       if (ratio < 0.5 || ratio > 2) return;
       ratios.push(ratio);
@@ -1896,7 +1921,18 @@
       out.bestE1rmLb = Math.max.apply(null, valid.map(function (v) { return v.e1rmLb; }));
       out.lastE1rmLb = valid[valid.length - 1].e1rmLb;
     }
+    if (exerciseId === 'plank' || exerciseId === 'side-plank') {
+      out.reason = 'Timed holds are judged in seconds, not estimated 1-rep maxes.';
+      return out;
+    }
     if (valid.length < 6) return out;
+    /* v63 recency gate: a lift last trained over five weeks ago is not
+       plateauing today, it is simply not being trained (research: flag
+       only comparable recent exposures; two flat sessions is noise). */
+    if (daysBetween(valid[valid.length - 1].date, todayKey) > 35) {
+      out.reason = 'This lift has not been trained in over five weeks, so there is no current plateau to call. The comeback suggestion will size the return.';
+      return out;
+    }
     /* Smallest recent suffix that qualifies, so a lift that grew for
        months and then stopped is judged on the stopping, and a
        twice-a-week move still has to show four real weeks. */
@@ -2046,6 +2082,7 @@
     sortedSessions(sessions).forEach(function (s) {
       var k = dateKey(s.date);
       if (!k || k > todayKey || isDeloadSession(s)) return;
+      if (daysBetween(k, todayKey) > 56) return; // v63: effort trend is this block, not all of history
       arr(s.exercises).filter(isObj).forEach(function (e) {
         if (!doneGatingSets(e.sets).length) return;
         var r = rirOf(e); if (r != null) rirs.push(r);
@@ -2164,6 +2201,13 @@
       var lastDeload = null;
       dated.forEach(function (s) { if (isDeloadSession(s)) lastDeload = dateKey(s.date); });
       var from = lastDeload || (dated.length ? dateKey(dated[0].date) : null);
+      /* v63: a break of two weeks or more starts a new block — "weeks since
+         a deload" must not reach back across a layoff to the first session
+         ever logged. */
+      for (var gi = 1; gi < dated.length; gi++) {
+        if (daysBetween(dateKey(dated[gi - 1].date), dateKey(dated[gi].date)) >= 14 &&
+            (!from || dateKey(dated[gi].date) > from)) from = dateKey(dated[gi].date);
+      }
       weeks = from ? Math.max(0, (daysBetween(from, todayKey) || 0) / 7) : 0;
     }
     if (weeks == null) weeks = 0;
@@ -2188,6 +2232,15 @@
         detail: trimNum(Math.round(weeks * 10) / 10) + ' weeks since a deload' +
           (rising ? ', effort trending up' : '') }
     ];
+    /* v63 recency gate: fatigue signals from a block that ended weeks ago
+       cannot suggest a deload today. Context-only calls (no sessions) keep
+       the caller's word. */
+    if (sessions.length) {
+      var keys = sessions.map(function (s) { return dateKey(s && s.date); })
+        .filter(function (k) { return k && k <= todayKey; }).sort();
+      if (!keys.length || daysBetween(keys[keys.length - 1], todayKey) > 21)
+        signals.forEach(function (s) { s.present = false; });
+    }
     var present = signals.filter(function (s) { return s.present; });
     var suggested = present.length >= 2;
     return {
@@ -2246,27 +2299,34 @@
 
     var history = Array.isArray(input.history) ? input.history.filter(isObj)
       : id ? exposuresFor(input.sessions, id, { skipExempt: true }) : [];
+    var todayKey = dateKey(input.today) || dateKey(Date.now());
+    history = history.filter(function (h) {
+      var k = dateKey(h.date);
+      return !k || (k <= todayKey && daysBetween(k, todayKey) <= 42);
+    }); // v63: never future, never ancient
     var recent = history.slice(-2);
-    var dropEvents = 0;
+    var dropEvents = 0, dropSessions = 0;
     recent.forEach(function (h) {
       var gating = (Array.isArray(h.gatingSets) && h.gatingSets.length ? h.gatingSets : arr(h.sets))
         .filter(function (st) {
           var t = setType(st);
           return (t === 'working' || t === 'failure') && repsOf(st) != null && st.done !== false;
         });
+      var fell = false;
       for (var i = 1; i < gating.length; i++) {
         var a = gating[i - 1], b = gating[i];
         var wa = weightOf(a) || 0, wb = weightOf(b) || 0;
         var sameLoad = wa === 0 && wb === 0 ||
           (wa > 0 && Math.abs(wb - wa) <= wa * 0.01);
-        if (sameLoad && repsOf(b) < repsOf(a) * 0.8) dropEvents++;
+        if (sameLoad && repsOf(b) < repsOf(a) * 0.8) { dropEvents++; fell = true; }
       }
+      if (fell) dropSessions++;
     });
     var rir = input.rir != null ? cleanRir(input.rir)
       : recent.length ? rirOf(recent[recent.length - 1]) : null;
 
     var adjustments = [], delta = 0;
-    if (dropEvents >= 2) {
+    if (dropSessions >= 2) { // v63: twice in two sessions, not two sets in one
       delta += 30;
       adjustments.push({ type: 'rep-fall-off', seconds: 30,
         reason: 'Reps fell more than 20% at the same load ' + dropEvents + ' times recently.' });

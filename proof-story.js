@@ -185,7 +185,9 @@
     return ((s && s.exercises) || []).reduce(function (sum, e) {
       return sum + doneVolume(e).reduce(function (a, t) {
         var w = loadOf(t), r = repsOf(t);
-        return a + (w > 0 ? w * r : r * (u === 'kg' ? LB_PER_KG : 1));
+        /* v63: same tonnage rule as the app — external load only */
+        if (e.id === 'plank' || e.id === 'side-plank' || e.id === 'pull-up-assisted-pulldown') return a;
+        return a + (w > 0 ? w * r : 0);
       }, 0);
     }, 0);
   }
@@ -244,7 +246,7 @@
     var byEx = {}, prs = [];
     c.sessions.forEach(function (s) {
       (s.exercises || []).forEach(function (e) {
-        if (!e || !e.id || assisted.indexOf(e.id) >= 0) return;
+        if (!e || !e.id || assisted.indexOf(e.id) >= 0 || e.id === 'plank' || e.id === 'side-plank') return; /* v63: seconds are not reps */
         var b = bestE1rmIn(e);
         if (!b) return;
         var rec = byEx[e.id];
@@ -294,7 +296,10 @@
   function milestonesFor(sessions, tonnageDisplay, prCount, u) {
     return [
       milestoneRow('sessions', sessions, SESSION_MILESTONES, function (t) { return t + ' ' + plural(t, 'session'); }),
-      milestoneRow('tonnage', Math.round(tonnageDisplay), TONNAGE_MILESTONES, function (t) { return t.toLocaleString() + ' ' + u + ' moved'; }),
+      /* v63: milestones are masses, not numerals — kg users no longer need 2.2x the work */
+      milestoneRow('tonnage', Math.round(tonnageDisplay),
+        TONNAGE_MILESTONES.map(function (t) { return u === 'kg' ? Math.round(t / 2.20462262 / 500) * 500 : t; }),
+        function (t) { return t.toLocaleString() + ' ' + u + ' moved'; }),
       milestoneRow('prs', prCount, PR_MILESTONES, function (t) { return t + ' ' + plural(t, 'PR'); })
     ];
   }
@@ -1446,7 +1451,7 @@
       (st.equivalent ? '<p class="sub" style="margin-top:8px">That is ' + E(st.equivalent.text) + '.</p>' : '') +
       '<div class="statrow" style="margin-top:16px">' +
       statItem('Sessions', String(st.sessions), st.trainingDays + ' training ' + plural(st.trainingDays, 'day')) +
-      statItem('PRs', String(st.prCount), st.prCount ? 'Estimated 1-rep max records' : 'Baselines are set — records come next') +
+      statItem('Strength PRs', String(st.prCount), st.prCount ? 'Estimated 1-rep max records, the same count the coach uses' : 'Baselines are set — records come next') +
       statItem('Working sets', n0(st.workingSets), st.dropSets ? 'Plus ' + n0(st.dropSets) + ' drop ' + plural(st.dropSets, 'set') : 'Warm-ups excluded') +
       statItem('Reps', n0(st.reps), st.dropSets ? 'Drop sets included' : 'Every finished rep') +
       statItem('Days a week', String(st.daysPerWeek), year ? 'Across ' + year + ' so far' : 'Since your first session') +
@@ -1457,7 +1462,7 @@
         'Across ' + st.durationSessions + ' timed ' + plural(st.durationSessions, 'session')) : '') +
       '</div>' +
       infoMore('How these are counted',
-        'Finished sessions only, never the workout in progress, and never a future date. Volume is every finished set that is not a warm-up — drop sets included, because they are real work — with unloaded reps counting one ' + E(u) + ' each, exactly as History adds a session up. Working sets are main and failure sets, the same number Progress shows. A PR is a session where a lift\'s best estimated 1-rep max (main sets of 1–10 reps) beat every session before it; the first time you log a lift is a baseline, not a record, and a record in January still has to beat last year. Bodyweight rep records and assisted pull-ups are not counted as estimated 1-rep max PRs. Streaks follow your program schedule: optional days only add, and today not done yet never breaks one.') +
+        'Finished sessions only, never the workout in progress, and never a future date. Volume is every finished set that is not a warm-up — drop sets included, because they are real work — counting external load only: unloaded bodyweight reps are reps, not pounds, plank seconds are seconds, and assisted help is help. Dumbbells count as logged, per dumbbell. Working sets are main and failure sets, the same number Progress shows. A PR is a session where a lift\'s best estimated 1-rep max (main sets of 1–10 reps) beat every session before it; the first time you log a lift is a baseline, not a record, and a record in January still has to beat last year. Bodyweight rep records and assisted pull-ups are not counted as estimated 1-rep max PRs. Streaks follow your program schedule: optional days only add, and today not done yet never breaks one.') +
       '</section>');
 
     if (st.improvements.length) {

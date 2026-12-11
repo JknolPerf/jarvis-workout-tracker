@@ -687,7 +687,7 @@ function modalHtml(m){
 
 /* ---------- actions -------------------------------------------------- */
 function readPhotoForm(m){
-  m.date = _val('pp-date') || m.date;
+  m.date = _val('pp-date') || ''; /* v63: a cleared date is an error to show, not a silent keep */
   const note = _el('pp-note'); if (note) m.note = String(note.value);
   return m;
 }
@@ -846,12 +846,16 @@ function action(act, target){
     const date = _val('pp-meas-date'), raw = Number(_val('pp-meas-value'));
     if (!site) return true;
     if (!validPastDate(date, 'a measurement')) return true;
-    if (!Number.isFinite(raw) || raw <= 0){ _toast('Enter the tape reading first.'); return true; }
+    if (!Number.isFinite(raw) || raw <= 0){ const _e=_el('pp-meas-value');
+      if (_e && typeof v63ShowErr === 'function') v63ShowErr(_e,'Enter the tape reading as a number first. Nothing was changed.','error');
+      else _toast('Enter the tape reading first.'); return true; }
     const cm = displayToCm(raw, unit);
     if (cm < site.lo || cm > site.hi){
-      _toast('That ' + site.label.toLowerCase() + ' reading looks like a typo — expect ' +
-        cmToDisplay(site.lo, unit).toFixed(0) + ' to ' + cmToDisplay(site.hi, unit).toFixed(0) +
-        ' ' + unit + '. Check the unit toggle too.');
+      const _msg = site.label + ' must be between ' +
+        cmToDisplay(site.lo, unit).toFixed(0) + ' and ' + cmToDisplay(site.hi, unit).toFixed(0) +
+        ' ' + unit + '. Check the unit toggle too. Nothing was changed.';
+      const _e = _el('pp-meas-value');
+      if (_e && typeof v63ShowErr === 'function') v63ShowErr(_e, _msg, 'error'); else _toast(_msg);
       return true;
     }
     const list = meas().entries;
