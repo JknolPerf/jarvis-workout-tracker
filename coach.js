@@ -105,7 +105,7 @@
            to 10 lb/5 kg outright, with no e1RM-trend condition.
 
    Coach.suggestProgression({item, exerciseId?, meta, sessions?|history?,
-                              unit, settings, today, exempt})
+                              unit, settings, today, exempt, contextByDate?})
         -> {weightLb:number|null, weightsLb:[number|null per set],
             repTargets:[int per set], reason:string (one plain line, in
             the display unit), kind, incrementLb, lastDate|null,
@@ -813,10 +813,32 @@
       var beforeBest = before
         ? Math.max.apply(null, decidingOf(before.sets).sets.map(function (s) { return s.reps; }))
         : null;
+      /* v47 bad-day context, and only this: how the user said they felt
+         that day, and whether that night was short FOR THEM (the app
+         works both out; the engine sees two facts, never raw health
+         data). It can stop a cut that one wrecked session would have
+         caused on its own, and it can say why more honestly. It can
+         never lower a weight, never block an increase, never override
+         two below-range exposures in a row, and with no context at all
+         every branch and every word below is exactly what it was. */
+      var ctx = (isObj(input.contextByDate) && isObj(input.contextByDate[last.date]))
+        ? input.contextByDate[last.date] : null;
+      var roughDay = !!(ctx && (ctx.feeling === 'rough' || ctx.shortSleep));
+      var roughWhy = ctx && ctx.feeling === 'rough' && ctx.shortSleep
+        ? 'you checked in Rough after a short night'
+        : ctx && ctx.feeling === 'rough' ? 'you checked in Rough that day'
+        : 'sleep was short for you that night';
       if (beforeBest != null && beforeBest >= low)
         return result('bad-day', base, lastWeights, targetsFrom(function () { return low; }),
           (isRamp ? topNoun + ' topped out at ' : 'Last time topped out at ') + best +
-          ', but the time before was in range — one bad day doesn’t cut the weight. Same ' +
+          (roughDay
+            ? ', but ' + roughWhy + ' and the time before was in range — one rough day doesn’t cut the weight. Same '
+            : ', but the time before was in range — one bad day doesn’t cut the weight. Same ') +
+          (isRamp ? 'ramp' : 'load') + ', own the ' + low + 's.');
+      if (!before && roughDay)
+        return result('bad-day', base, lastWeights, targetsFrom(function () { return low; }),
+          (isRamp ? topNoun + ' topped out at ' : 'Last time topped out at ') + best +
+          ', but ' + roughWhy + ' — one rough day on its own doesn’t cut the weight. Same ' +
           (isRamp ? 'ramp' : 'load') + ', own the ' + low + 's.');
       var bestSet = deciding.slice().sort(function (a, b) {
         return (strengthEstimate(b.weightLb || 0, b.reps) || 0) -
