@@ -1817,7 +1817,7 @@
       var b = estimate(), dropped = abs.splice(j, 1)[0];
       trims.push({
         type: 'abs', id: dropped.id || null, savingMin: b - estimate(),
-        label: 'Skip ' + (dropped.name || dropped.id) + ' in the abs finisher'
+        label: 'Skip ' + (dropped.name || dropped.id) + ' from abs'
       });
     }
     /* 3. Cardio minutes, only as many as it takes. */

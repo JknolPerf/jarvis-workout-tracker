@@ -27,7 +27,7 @@
 
    PR DEFINITION (honest, documented in the UI too): walking history in
    chronological order, a PR is a session in which an exercise's best
-   gating estimated 1RM strictly beats every earlier session's best.
+   gating estimated 1-rep max strictly beats every earlier session's best.
    The first valid exposure is a baseline, not a PR (Coach.detectPRs
    is silent on first exposure for the same reason). At most one PR per
    exercise per session, however many sets beat the old mark. Weighted
@@ -612,7 +612,7 @@
   }
 
   /* =====================================================================
-     Share cards: a training-only model, then canvas
+     Share workouts: a training-only model, then canvas
      ===================================================================== */
   var CARD_FOOTER = 'FORGE TRAINING STUDIO';
   var CARD_TYPES = ['latest', 'pr', 'week', 'story'];
@@ -790,7 +790,7 @@
       return Object.assign(base, {
         eyebrow: 'PERSONAL RECORD', title: cap(c.exName(p.exerciseId), 42),
         subtitle: fLong(p.date),
-        hero: { value: fLoad0(p.e1rmLb, u), label: 'estimated 1RM — best yet' },
+        hero: { value: fLoad0(p.e1rmLb, u), label: 'estimated 1-rep max — best yet' },
         stats: [
           { label: 'The set', value: fLoad(p.weightLb, u) + ' × ' + p.reps },
           { label: 'Previous best', value: fLoad0(p.previousLb, u) },
@@ -860,7 +860,7 @@
           ? { value: fVol(st.tonnageLb, u), label: 'moved in total, warm-ups excluded' }
           : { value: n0(st.reps), label: 'reps in total' },
         stats: stats2,
-        rowsHeading: st.improvements.length ? 'Biggest gains, estimated 1RM' : '',
+        rowsHeading: st.improvements.length ? 'Biggest gains, estimated 1-rep max' : '',
         rows: st.improvements.slice(0, 3).map(function (x) {
           return { label: cap(x.name, 36), value: '+' + fLoad0(x.gainLb, u) };
         }),
@@ -1363,8 +1363,8 @@
     '.ps-day.ps-l4{background:var(--mint);color:var(--on-accent);font-weight:700}',
     'html[data-theme="light"] .ps-day.ps-l1{background:rgba(0,110,88,.16)}',
     'html[data-theme="light"] .ps-day.ps-l2{background:rgba(0,110,88,.34)}',
-    'html[data-theme="light"] .ps-day.ps-l3{background:rgba(0,110,88,.72);color:#fff}',
-    'html[data-theme="light"] .ps-day.ps-l4{background:#005846;color:#fff}',
+    'html[data-theme="light"] .ps-day.ps-l3{background:#006E58;color:#fff}',
+    'html[data-theme="light"] .ps-day.ps-l4{background:#004236;color:#fff}',
     '.ps-day.ps-today{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}',
     '.ps-day .ps-dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}',
     '.ps-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:13px;font-weight:600}',
@@ -1401,8 +1401,8 @@
   /* ---------------- Story tab ---------------- */
   function shareCardHtml() {
     var labels = {
-      latest: ['Latest workout', 'dumbbell'], pr: ['Latest PR', 'star'],
-      week: ['Last 7 days', 'calendar'], story: ['Story so far', 'trending']
+      latest: ['Latest workout', 'dumbbell'], pr: ['Latest record', 'star'],
+      week: ['Last 7 days', 'calendar'], story: ['All time', 'trending']
     };
     var avail = availableCards();
     if (!avail.length) return '';
@@ -1413,7 +1413,7 @@
         return '<button class="btn secondary" data-action="pstory-card-' + t + '">' + IC(labels[t][1]) + ' ' + E(labels[t][0]) + '</button>';
       }).join('') + '</div>' +
       (avail.indexOf('pr') < 0
-        ? '<p class="hint" style="margin-top:12px">A PR card appears here after your first estimated-1RM record — the first time you log a lift sets the baseline it has to beat.</p>' : '') +
+        ? '<p class="hint" style="margin-top:12px">A PR card appears here after your first estimated 1-rep max record — the first time you log a lift sets the baseline it has to beat.</p>' : '') +
       '</section>';
   }
 
@@ -1432,7 +1432,7 @@
       out.push('<div class="ps-chips" role="group" aria-label="Period">' +
         ['all'].concat(st.years.slice().reverse()).map(function (p) {
           return '<button class="ps-chip' + (st.period === p ? ' selected' : '') + '" data-action="pstory-period-' + p +
-            '" aria-pressed="' + (st.period === p) + '">' + (p === 'all' ? 'Story so far' : p) + '</button>';
+            '" aria-pressed="' + (st.period === p) + '">' + (p === 'all' ? 'All time' : p) + '</button>';
         }).join('') + '</div>');
     }
 
@@ -1446,7 +1446,7 @@
       (st.equivalent ? '<p class="sub" style="margin-top:8px">That is ' + E(st.equivalent.text) + '.</p>' : '') +
       '<div class="statrow" style="margin-top:16px">' +
       statItem('Sessions', String(st.sessions), st.trainingDays + ' training ' + plural(st.trainingDays, 'day')) +
-      statItem('PRs', String(st.prCount), st.prCount ? 'Estimated-1RM records' : 'Baselines are set — records come next') +
+      statItem('PRs', String(st.prCount), st.prCount ? 'Estimated 1-rep max records' : 'Baselines are set — records come next') +
       statItem('Working sets', n0(st.workingSets), st.dropSets ? 'Plus ' + n0(st.dropSets) + ' drop ' + plural(st.dropSets, 'set') : 'Warm-ups excluded') +
       statItem('Reps', n0(st.reps), st.dropSets ? 'Drop sets included' : 'Every finished rep') +
       statItem('Days a week', String(st.daysPerWeek), year ? 'Across ' + year + ' so far' : 'Since your first session') +
@@ -1457,12 +1457,12 @@
         'Across ' + st.durationSessions + ' timed ' + plural(st.durationSessions, 'session')) : '') +
       '</div>' +
       infoMore('How these are counted',
-        'Finished sessions only, never the workout in progress, and never a future date. Volume is every finished set that is not a warm-up — drop sets included, because they are real work — with unloaded reps counting one ' + E(u) + ' each, exactly as History adds a session up. Working sets are main and failure sets, the same number Progress shows. A PR is a session where a lift\'s best estimated 1RM (main sets of 1–10 reps) beat every session before it; the first time you log a lift is a baseline, not a record, and a record in January still has to beat last year. Bodyweight rep records and assisted pull-ups are not counted as estimated-1RM PRs. Streaks follow your program schedule: optional days only add, and today not done yet never breaks one.') +
+        'Finished sessions only, never the workout in progress, and never a future date. Volume is every finished set that is not a warm-up — drop sets included, because they are real work — with unloaded reps counting one ' + E(u) + ' each, exactly as History adds a session up. Working sets are main and failure sets, the same number Progress shows. A PR is a session where a lift\'s best estimated 1-rep max (main sets of 1–10 reps) beat every session before it; the first time you log a lift is a baseline, not a record, and a record in January still has to beat last year. Bodyweight rep records and assisted pull-ups are not counted as estimated 1-rep max PRs. Streaks follow your program schedule: optional days only add, and today not done yet never breaks one.') +
       '</section>');
 
     if (st.improvements.length) {
       out.push('<section class="card"><div class="cardhead"><h3>' + IC('star') + ' Biggest gains</h3>' +
-        '<span class="tag gray">ESTIMATED 1RM</span></div>' +
+        '<span class="tag gray">EST. 1-REP MAX</span></div>' +
         st.improvements.slice(0, 3).map(function (x) {
           return '<div class="ps-row"><div class="ps-row-main"><strong>' + E(x.name) + '</strong><span>' +
             E(fLoad0(x.firstLb, u)) + ' on ' + E(fDayYear(x.firstDate)) + ' to ' + E(fLoad0(x.bestLb, u)) +
@@ -1574,7 +1574,7 @@
     var head = '<section class="card"><div class="cardhead"><h3>' + IC('scale') + ' Strength standards</h3>' +
       '<span class="tag gray">ROUGH, ON PURPOSE</span></div>';
     var caveat = infoMore('Where these come from, and what they cannot tell you',
-      'Rounded bodyweight multiples in the style of the widely published Rippetoe and Kilgore tables (Practical Programming), read at mid bodyweights and rounded hard. They are not percentiles — nobody has measured everybody, so any app quoting you one is guessing with a decimal point. The published tables slide with bodyweight, expecting lighter lifters to hit higher multiples, and they know nothing about your age, your levers, your injury history or how long you have trained, so a heavier or older lifter is graded harshly here. Your number is an estimated 1RM from a set of 1–10 reps, not a tested max, and only the four barbell lifts the tables actually cover are graded — a Romanian deadlift is never dressed up as a deadlift. Treat a level as a landmark on a long road, not a verdict. Your bodyweight is read on this device and never leaves it.');
+      'Rounded bodyweight multiples in the style of the widely published Rippetoe and Kilgore tables (Practical Programming), read at mid bodyweights and rounded hard. They are not percentiles — nobody has measured everybody, so any app quoting you one is guessing with a decimal point. The published tables slide with bodyweight, expecting lighter lifters to hit higher multiples, and they know nothing about your age, your levers, your injury history or how long you have trained, so a heavier or older lifter is graded harshly here. Your number is an estimated 1-rep max from a set of 1–10 reps, not a tested max, and only the four barbell lifts the tables actually cover are graded — a Romanian deadlift is never dressed up as a deadlift. Treat a level as a landmark on a long road, not a verdict. Your bodyweight is read on this device and never leaves it.');
 
     if (!st.set) {
       return head + '<p class="sub">Where your big lifts sit against rough published standards. The app does not store your sex, so pick which published set to compare against — that one word is kept on this device only, and you can change it any time.</p>' +
@@ -1590,7 +1590,7 @@
       (st.bodyweight.date ? ', logged ' + fDayYear(st.bodyweight.date) : ', from your diet details');
     return head +
       '<p class="sub">' + (graded.length
-        ? 'Estimated 1RM against ' + E(bwText) + '. Rough published standards, not percentiles.'
+        ? 'Est. 1-rep max against ' + E(bwText) + '. Rough published standards, not percentiles.'
         : 'No barbell squat, bench, deadlift or overhead press logged yet with a main set of 1–10 reps. Log one and it is graded here against ' + E(bwText) + '.') + '</p>' +
       seg +
       '<div style="margin-top:8px">' + st.rows.map(function (r) {
@@ -1600,7 +1600,7 @@
             '<div class="ps-row-num" style="color:var(--muted2)">—</div></div>';
         }
         return '<div class="ps-row"><div class="ps-row-main"><strong>' + E(r.label) + ': ' + E(r.level) + '</strong>' +
-          '<span>' + E(fLoad0(r.e1rmLb, u)) + ' estimated 1RM (' + (Math.round(r.ratio * 100) / 100) + '× bodyweight), from ' +
+          '<span>' + E(fLoad0(r.e1rmLb, u)) + ' estimated 1-rep max (' + (Math.round(r.ratio * 100) / 100) + '× bodyweight), from ' +
           E(fLoad(r.fromSet.weightLb, u)) + ' × ' + r.fromSet.reps + ' on ' + E(fDayYear(r.e1rmDate)) + '.' +
           (r.next ? ' Next, ' + E(r.next.level) + ' at ' + E(fLoad0(r.next.targetLb, u)) + ' — ' + E(fLoad0(r.next.toGoLb, u)) + ' to go.'
                   : ' Past the last published landmark here.') + '</span>' +
@@ -1622,7 +1622,7 @@
   function renderProof() {
     ensureCss();
     var st = storyStats({ period: 'all' });
-    var tabs = [['story', 'Story'], ['calendar', 'Calendar'], ['photos', 'Photos'], ['body', 'Body']];
+    var tabs = [['story', 'Highlights'], ['calendar', 'Calendar'], ['photos', 'Photos'], ['body', 'Body']];
     if (tabs.map(function (t) { return t[0]; }).indexOf(tab) < 0) tab = 'story';
     var answer = st.empty
       ? 'Every finished session becomes evidence here — the story, the calendar, the photos and the numbers behind them.'
@@ -1647,9 +1647,9 @@
           'This build does not have the measurement log yet. Your strength standards below work from the bodyweight already on this device.', '', '')) +
         standardsHtml() + '</div>';
     }
-    return '<div class="eyebrow">YOUR PROOF</div><h1 style="margin-top:7px">Proof, not promises.</h1>' +
+    return '<div class="eyebrow">YOUR MILESTONES</div><h1 style="margin-top:7px">Milestones, not promises.</h1>' +
       '<p class="sub">' + E(answer) + '</p>' +
-      '<div class="segmented ps-tabs" role="group" aria-label="Proof sections">' + tabs.map(function (t) {
+      '<div class="segmented ps-tabs" role="group" aria-label="Milestones sections">' + tabs.map(function (t) {
         return '<button class="' + (tab === t[0] ? 'selected' : '') + '" data-action="pstory-tab-' + t[0] +
           '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>';
       }).join('') + '</div>' + body;
@@ -1707,7 +1707,7 @@
         ? '<button class="btn" data-action="pstory-share-send">' + IC('upload') + ' Share or save</button>'
         : path === 'fallback'
           ? '<button class="btn" data-action="pstory-share-download">' + IC('download') + ' Save the picture</button>'
-          : '<button class="btn" data-action="pstory-share-download">' + IC('download') + ' Download PNG</button>' +
+          : '<button class="btn" data-action="pstory-share-download">' + IC('download') + ' Download picture</button>' +
             (shareable ? '<button class="btn secondary" data-action="pstory-share-send">' + IC('upload') + ' Share</button>' : '');
       var hint = path === 'share'
         ? 'Pick Save Image to keep it in Photos. You choose where it goes.'

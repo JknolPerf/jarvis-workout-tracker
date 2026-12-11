@@ -964,7 +964,7 @@ function settingsHtml(){
     '<p>Strong: Profile, then Settings, then Export Workouts. Hevy: Profile, then Settings, then Export &amp; Import Data, then Export Workouts. Save the CSV to this device, then choose it here.</p>'+
     '<p>The file is read on this device only and never uploaded. Warm-ups, drop sets, sets to failure, supersets, notes and cardio time come across; routines and templates are not in either export, and a cardio-only workout has nowhere to live here yet, so the review will name it rather than pretend. You also choose what happens to any exercise this library does not know.</p></details>'+
     (last&&present?'<p class="hint"><strong>Last import:</strong> '+E(plural(present,'workout'))+' from '+(last.source==='hevy'?'Hevy':'Strong')+(when?' on '+E(when):'')+'.</p>':'')+
-    '<div class="actions"><button class="btn secondary actions-wide" data-action="switch-pick">Choose CSV file</button>'+
+    '<div class="actions"><button class="btn secondary actions-wide" data-action="switch-pick">Choose export file</button>'+
     (last&&present?'<button class="btn ghost actions-wide" data-action="switch-undo">Undo last import</button>':'')+
     '</div></div></section></div>';
 }
@@ -1020,7 +1020,7 @@ function reviewHtml(){
   ensureCss();
   if(!_pending)return sheet('Import workouts','<h2>Choose a file first</h2>'+
     '<p>There is no export waiting to be reviewed. Nothing was changed.</p>'+
-    '<div class="switch-actions"><button class="btn secondary" data-action="switch-pick">Choose CSV file</button>'+
+    '<div class="switch-actions"><button class="btn secondary" data-action="switch-pick">Choose export file</button>'+
     '<button class="btn ghost" data-action="switch-cancel">Close</button></div>','switch-cancel');
   var parsed=_pending.parsed,library=appLibrary()||[];
   var run=dryRun(),c=run.counts;

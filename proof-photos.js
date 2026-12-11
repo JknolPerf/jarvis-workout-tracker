@@ -521,7 +521,7 @@ function measurementsHtml(){
   if (!_site || !withData.some(s => s.id === _site))
     _site = (withData.find(s => s.id === 'waist') || withData[0] || {}).id || null;
   const unitSeg = `<div class="segmented pp-unitseg" role="group" aria-label="Measurement units">${['in','cm'].map(u =>
-    `<button data-action="pmeas-unit" data-unit="${u}" class="${unit===u?'selected':''}" aria-pressed="${unit===u}">${u}</button>`).join('')}</div>`;
+    `<button data-action="pmeas-unit" data-unit="${u}" class="${unit===u?'selected':''}" aria-pressed="${unit===u}">${u==='in'?'Inches':'cm'}</button>`).join('')}</div>`;
   const head = `<div class="cardhead"><h3>${_ic('activity')} Measurements</h3>${unitSeg}</div>`;
   if (!withData.length)
     return `<section class="card" id="pp-meas" style="margin-top:16px">${head}
@@ -569,13 +569,13 @@ function settingsHtml(){
   <div class="set-row-main"><span class="set-label">${n === null ? 'Loading your photos…'
     : n ? `${n} photo${n===1?'':'s'} using ${formatBytes(photoBytes())}`
         : 'No progress photos yet'}</span>
-  <span class="set-desc">${n ? 'On this device only. Not in the workout backup — export separately and keep the file private.'
-    : 'Add them from Proof. Photos are not in the workout backup.'}</span></div>
+  <span class="set-desc">${n ? 'On this device only. Not in the workout backup — back them up separately and keep the file private.'
+    : 'Add them from Milestones. Photos are not in the workout backup.'}</span></div>
   <details class="info-more"><summary>Why photos are separate</summary>
    <p>The workout backup stays small enough to export often; photos would make it many megabytes${n ? ` — this set exports at about ${formatBytes(est)}` : ''}. The photo file is the photos themselves, and browser storage alone can be cleared by the phone, so keep an export somewhere private. Importing merges: photos already here are kept and duplicates are skipped.</p></details>
   <div class="actions">
-    <button class="btn secondary" data-action="pphoto-export" ${n ? '' : 'disabled'}>Export photos</button>
-    <button class="btn secondary" data-action="pphoto-import">Import photos</button>
+    <button class="btn secondary" data-action="pphoto-export" ${n ? '' : 'disabled'}>Back up photos</button>
+    <button class="btn secondary" data-action="pphoto-import">Restore photos</button>
   </div></div></section></div>`;
 }
 
@@ -649,10 +649,10 @@ function measEditHtml(m){
     <select id="pp-meas-site">${SITES.map(s =>
       `<option value="${s.id}" ${s.id===siteId?'selected':''}>${s.label}</option>`).join('')}</select></div>
   <div class="pp-fields">
-    <div class="field"><label for="pp-meas-value">Reading (${unit})</label>
+    <div class="field"><label for="pp-meas-value">Reading (${unit==='in'?'inches':'cm'})</label>
       <input id="pp-meas-value" type="number" inputmode="decimal" step="0.1" min="0"
         value="${e ? cmToDisplay(e.cm, unit).toFixed(1) : ''}" placeholder="${unit==='in' ? '33.5' : '85.0'}"></div>
-    <div class="field"><label for="pp-meas-date">Date</label>
+    <div class="field field--wide pp-meas-date"><label for="pp-meas-date">Date</label>
       <input id="pp-meas-date" type="date" max="${_today()}" value="${_esc(e ? e.date : _today())}"></div>
   </div>
   <div class="modal-buttons">
@@ -670,7 +670,7 @@ function modalHtml(m){
   if (m.type === 'pphoto-delete'){
     const p = photoById(m.id);
     return sheet('Delete photo', `<h2>Delete this photo?</h2>
-      <p>${p ? POSE_LABELS[p.pose] + ', ' + _esc(_fmtDate(p.date)) + '. ' : ''}It is removed from this device for good. There is no copy anywhere else unless you exported your photos — the normal workout backup does not hold them.</p>
+      <p>${p ? POSE_LABELS[p.pose] + ', ' + _esc(_fmtDate(p.date)) + '. ' : ''}It is removed from this device for good. There is no copy anywhere else unless you backed up your photos — the normal workout backup does not hold them.</p>
       <div class="modal-buttons"><button class="btn ghost" data-action="cancel-modal">Keep it</button>
       <button class="btn danger" data-action="pphoto-delete-yes" data-id="${_esc(m.id||'')}">Delete photo</button></div>`);
   }
@@ -909,6 +909,7 @@ const CSS = `
 .pp-big--form img{max-height:34vh}
 .pp-field{margin-top:14px}
 .pp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.pp-fields .pp-meas-date{grid-column:1/-1}
 .pp-fields .field{min-width:0}
 @media(max-width:360px){.pp-fields{grid-template-columns:minmax(0,1fr)}}
 .pp-cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-tile,10px);margin-top:14px}
