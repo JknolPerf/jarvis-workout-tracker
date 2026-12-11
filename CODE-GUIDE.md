@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v72. This guide explains the systems, the
+*Written against app version v73. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -710,7 +710,7 @@ locked row is simply left out of its row selector.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v72-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v73-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -877,6 +877,12 @@ Before any deploy, the whole gate runs — not just the new tests:
   the gate also captures full-page screenshots, and a round is not done
   until somebody has looked at them and said what they saw. v72's worst
   defects were seen first and measured second.
+- **Tile density** (v73, museum M19): a tile under 190px wide may not
+  stack more than four lines of text — fit is not the same as readable.
+  Health tiles take a full row on a phone (and in the squeezed-sidebar
+  widths), number on the left and details on the right; rows whose
+  tiles carry sentence-length subs stack under `.statrow--stack-sm`.
+  The fix for density is always shape, never smaller type.
 - **Browser baseline** (v72): current evergreen only — Safari 27 with
   iOS 26 kept working, Chrome/Edge 159, Firefox 162, Samsung Internet
   31; Baseline Widely Available is the floor, feature-detect with a

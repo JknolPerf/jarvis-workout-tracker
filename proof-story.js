@@ -1456,7 +1456,7 @@
       '<div class="ps-answer"><strong>' + E(fVol(st.tonnageLb, u)) + '</strong><span>moved' +
       (year ? ' in ' + E(year) : ' in total') + ', warm-ups excluded</span></div>' +
       (st.equivalent ? '<p class="sub" style="margin-top:8px">That is ' + E(st.equivalent.text) + '.</p>' : '') +
-      '<div class="statrow" style="margin-top:16px">' +
+      '<div class="statrow statrow--stack-sm" style="margin-top:16px">' +
       statItem('Sessions', String(st.sessions), st.trainingDays + ' training ' + plural(st.trainingDays, 'day')) +
       statItem('Strength PRs', String(st.prCount), st.prCount ? 'Estimated 1-rep max records, the same count the coach uses' : 'Baselines are set — records come next') +
       statItem('Working sets', n0(st.workingSets), st.dropSets ? 'Plus ' + n0(st.dropSets) + ' drop ' + plural(st.dropSets, 'set') : 'Warm-ups excluded') +
@@ -1530,7 +1530,7 @@
       '<div class="ps-answer"><strong>' + s.thisMonthSessions + '</strong><span>' +
       plural(s.thisMonthSessions, 'session') + ' this month' +
       (s.thisMonthDays && s.thisMonthDays !== s.thisMonthSessions ? ', across ' + s.thisMonthDays + ' days' : '') + '</span></div>' +
-      '<div class="statrow" style="margin-top:16px">' +
+      '<div class="statrow statrow--stack-sm" style="margin-top:16px">' +
       statItem('Streak now', s.streaks.current ? String(s.streaks.current) : '—', 'Today not done yet never breaks it') +
       statItem('Best streak', s.streaks.best ? String(s.streaks.best) : '—', 'Same schedule-aware rules') +
       statItem(calAll ? 'Days, all time' : 'Days shown', String(s.shownDays),

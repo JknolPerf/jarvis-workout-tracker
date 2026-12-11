@@ -12,7 +12,7 @@
   Read CODE-GUIDE.md first: systems, invariants, iOS traps, hard rules.
   Comments here explain why and what broke once, not what a line does.
 -->
-<html lang="en"><head><meta charset="utf-8"><!-- v46 security: GitHub Pages cannot set response headers, so the policy rides in the page. Deny by default; only this app's own scripts, its inline style, embedded data: photos and same-origin files may load. No external script, frame, form or object is possible, and the single network exception (v56) is the opt-in barcode lookup to world.openfoodfacts.org, digits only, so even a hostile backup file cannot phone home. 'unsafe-inline' for script is the honest limit of a single-file inline app (a hash policy would white-screen on any edit unless the push pipeline computed it) — the import normalizer, not CSP, is what makes hostile data inert. frame-ancestors is header-only and unavailable on Pages. --><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; child-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#EFF4F2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1114"><meta name="color-scheme" content="light dark"><meta name="description" content="Forge — your offline-first workout tracker. Strength, size and cardio, made simple."><link rel="manifest" href="./manifest.webmanifest"> <link rel="icon" type="image/svg+xml" href="./icon.svg"> <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="./icon-dark.svg"> <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"> <link rel="apple-touch-icon" href="./icon-180.png?v=72"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <title>Forge — Workout Tracker</title>
+<html lang="en"><head><meta charset="utf-8"><!-- v46 security: GitHub Pages cannot set response headers, so the policy rides in the page. Deny by default; only this app's own scripts, its inline style, embedded data: photos and same-origin files may load. No external script, frame, form or object is possible, and the single network exception (v56) is the opt-in barcode lookup to world.openfoodfacts.org, digits only, so even a hostile backup file cannot phone home. 'unsafe-inline' for script is the honest limit of a single-file inline app (a hash policy would white-screen on any edit unless the push pipeline computed it) — the import normalizer, not CSP, is what makes hostile data inert. frame-ancestors is header-only and unavailable on Pages. --><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; child-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#EFF4F2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B1114"><meta name="color-scheme" content="light dark"><meta name="description" content="Forge — your offline-first workout tracker. Strength, size and cardio, made simple."><link rel="manifest" href="./manifest.webmanifest"> <link rel="icon" type="image/svg+xml" href="./icon.svg"> <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="./icon-dark.svg"> <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"> <link rel="apple-touch-icon" href="./icon-180.png?v=73"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <title>Forge — Workout Tracker</title>
 <script>/* v48: resolve the theme before first paint — no flash of the wrong
    theme on cold start, installed PWA included. Preference lives in the
    saved state ('system' unless the user picked Light/Dark in Settings);
@@ -1427,7 +1427,7 @@ h2:has(>.ico:first-child) .ico,h3:has(>.ico:first-child) .ico{margin-top:2px}
  .actions{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
  .actions:has(>:nth-child(3):last-child):not(:has(>.actions-wide))>:first-child,.actions:has(>:nth-child(5):last-child):not(:has(>.actions-wide))>:first-child{grid-column:auto}
  .coach-tools{grid-template-columns:repeat(4,minmax(0,1fr))}
- .statrow{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+ .statrow{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
  .statrow>:nth-child(3):last-child,.statrow>:nth-child(5):last-child{grid-column:auto}
  .modal-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
  .workout-controls{display:flex}.workout-controls .btn{width:auto;padding:0 16px}
@@ -2497,6 +2497,70 @@ button.hstat:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
    current Safari read, beside the WebKit pseudo Blink still uses, so
    no engine shows a default grey bar inside a teal app. */
 html{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+/* ===== v73: health tiles get a full row on a phone =====
+   The owner's screenshot: Sleep and Steps side by side on Home carried
+   five lines each in a ~155px tile -- every line short, the pair
+   reading squished even though nothing overflowed. His call: one
+   column, two rows. Inside the row the tile goes horizontal: label
+   on its own line, the big number on the left, the period, average
+   and freshness on the right where there is room for whole lines.
+   Same tiles, same words, same order -- only the shape changes, so
+   the tiles stay parallel and the freshness honesty is untouched.
+   The Health page vitals (.health-vital) carry the same five lines
+   in the same width, so they get the same shape; the class-level
+   ruler is the visual gate's tile-density probe (M19): a tile under
+   190px wide may not stack more than four lines of text.
+   Wider screens keep two-plus columns: a tile that has room is a
+   tile that can share a row. */
+/* The strip stacks earlier than the vitals: three tiles share its
+   row, and the squeezed-sidebar widths (a 820px window is ~550px of
+   card) squeezed them to 155px long before a phone would. */
+@media(max-width:900px){
+ .health-strip{grid-template-columns:minmax(0,1fr)!important}
+ .health-strip>*{grid-column:auto!important}
+ .health-strip .hstat{display:grid;grid-template-columns:minmax(104px,auto) minmax(0,1fr);
+  grid-template-areas:"label label" "value detail";column-gap:16px;row-gap:2px;align-items:center}
+ .health-strip .hstat>span{grid-area:label}
+ .health-strip .hstat>strong{grid-area:value;margin-top:0}
+ .health-strip .hstat>small{grid-area:detail;margin-top:0}
+}
+@media(max-width:640px){
+ .health-vitals{grid-template-columns:minmax(0,1fr)}
+ .health-vital{display:grid;grid-template-columns:minmax(104px,auto) minmax(0,1fr);
+  grid-template-areas:"label label" "value detail";column-gap:16px;row-gap:2px;align-items:center}
+ .health-vital .hv-top{grid-area:label}
+ .health-vital .hv-num{grid-area:value}
+ .health-vital .hv-sub{grid-area:detail}
+ /* The muscle sheet's three stat tiles carry three-line subs (zone,
+    range, volume lifted): at phone width they stack full width too. */
+ .heat-sheet-stats{grid-template-columns:minmax(0,1fr)}
+ .heat-sheet-stats>*{grid-column:auto!important}
+}
+/* At 320 the number column and the detail column fight: the number
+   gives back a little (its shortest form still fits) so the detail
+   lines stop wrapping mid-phrase. */
+@media(max-width:360px){
+ .health-strip .hstat,.health-vital{grid-template-columns:minmax(92px,auto) minmax(0,1fr);column-gap:12px}
+}
+/* Four vitals across only earns its row on a wide screen; between
+   phone and wide, two by two. */
+@media(min-width:641px) and (max-width:1240px){
+ .health-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Three-up stat rows at phone width were 126px tiles with five
+   lines (Progress records, big numbers): two up, the third takes
+   the full row it already took in two-up rows. */
+@media(max-width:480px){
+ .statrow--3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .statrow--3>:nth-child(3):last-child{grid-column:1/-1}
+}
+/* Stat rows whose tiles carry sentence-length subs (coach records,
+   proof story counts) stack on a phone under one shared class --
+   the M19 density ruler applies to them exactly as to health. */
+@media(max-width:640px){
+ .statrow--stack-sm{grid-template-columns:minmax(0,1fr)}
+ .statrow--stack-sm>*{grid-column:auto!important}
+}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2505,7 +2569,7 @@ html{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v72';
+const APP_VERSION='v73';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -5550,7 +5614,7 @@ function coachRecordsHtml(id){
  const r=coachRecords(id);if(!r||!r.exposures)return '';
  const repRows=Object.keys(r.repRecords||{}).map(Number).sort((a,b)=>a-b);
  const stat=(label,value,sub)=>value?`<div class="statitem"><span>${label}</span><strong>${esc(value)}</strong>${sub?`<span class="coach-stat-sub">${escLines(sub)}</span>`:''}</div>`:'';
- return `<div class="divider"></div><h3 style="margin-top:16px">Records — ${esc(exFor(id).name)}</h3><div class="statrow" style="margin-top:12px">${stat('Est. 1-rep max',r.bestE1rm?coachFmtLb(Math.round(r.bestE1rm.e1rmLb)):'',r.bestE1rm?'From '+coachFmtLb(r.bestE1rm.weightLb)+' × '+r.bestE1rm.reps+'\n'+fmtDate(r.bestE1rm.date):'')}${stat('Heaviest set',r.heaviest?coachFmtLb(r.heaviest.weightLb):'',r.heaviest?r.heaviest.reps+' rep'+(r.heaviest.reps===1?'':'s')+'\n'+fmtDate(r.heaviest.date):'')}${stat('Set volume',r.bestSetVolume?fmtVolume(r.bestSetVolume.volumeLb):'',r.bestSetVolume?'From '+coachFmtLb(r.bestSetVolume.weightLb)+' × '+r.bestSetVolume.reps+'\n'+fmtDate(r.bestSetVolume.date):'')}${stat('Best session',r.bestSessionVolume?fmtVolume(r.bestSessionVolume.volumeLb):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.reps+' reps':''),r.bestSessionVolume?r.bestSessionVolume.sets+' set'+(r.bestSessionVolume.sets===1?'':'s')+'\n'+fmtDate(r.bestSessionVolume.date):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.sets+' set'+(r.bodyweight.bestSessionReps.sets===1?'':'s')+'\n'+fmtDate(r.bodyweight.bestSessionReps.date):''))}${stat('Bodyweight set',!r.heaviest&&r.bodyweight?.bestSetReps?r.bodyweight.bestSetReps.reps+' reps':'',r.bodyweight?.bestSetReps?fmtDate(r.bodyweight.bestSetReps.date):'')}</div>${repRows.length?`<p class="hint" style="margin-top:14px">Heaviest at each rep count</p><div class="coach-repgrid">${repRows.map(n=>`<div class="coach-repcell"><span>${n} rep${n>1?'s':''}</span><strong>${esc(coachFmtLb(r.repRecords[n].weightLb))}</strong></div>`).join('')}</div>`:''}<details class="info-more"><summary>What counts as a record</summary><p>Main sets only — warm-ups and drop sets never set a record. Est. 1-rep max uses sets of 1–10 reps, where the standard equations are most reliable.</p></details>`;
+ return `<div class="divider"></div><h3 style="margin-top:16px">Records — ${esc(exFor(id).name)}</h3><div class="statrow statrow--stack-sm" style="margin-top:12px">${stat('Est. 1-rep max',r.bestE1rm?coachFmtLb(Math.round(r.bestE1rm.e1rmLb)):'',r.bestE1rm?'From '+coachFmtLb(r.bestE1rm.weightLb)+' × '+r.bestE1rm.reps+'\n'+fmtDate(r.bestE1rm.date):'')}${stat('Heaviest set',r.heaviest?coachFmtLb(r.heaviest.weightLb):'',r.heaviest?r.heaviest.reps+' rep'+(r.heaviest.reps===1?'':'s')+'\n'+fmtDate(r.heaviest.date):'')}${stat('Set volume',r.bestSetVolume?fmtVolume(r.bestSetVolume.volumeLb):'',r.bestSetVolume?'From '+coachFmtLb(r.bestSetVolume.weightLb)+' × '+r.bestSetVolume.reps+'\n'+fmtDate(r.bestSetVolume.date):'')}${stat('Best session',r.bestSessionVolume?fmtVolume(r.bestSessionVolume.volumeLb):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.reps+' reps':''),r.bestSessionVolume?r.bestSessionVolume.sets+' set'+(r.bestSessionVolume.sets===1?'':'s')+'\n'+fmtDate(r.bestSessionVolume.date):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.sets+' set'+(r.bodyweight.bestSessionReps.sets===1?'':'s')+'\n'+fmtDate(r.bodyweight.bestSessionReps.date):''))}${stat('Bodyweight set',!r.heaviest&&r.bodyweight?.bestSetReps?r.bodyweight.bestSetReps.reps+' reps':'',r.bodyweight?.bestSetReps?fmtDate(r.bodyweight.bestSetReps.date):'')}</div>${repRows.length?`<p class="hint" style="margin-top:14px">Heaviest at each rep count</p><div class="coach-repgrid">${repRows.map(n=>`<div class="coach-repcell"><span>${n} rep${n>1?'s':''}</span><strong>${esc(coachFmtLb(r.repRecords[n].weightLb))}</strong></div>`).join('')}</div>`:''}<details class="info-more"><summary>What counts as a record</summary><p>Main sets only — warm-ups and drop sets never set a record. Est. 1-rep max uses sets of 1–10 reps, where the standard equations are most reliable.</p></details>`;
 }
 function coachPersonalBestsHtml(){
  const hist=coachHistory();const ids=[...new Set(hist.flatMap(s=>(s.exercises||[]).map(e=>e.id)))];
