@@ -871,13 +871,13 @@ function fmtDay(key){
 var CSS=[
 '.switch-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}',
 '.switch-stat{background:var(--panel2);border:1px solid var(--divider);border-radius:14px;padding:12px 14px;min-width:0}',
-'.switch-stat span{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:750}',
-'.switch-stat strong{display:block;font-size:18px;line-height:1.3;margin-top:3px;overflow-wrap:break-word}',
+'.switch-stat span{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700}',
+'.switch-stat strong{display:block;font-size:17px;line-height:1.3;margin-top:3px;overflow-wrap:break-word}',
 '.switch-note{margin-top:12px;padding:12px 14px;border:1px solid var(--warn-line);background:var(--warn-soft);border-radius:14px;color:var(--text);font-size:13px;line-height:1.6}',
 '.switch-note p{color:var(--text)}',
 '.switch-exlist{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}',
 '.switch-exrow{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 14px;background:var(--panel2);border:1px solid var(--divider);border-radius:14px;min-width:0}',
-'.switch-exname{font-weight:750;line-height:1.4;overflow-wrap:anywhere;min-width:0}',
+'.switch-exname{font-weight:700;line-height:1.4;overflow-wrap:anywhere;min-width:0}',
 '.switch-exmeta{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}',
 '.switch-exrow select{width:100%;max-width:100%;min-width:0;min-height:48px;border-radius:12px}',
 '.switch-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:20px}',
@@ -929,7 +929,7 @@ function sheet(label,body,closeAction){
 /* ---------- onboarding ---------- */
 function onboardingHtml(){
   var st=appState();
-  if(!st||st.onboarded===true||st.draft||(st.sessions&&st.sessions.length))return '';
+  if(!st||st.onboarded===true||st.draft||st.programRun||(st.sessions&&st.sessions.length))return ''; /* v59 QA BUG-08: choosing a program IS onboarding done -- Home shows the workout hero, not 'New here?' again */
   ensureCss();
   var today=(typeof dayOfWeek==='function')?dayOfWeek():null;
   return '<section class="card" style="margin-top:16px" aria-label="Getting started">'+
@@ -941,7 +941,7 @@ function onboardingHtml(){
       '<button class="switch-path" data-action="onboard-log">'+I('play')+
         '<strong>Log a workout today</strong><span>'+(today?'Today\u2019s session is ready — tap, log each set, done.':'Choose any day from the plan and log it now.')+'</span></button>'+
       '<button class="switch-path" data-action="onboard-import">'+I('upload')+
-        '<strong>Import from Strong or Hevy</strong><span>Bring your history with you, so the coach starts from your real weights.</span></button>'+
+        '<strong>Import from Strong or Hevy</strong><span>Strong and Hevy are other workout apps — bring your history with you.</span></button>'+
     '</div>'+
     '<p class="sub" style="margin-top:14px">'+I('shield')+' No account and no server: everything you log stays on this device.</p>'+
     '<div class="switch-dismiss"><button class="btn ghost smallbtn" data-action="onboard-dismiss">Not now</button></div>'+
@@ -956,14 +956,17 @@ function settingsHtml(){
   var present=last?last.ids.filter(function(id){
     return (st.sessions||[]).some(function(s){return s.id===id})}).length:0;
   var when=last&&last.at?new Date(last.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
-  return '<section class="card settings-block"><h3>'+I('upload')+' Import from Strong or Hevy</h3>'+
-    '<p>Bring an old training history in from a CSV export. You will see exactly what was found — and choose what happens to any exercise this library does not know — before anything is added. It merges with what is already here, skips workouts you already have, and can be undone.</p>'+
+  return '<div class="set-group"><h2 class="set-group-head">Import from another app</h2>'+
+    '<section class="card settings-block set-card"><div class="set-block">'+
+    '<div class="set-row-main"><span class="set-label">Strong or Hevy</span>'+
+    '<span class="set-desc">Strong and Hevy are other workout apps. Bring in their CSV export — you review everything before it is added, duplicates are skipped, and it can be undone.</span></div>'+
     '<details class="info-more"><summary>Where to find the file</summary>'+
-    '<p>Strong: Profile, then Settings, then Export Workouts. Hevy: Profile, then Settings, then Export &amp; Import Data, then Export Workouts. Save the CSV to this device, then choose it here. The file is read on this device only and never uploaded. Warm-ups, drop sets, sets to failure, supersets, notes and cardio time come across; routines and templates are not in either export, and a cardio-only workout has nowhere to live here yet, so the review will name it rather than pretend.</p></details>'+
-    (last&&present?'<p style="margin-top:12px"><strong>Last import:</strong> '+E(plural(present,'workout'))+' from '+(last.source==='hevy'?'Hevy':'Strong')+(when?' on '+E(when):'')+'.</p>':'')+
-    '<div class="actions"><button class="btn secondary smallbtn actions-wide" data-action="switch-pick">Choose CSV file</button>'+
-    (last&&present?'<button class="btn ghost smallbtn actions-wide" data-action="switch-undo">Undo last import</button>':'')+
-    '</div></section>';
+    '<p>Strong: Profile, then Settings, then Export Workouts. Hevy: Profile, then Settings, then Export &amp; Import Data, then Export Workouts. Save the CSV to this device, then choose it here.</p>'+
+    '<p>The file is read on this device only and never uploaded. Warm-ups, drop sets, sets to failure, supersets, notes and cardio time come across; routines and templates are not in either export, and a cardio-only workout has nowhere to live here yet, so the review will name it rather than pretend. You also choose what happens to any exercise this library does not know.</p></details>'+
+    (last&&present?'<p class="hint"><strong>Last import:</strong> '+E(plural(present,'workout'))+' from '+(last.source==='hevy'?'Hevy':'Strong')+(when?' on '+E(when):'')+'.</p>':'')+
+    '<div class="actions"><button class="btn secondary actions-wide" data-action="switch-pick">Choose CSV file</button>'+
+    (last&&present?'<button class="btn ghost actions-wide" data-action="switch-undo">Undo last import</button>':'')+
+    '</div></div></section></div>';
 }
 
 /* ---------- review ---------- */

@@ -360,7 +360,8 @@
       st.tonnageLb += volumeLb(s, c.unit);
       var cardio = Number(s.cardioMin);
       if (Number.isFinite(cardio) && cardio > 0) st.cardioMin += cardio;
-      if (s.durationMin != null && Number.isFinite(Number(s.durationMin)) && Number(s.durationMin) > 0) {
+      /* v59 QA BUG-11: over four hours is a draft left open, not training */
+      if (s.durationMin != null && Number.isFinite(Number(s.durationMin)) && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240) {
         st.durationMin += Number(s.durationMin); st.durationSessions++;
       }
       (s.exercises || []).forEach(function (e) {
@@ -669,7 +670,7 @@
       /* Duration and cardio minutes are training facts the lifter
          typed about the session. Effort, RPE, energy, notes and
          check-ins are not, and none of them are read here. */
-      if (s.durationMin != null && Number(s.durationMin) > 0)
+      if (s.durationMin != null && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240)
         stats.push({ label: 'Time', value: Math.round(Number(s.durationMin)) + ' min' });
       else if (Number(s.cardioMin) > 0)
         stats.push({ label: 'Cardio', value: Math.round(Number(s.cardioMin)) + ' min' });
@@ -1015,17 +1016,17 @@
     '@media(max-width:360px){.ps-tabs button{font-size:13px}}',
     '.ps-stack>*+*{margin-top:16px}',
     '.ps-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}',
-    '.ps-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-weight:750;font-size:13px;cursor:pointer}',
+    '.ps-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}',
     '.ps-chip.selected{background:var(--selected);color:var(--mint);border-color:var(--accent-line)}',
     '.ps-answer{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:2px}',
-    '.ps-answer strong{font-size:28px;line-height:1.1;letter-spacing:-.02em;font-weight:750}',
+    '.ps-answer strong{font-size:24px;line-height:1.15;letter-spacing:-.02em;font-weight:700}',
     '.ps-answer span{color:var(--muted);font-size:14px;font-weight:600}',
     '.ps-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--divider);min-height:52px}',
     '.ps-row:last-child{border-bottom:0}',
     '.ps-row-main{flex:1;min-width:0}',
     '.ps-row-main strong{display:block;font-size:15px;line-height:1.35;overflow-wrap:break-word}',
     '.ps-row-main span{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:2px}',
-    '.ps-row-num{flex:0 0 auto;text-align:right;font-weight:750;font-size:16px;color:var(--mint);white-space:nowrap}',
+    '.ps-row-num{flex:0 0 auto;text-align:right;font-weight:700;font-size:15px;color:var(--mint);white-space:nowrap}',
     '.ps-row-num small{display:block;color:var(--muted2);font-size:12px;font-weight:600;margin-top:2px}',
     '.ps-bar{height:8px;border-radius:20px;background:var(--track);overflow:hidden;margin-top:8px}',
     '.ps-bar i{display:block;height:100%;border-radius:20px;background:var(--mint)}',
@@ -1046,7 +1047,7 @@
     '.ps-month-head h3{font-size:16px}',
     '.ps-month-head span{color:var(--muted);font-size:13px;font-weight:600;white-space:nowrap;margin-left:auto}',
     '.ps-dow,.ps-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}',
-    '.ps-dow span{text-align:center;color:var(--muted2);font-size:11px;font-weight:750;letter-spacing:.05em;padding-bottom:6px}',
+    '.ps-dow span{text-align:center;color:var(--muted2);font-size:11px;font-weight:700;letter-spacing:.05em;padding-bottom:6px}',
     '.ps-day{position:relative;aspect-ratio:1;min-height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--muted2);background:var(--panel2);border:1px solid transparent;padding:0}',
     '@media(min-width:480px){.ps-day{min-height:40px;font-size:13px}}',
     'button.ps-day{cursor:pointer;font-family:inherit}',
@@ -1058,7 +1059,7 @@
     '.ps-day.ps-l1{background:rgba(37,211,167,.20);color:var(--text)}',
     '.ps-day.ps-l2{background:rgba(37,211,167,.42);color:var(--text)}',
     '.ps-day.ps-l3{background:#0E8A6C;color:#fff}',
-    '.ps-day.ps-l4{background:var(--mint);color:var(--on-accent);font-weight:750}',
+    '.ps-day.ps-l4{background:var(--mint);color:var(--on-accent);font-weight:700}',
     'html[data-theme="light"] .ps-day.ps-l1{background:rgba(0,110,88,.16)}',
     'html[data-theme="light"] .ps-day.ps-l2{background:rgba(0,110,88,.34)}',
     'html[data-theme="light"] .ps-day.ps-l3{background:rgba(0,110,88,.72);color:#fff}',

@@ -914,6 +914,17 @@
     var lastWeights = Array.from({ length: nSets }, function (_, i) {
       return sets[i] && sets[i].weightLb > 0 ? sets[i].weightLb : base;
     });
+    /* v59 QA BUG-14: a kg user whose history was logged in pounds was
+       offered 88.9 / 84.4 kg -- converted pounds, not loadable loads.
+       Snap the base and the ramp onto the kg grid BEFORE any rule or
+       reason reads them, so numbers, copy and plates all agree. Pounds
+       are untouched (history already lives on that grid). */
+    if (unit === 'kg' && base != null) {
+      base = roundToIncrement(base, loadableD, unit, 'nearest');
+      lastWeights = lastWeights.map(function (w) {
+        return w == null ? w : roundToIncrement(w, loadableD, unit, 'nearest');
+      });
+    }
     function scaledWeights(ratio, exactBase) {
       return lastWeights.map(function (w, i) {
         if (w == null) return null;
@@ -1236,10 +1247,10 @@
     var out = [];
     steps.forEach(function (st) {
       var raw = st.lb != null ? st.lb : work * st.pct;
-      /* Dumbbells round to the step that exists at THAT load (2.5 lb
-         steps under 25 lb, 5 above), not the work set's step. */
-      var stepIncD = equip === 'Dumbbells'
-        ? incrementDisplay(meta, raw, unit, settings, id) : incD;
+      /* v59 QA BUG-22: dumbbell warm-ups land on rack steps (5 lb /
+         2.5 kg) at every load -- a 22.5 lb dumbbell is not on a normal
+         rack, and warm-ups never need the fine progression step. */
+      var stepIncD = equip === 'Dumbbells' ? (unit === 'kg' ? 2.5 : 5) : incD;
       var w = st.lb != null ? st.lb : roundToIncrement(raw, stepIncD, unit, 'nearest');
       if (!(w > 0)) return;
       if (equip === 'Barbell' && w < barLb) return;      // can't load under the bar
@@ -1363,6 +1374,9 @@
 
   /* ---------- recovery estimate (spec 3.5, heuristic) ---------- */
   function recoveryBand(pct) {
+    /* v59 QA BUG-15: band the number the user SEES. 84.6 displays as
+       85%, so it must read Fresh under a "Fresh 85%+" legend. */
+    pct = Math.round(pct);
     return pct >= 85 ? 'fresh' : pct >= 60 ? 'ready' : pct >= 40 ? 'fatigued' : 'cooked';
   }
   function recoveryByMuscle(sessions, swapInfo, now, overrides) {

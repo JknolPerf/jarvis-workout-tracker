@@ -559,16 +559,19 @@ function settingsHtml(){
   ensureLoaded();
   const n = _photos ? _photos.length : null;
   const est = Math.round(photoBytes() * 4/3 + (n || 0) * 300);
-  return `<section class="card settings-block" id="pp-settings"><h3>${_ic('camera')} Progress photos</h3>
-  <p>${n === null ? 'Loading your photos from this device…'
-    : n ? `<strong style="color:var(--text)">${n} photo${n===1?'':'s'}, ${formatBytes(photoBytes())}</strong> on this device only.`
-        : 'No progress photos yet. Add them from Proof.'}
-  Photos are <strong>not</strong> in the normal workout backup: that file stays small enough to export often, and photos would make it many megabytes${n ? ` — this set exports at about ${formatBytes(est)}` : ''}. Export photos separately, and keep the file somewhere private: it is the photos themselves, and browser storage alone can be cleared by the phone.</p>
+  return `<div class="set-group"><h2 class="set-group-head">Progress photos</h2>
+  <section class="card settings-block set-card" id="pp-settings"><div class="set-block">
+  <div class="set-row-main"><span class="set-label">${n === null ? 'Loading your photos…'
+    : n ? `${n} photo${n===1?'':'s'} · ${formatBytes(photoBytes())}`
+        : 'No progress photos yet'}</span>
+  <span class="set-desc">${n ? 'On this device only. Not in the workout backup — export separately and keep the file private.'
+    : 'Add them from Proof. Photos are not in the workout backup.'}</span></div>
+  <details class="info-more"><summary>Why photos are separate</summary>
+   <p>The workout backup stays small enough to export often; photos would make it many megabytes${n ? ` — this set exports at about ${formatBytes(est)}` : ''}. The photo file is the photos themselves, and browser storage alone can be cleared by the phone, so keep an export somewhere private. Importing merges: photos already here are kept and duplicates are skipped.</p></details>
   <div class="actions">
     <button class="btn secondary" data-action="pphoto-export" ${n ? '' : 'disabled'}>Export photos</button>
     <button class="btn secondary" data-action="pphoto-import">Import photos</button>
-  </div>
-  <p class="hint">Importing merges: photos already here are kept, duplicates are skipped, and nothing is replaced.</p></section>`;
+  </div></div></section></div>`;
 }
 
 /* ---------- modals --------------------------------------------------- */
@@ -911,9 +914,9 @@ const CSS = `
 .pp-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pp-row-main strong{font-size:15px;line-height:1.35}
 .pp-row-main span{font-size:var(--fs-role-meta,13px);color:var(--muted);line-height:1.45}
-.pp-row-num{font-size:var(--fs-role-value,20px);font-weight:750;white-space:nowrap}
-.pp-row-edit{font-size:var(--fs-role-meta,13px);font-weight:750;color:var(--mint);white-space:nowrap}
-.pp-subhead{margin-top:var(--sp-5,20px);font-size:16px}
+.pp-row-num{font-size:var(--type-value-sm,16px);font-weight:700;white-space:nowrap}
+.pp-row-edit{font-size:var(--fs-role-meta,13px);font-weight:700;color:var(--mint);white-space:nowrap}
+.pp-subhead{margin-top:var(--sp-5,20px);font-size:15px}
 `;
 if (typeof document !== 'undefined' && !document.getElementById('proof-photos-css')){
   const style = document.createElement('style');
