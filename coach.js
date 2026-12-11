@@ -387,6 +387,13 @@
       var tpl = arr(s.dayExercises).concat(arr(s.absExercises))
         .filter(isObj).find(function (t) { return t.id === exerciseId; });
       if (opts.skipExempt && tpl && tpl.tm) return; // TM work never drives progression
+      /* v52: an exercise eased around a cranky joint does not drive its
+         next progression. Precise on purpose — only the listed exercise
+         in that session is skipped, the rest of the day still counts,
+         and records/PRs (skipExempt off) still see the work that was
+         actually done. */
+      if (opts.skipExempt && isObj(s.adjustment) && arr(s.adjustment.pain)
+          .some(function (x) { return isObj(x) && x.exerciseId === exerciseId; })) return;
       var rec = arr(s.exercises).filter(isObj)
         .find(function (e) { return e.id === exerciseId; });
       if (!rec) return;
@@ -1529,7 +1536,7 @@
   }
 
   var Coach = {
-    VERSION: 2,
+    VERSION: 3,
     LB_PER_KG: LB_PER_KG,
     BIG_LIFT_IDS: BIG_LIFT_IDS.slice(), ASSISTED_IDS: ASSISTED_IDS.slice(),
     toDisplay: toDisplay, fromDisplay: fromDisplay, formatWeight: formatWeight,
