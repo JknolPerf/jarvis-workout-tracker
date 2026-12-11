@@ -10,7 +10,7 @@
    cache-first with a background refresh. Detail: CODE-GUIDE.md section
    11. Test updates as a journey -- old build open, new build deployed,
    bar appears, tap, data intact -- not as a fresh install. */
-const CACHE = 'forge-tracker-v71-jarvis';
+const CACHE = 'forge-tracker-v72-jarvis';
 const ASSETS = ['./', './index.html', './photos.js', './coach.js', './proof-photos.js', './proof-story.js', './switcher.js', './manifest.webmanifest', './icon.svg', './icon-dark.svg', './icon-maskable.svg', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

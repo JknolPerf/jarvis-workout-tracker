@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v71. This guide explains the systems, the
+*Written against app version v72. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -170,7 +170,10 @@ photo database; a new key must start with `forge-` so that sweep catches it, and
 `null`), `programRun` and `programRuns` (current and past program runs),
 `planSwaps`, `customPrograms`, `absPresets`, `coach` (settings),
 `health`, `measurements`, plus preferences — `units`, `theme`, `sound`,
-`tabBar`, `pageLayout`, `hintsSeen`, `disclosures`, `shareCardDetail`,
+`tabBar` (the menu bar's three spots — internal name kept, it is a
+backup field), `menuOrder` (the More menu ranking, v72; `[]` means the
+recommended order), `pageLayout`, `hintsSeen`, `disclosures`,
+`shareCardDetail`,
 `lastBackupAt`. Health and measurements live inside `state` on purpose,
 so backup, import, self-heal and delete-all cover them with no extra key
 to forget — and so the without-health export can strip exactly known
@@ -251,7 +254,8 @@ HTML string; `render()` puts it in the page. Simple, fast enough at this
 scale, and easy to reason about — with a few carefully defended edges.
 
 **`shell(content)`** wraps page content in the chrome: sidebar (desktop),
-top bar with the date, mobile tab bar, the floating rest timer, and
+top bar with the date, the menu bar (internal `tabBar`; bottom on a
+phone, the sidebar itself on a bigger screen), the floating rest timer, and
 `#modal-host`. Page renderers return content only and never draw chrome.
 
 **`render()`** does more than draw, and the order matters:
@@ -267,7 +271,8 @@ top bar with the date, mobile tab bar, the floating rest timer, and
    `programs`, `builder`, `health`, `proof`), defaulting to the
    dashboard. Set `#app.innerHTML = shell(content)`.
 4. Apply the post-render layers, each in its own `try`: `_v67Apply()`
-   (page arrangement), then `_v70Apply()` (info sheets). A layout fault
+   (page arrangement), `_v70Apply()` (info sheets), then `_v72MenuWire()`
+   (More menu drag handles). A layout fault
    must never take a page down.
 5. **Put the old `#modal-host` node back.** A page render never rebuilds
    an open sheet — that was a real bug class: entrance animations
@@ -338,7 +343,8 @@ never the sole carrier of a blocking error. Hard bounds reject only the
 impossible; soft bounds ask "save anyway?" once for that exact value.
 
 Navigation follows the standard mobile pattern and is documented at
-`navStack`: root destinations switch only by tab bar, sidebar or menu
+`navStack`: root destinations switch only by menu bar (internal
+`tabBar`), sidebar or menu
 (`rootNavigate()`, which clears the back stack); Back exists only on
 pushed detail screens and goes exactly one level back. `canGoBack()` is
 the single gate for both the Back button and the edge-swipe gesture, so
@@ -592,9 +598,9 @@ Fasting, water, meal templates and ideas follow the house rules: safety
 copy is never folded away (§10), a stray delete is undoable, and copying a
 day only works into an empty day so nothing is ever duplicated silently.
 
-## 10. Layout, disclosures, info sheets, filters
+## 10. Layout, disclosures, info sheets, filters, the menu
 
-Four post-render or per-visit systems that are easy to break by "tidying".
+Five post-render or per-visit systems that are easy to break by "tidying".
 
 **Page arrangement (v67/v68).** Home, Progress, Diet and Health can be
 reordered and sections hidden, Apple Health style: Edit page in the date
@@ -638,21 +644,73 @@ registry explanations for cards that never had a foldable. The never-fold
 list is the design: warnings, errors, safety notes, essential
 instructions, anything containing controls, first-run invites, and
 arrangeable page sections stay visible. `V70_KEEP` and the control check
-enforce it; extend those, do not bypass them.
+enforce it; extend those, do not bypass them. Placement is
+`_v70Attach()`, and v72 is the lesson: the button used to be appended
+*inside* the heading, an icon heading is a two-column grid (icon, text),
+so the button became a third grid item and dropped alone onto the next
+line — eight of twenty-seven i buttons orphaned, header badges dragged
+down with them (the Recovery estimate and Private by design
+screenshots). The i is never inline heading content now: far right of
+the heading row, vertically centred, after any tag or action in a
+cardhead; a bare heading becomes the row with its content wrapped in one
+text column. The gate measures y-overlap with the heading text on every
+screen, so an orphan is a build failure, not a screenshot.
 
-**Library filters.** Per-visit only, by decision: filters and search reset
-when you leave the library, the panel is closed on every entry, and the
-old remembered keys are removed, not read. `applyGuideFilters()` filters
-the rendered cards in place by `data-` attributes — no re-render per
-keystroke, so the search field keeps focus — and redraws just the filter
-bar, footer and zero-results state. Search counts as a criterion, with a
-chip, because a hidden filter that empties a page looks like a bug.
+**Library filters (v72, faceted search).** Per-visit only, by decision:
+filters and search reset when you leave the library, the panel is closed
+on every entry, the old remembered keys are removed, not read, and
+nothing is stored — no backup field, no migration. The contract is the
+standard one: OR within a row, AND across rows, AND with search; an
+empty row restricts nothing and All empties its row (All is a rendering
+concern, never a stored value). Body part drives Main muscle, because
+one is the parent of the other (`GUIDE_BODY_PARTS` is the one taxonomy
+table, gate-tested against `SWAP_INFO` for all 119 exercises; do not
+reclassify `SWAP_INFO` to fix a filter — its part field drives volume,
+recovery and history attribution). Everything on screen comes from one
+pure function, `guideEvaluate()`, over a precomputed index
+(`guideIndex()`), with `guideCanonical()` normalising any state first:
+disjunctive counts on every chip (a chip's number ignores its own row),
+greyed zeroes that cannot trap you in an empty library, the badge,
+footer, active chips and visible cards all reading the same evaluation,
+so they cannot disagree. That replaced two duplicated matchers, one
+over the data and one re-implemented against DOM attributes — do not
+grow a second matcher back. `guideToggle()` owns pick semantics,
+`guideLoosenings()` builds the one-tap ways out of a zero result, and
+`applyGuideFilters()` still filters the rendered cards in place, no
+re-render per keystroke, so the search field keeps focus. The old panel
+was measured before it was replaced: 85.7% of its reachable states were
+empty. Count the trap doors before redesigning a picker.
+
+**The menu bar and More menu (v58 spots, v72 order).** One menu, two
+shapes: Home, your three spots, the More menu in your order, Settings
+last — along the bottom with a pop-up on a phone, down the side on a
+bigger screen. `TAB_DESTS` is the single destination registry (Home is
+deliberately not in it); the customer reads Menu bar, More menu and Spot
+2/3/4, while `state.tabBar` and friends keep their v58 names because
+`state.tabBar` is a field in backups people already own. The sidebar is
+derived by `sidebarNavHtml()`, never hard-coded again — until v72 it
+ignored customization entirely, so phone and desktop silently disagreed.
+`state.menuOrder` is the full ranking of all nine movable screens, not
+the six on show: spots and sheet are two windows onto one preference,
+and storing only the visible rows would dump a screen at the bottom when
+it lost its spot. `[]` means never arranged (`MENU_DEFAULT`, re-derived
+by frequency — Health above Milestones was a decision); the cleaner
+keeps partial orders, so a future destination appears at the end badged
+New and a hand-edited file degrades instead of being rejected. Home and
+Settings are not data, so no file can move or lose them. Order only,
+never hide: More is the safety net, and Settings has no other door on a
+phone. `_v72MenuMerge()` (visible subsequence back into the ranking,
+spot slots untouched) is the only new logic and the most fuzz-tested;
+arranging lives in a Settings card, never an edit mode inside the
+pop-up, where a row drag is indistinguishable from drag-to-dismiss. One
+drag helper, `_wireReorderDrag()`, serves v67 pages and the menu; a
+locked row is simply left out of its row selector.
 
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v71-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v72-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -807,6 +865,27 @@ Before any deploy, the whole gate runs — not just the new tests:
   growth is a decision rather than a surprise.
 - **Screens measured** at small and normal widths in both themes —
   overflow, clipping, tap targets, contrast — and **zero console errors**.
+- **The visual/CX gate** (v72, `visual-audit-gate.mjs` beside the other
+  suites): the whole screen/state matrix at phone, squeezed-desktop and
+  desktop widths in both themes, measured for the things functional
+  tests cannot see — orphaned info icons and badges, crushed headings,
+  collapsed text columns, misaligned form rows and tiles, card voids,
+  off-token padding, clipped placeholders and labels, dark surfaces in
+  the light theme, and copy that points at controls not on screen. Its
+  header is the regression museum: every bug found on a real phone,
+  named, with the test that keeps it dead. Measurement is half of it;
+  the gate also captures full-page screenshots, and a round is not done
+  until somebody has looked at them and said what they saw. v72's worst
+  defects were seen first and measured second.
+- **Browser baseline** (v72): current evergreen only — Safari 27 with
+  iOS 26 kept working, Chrome/Edge 159, Firefox 162, Samsung Internet
+  31; Baseline Widely Available is the floor, feature-detect with a
+  working fallback, and user-agent reads only for platform behaviour
+  no feature test can see (install wording, the iOS file fallback),
+  never layout. "The same in every browser" means identical layout,
+  function and data; native date wheels, select menus and scrollbars
+  belong to the operating system. The cross-browser runner reuses the
+  visual probe unchanged, so every engine is judged by one ruler.
 - Then the honest caveat: emulation is not the phone. Anything touching
   files, dates, sheets, gestures or storage gets verified on a real
   iPhone, and the report says what could not be verified.
