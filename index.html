@@ -2218,12 +2218,21 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
    removed above), no icon. Same quiet-action rule as Remove all abs. */
 .coach-swap-row .coach-hide{text-decoration:underline;text-underline-offset:4px}
 /* ===== v67: arrange your pages ===== */
-.v67-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}
-.v67-bar-note{flex:1;color:var(--muted);font-size:var(--fs-small);line-height:1.45}
-.v67-editbtn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--divider);background:var(--panel2);color:var(--mint);font:inherit;font-weight:650;font-size:var(--fs-body-sm);cursor:pointer}
-.v67-editbtn .ico svg{width:17px;height:17px}
-.v67-editbtn:active{transform:scale(.97)}
-.v67-done{background:var(--mint);color:var(--on-accent);border-color:transparent}
+/* v68: Edit lives in the page header, iOS style -- a quiet mint text
+   button in the date row, same corner on every page, Done in the same
+   spot (bold, the way iOS marks the way out). It used to float as a
+   pill between cards, which read as a stray control, not a mode. */
+.topbar>.eyebrow{flex:1 1 auto;min-width:0}
+.topright{flex:none}
+.v67-editbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:6px 8px;margin:-6px 0;border:0;background:none;color:var(--mint);font:inherit;font-weight:600;font-size:var(--fs-body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.v67-editbtn:active{opacity:.55}
+.v67-editbtn:focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:10px}
+.v67-done{font-weight:750}
+.v67-arrange-head{margin-top:20px}
+.v67-arrange-head h2{margin:0}
+.v67-arrange-head p{color:var(--muted);font-size:var(--fs-small);line-height:1.5;margin:5px 0 0}
+/* while arranging, the header rides along so Done is never a scroll away */
+.topbar.v68-editing{position:sticky;top:0;z-index:40;background:var(--bg);padding:calc(6px + var(--safe-top,0px)) 0 6px;margin-bottom:18px;border-bottom:1px solid var(--divider)}
 .v67-list{margin-top:14px;background:var(--panel);border:1px solid var(--divider);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-sm)}
 .v67-row{display:flex;align-items:center;gap:6px;min-height:58px;padding:7px 10px 7px 14px;background:var(--panel);position:relative}
 .v67-row+.v67-row{border-top:1px solid var(--divider)}
@@ -2259,7 +2268,7 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v67';
+const APP_VERSION='v68';
 /* ===== v63: ONE validation system (NN/g + GOV.UK + Apple HIG + WCAG 3.3.1/3.3.3).
    Rules, app-wide: validate on blur/submit, never while first typing; once a
    field is in error re-check every keystroke so it clears the instant it is
@@ -2948,22 +2957,35 @@ function _healthClean(h){
 const V67_PAGES={
  dashboard:{name:'Home',sections:{
   'health-today':'Health today','recovery-estimate':'Recovery estimate',
+  'coach-insights':'Coach insights',
   'streak':'Streak and today\u2019s food','at-a-glance':'At a glance',
   'your-weekly-split':'Your weekly split and recent sessions'},
-  order:['health-today','recovery-estimate','streak','at-a-glance','your-weekly-split']},
+  /* v68 flow: hero (fixed) says what today is, then how you are,
+     what the coach makes of it, today so far, the week around it,
+     and lifetime numbers last -- history never interrupts today. */
+  order:['health-today','recovery-estimate','coach-insights','streak','your-weekly-split','at-a-glance']},
  progress:{name:'Progress',sections:{
   'at-a-glance':'At a glance','personal-bests':'Personal bests',
   'strength-trend':'Strength trend','core-strength-score':'Core Strength Score',
+  'coach-insights':'Coach insights',
   'muscle-map':'Muscle map','weekly-volume':'Weekly volume',
   'body-recovery':'Body & recovery'},
-  order:['at-a-glance','personal-bests','strength-trend','core-strength-score','muscle-map','weekly-volume','body-recovery']},
+  /* v68 flow: the headline, the reward, the evidence (trend, core),
+     the coach reading that evidence, then muscles, volume, body. */
+  order:['at-a-glance','personal-bests','strength-trend','core-strength-score','coach-insights','muscle-map','weekly-volume','body-recovery']},
  diet:{name:'Diet',sections:{
   'log-food':'Log food','today':'Today','water':'Water',
   'todays-log':'Today\u2019s log','calorie-coach':'Calorie coach',
-  'protein-honestly':'Protein, honestly','last-7-days':'Last 7 days',
-  'fasting':'Fasting','meal-templates':'Meal templates','meal-ideas':'Meal ideas',
+  'protein-honestly':'Protein, honestly','why-protein-first':'Why protein first',
+  'last-7-days':'Last 7 days',
+  'fasting':'Fasting','active-diet-plan':'Your diet plan',
+  'meal-templates':'Meal templates','meal-ideas':'Meal ideas',
   'diet-plans':'Diet plans','daily-targets':'Daily targets','your-details':'Your details'},
-  order:['log-food','today','water','todays-log','calorie-coach','protein-honestly','last-7-days','fasting','meal-templates','meal-ideas','diet-plans','daily-targets','your-details'],
+  /* v68 flow: log it, see today, water, what you logged; then the
+     feedback (coach, protein, the why beside the protein it explains,
+     the week); then planning (your plan, templates, ideas, other
+     plans); setup last. Education never stands in front of lunch. */
+  order:['log-food','today','water','todays-log','calorie-coach','protein-honestly','why-protein-first','last-7-days','fasting','active-diet-plan','meal-templates','meal-ideas','diet-plans','daily-targets','your-details'],
   locked:['log-food']},
  health:{name:'Health',sections:{
   'today':'Today','vitals':'Sleep, heart and steps','apple-health':'Apple Health',
@@ -2993,23 +3015,39 @@ function _v67Slug(t){return String(t||'').toLowerCase().normalize('NFD')
 function _v67SectionId(page,el){
  if(el.classList.contains('statgrid'))return 'at-a-glance';
  if(el.classList.contains('health-vitals'))return 'vitals';
+ if(el.classList.contains('v54-insight'))return 'coach-insights'; /* heading changes with the insight; the section does not */
+ if(page==='diet'&&el.classList.contains('card--active'))return 'active-diet-plan'; /* heading is the plan's name */
+ if(el.classList.contains('d2-details'))return 'your-details'; /* v68: filled in, Your details folds into a disclosure -- same section, different clothes */
  if(page==='diet'&&el.querySelector('[data-action="diet2-picker"]'))return 'log-food'; /* Home's food card carries the same button; it is not this section */
+ if(el.tagName==='DETAILS'){const t=el.querySelector('.disc-title')||el.querySelector(':scope > summary');
+  return t?_v67Slug(t.textContent):''}
  const h=el.querySelector('h2,h3');
  return h?_v67Slug(h.textContent):'';
 }
 function _v67Collect(page){
  const main=document.querySelector('.main');if(!main)return null;
+ /* v68: top-level disclosures are sections too. Leaving them out was
+    the whole bug in Jordan's screenshot -- the cards moved around
+    them, so Your details (a disclosure once filled in) surfaced at
+    the top of Diet and Why protein first could never move at all.
+    The v67 tests missed it because their fixture had no protein
+    target, so Your details rendered as a plain card. Onboarding
+    stays fixed with the hero it replaces: a first-run welcome is
+    not furniture, and hiding it is its own Not now button. */
  const els=[...main.children].filter(el=>
+  el.getAttribute&&el.getAttribute('aria-label')!=='Getting started'&&(
   (el.tagName==='SECTION'&&el.classList.contains('card'))||
+  el.tagName==='DETAILS'||
   el.classList.contains('statgrid')||el.classList.contains('grid2')||
-  el.classList.contains('health-vitals'));
+  el.classList.contains('health-vitals')));
  const seen=new Set(),items=[];
  for(const el of els){
   let id=_v67SectionId(page,el);
   if(!id)continue;
   if(seen.has(id)){let n=2;while(seen.has(id+'-'+n))n++;id=id+'-'+n}
   seen.add(id);
-  const h=el.querySelector('h2,h3');
+  const h=el.querySelector('.disc-title')||el.querySelector('h2,h3')||
+   (el.tagName==='DETAILS'?el.querySelector(':scope > summary'):null);
   items.push({id,el,title:V67_PAGES[page].sections[id]||
    (h?h.textContent.trim():'Section')});
  }
@@ -3052,16 +3090,20 @@ function _v67Apply(){
  const {ordered,hidden,isNew,customized}=_v67Arrange(page,items);
  const anchor=items[items.length-1].el.nextSibling;
  const editing=_v67Editing===page;
- /* The Edit row: one quiet, clearly tappable pill above the sections.
-    Home's hero and backup banner stay fixed above it on purpose —
-    today\u2019s workout and a data warning are not furniture. */
- const bar=document.createElement('div');
- bar.className='v67-bar';
- bar.innerHTML=editing
-  ?`<span class="v67-bar-note">Drag, or use the arrows. Minus hides a section, never its data.</span>
-    <button class="v67-editbtn v67-done" data-action="v67-done">${ic('check')} Done</button>`
-  :`<button class="v67-editbtn" data-action="v67-edit" aria-label="Edit the order of sections on this page">${ic('sliders')} Edit</button>`;
- main.insertBefore(bar,items[0].el);
+ /* v68: Edit sits in the page header -- the date row, just before
+    the Forge mark -- the corner iOS trained every thumb to check,
+    identical on all four pages. Done takes the exact same spot.
+    Home's hero and backup banner stay fixed on purpose: today's
+    workout and a data warning are not furniture. */
+ const btn=document.createElement('button');
+ btn.className='v67-editbtn'+(editing?' v67-done':'');
+ btn.dataset.action=editing?'v67-done':'v67-edit';
+ btn.textContent=editing?'Done':'Edit';
+ if(!editing)btn.setAttribute('aria-label','Edit the order of sections on this page');
+ const tr=main.querySelector('.topbar .topright');
+ if(tr){tr.insertBefore(btn,tr.querySelector('.avatar'));
+  if(editing)tr.closest('.topbar').classList.add('v68-editing')}
+ else main.insertBefore(btn,items[0].el);
  if(!editing){
   for(const it of ordered){
    it.el.style.display=hidden.has(it.id)?'none':'';
@@ -3083,6 +3125,10 @@ function _v67Apply(){
  const list=document.createElement('div');
  list.className='v67-list';list.id='v67-list';
  list.setAttribute('aria-label','Sections on this page, in order');
+ const head=document.createElement('div');head.className='v67-arrange-head';
+ head.innerHTML=`<h2>Arrange ${esc(V67_PAGES[page].name)}</h2>
+  <p>Drag a section, or use the arrows. Minus hides a section, never its data. Done is up top when you are happy.</p>`;
+ main.insertBefore(head,anchor);
  list.innerHTML=ordered.map((it,i)=>{
   const off=hidden.has(it.id),lock=locked.includes(it.id);
   return `<div class="v67-row${off?' v67-off':''}" data-v67-id="${esc(it.id)}">
@@ -3168,8 +3214,8 @@ function _v67WireDrag(page,hidden){
 function _v67Action(action,target){
  const page=_v67Editing||view;
  if(action==='v67-edit'){if(V67_PAGES[view]){_v67Editing=view;_v67Confirm=null;render();
-   const l=document.getElementById('v67-list');
-   if(l)l.scrollIntoView({block:'start',behavior:'auto'})}return true}
+   const l=document.querySelector('.v67-arrange-head')||document.getElementById('v67-list');
+   if(l){const y=l.getBoundingClientRect().top+window.scrollY-84;window.scrollTo(0,Math.max(0,y))}}return true}
  if(action==='v67-done'){_v67Editing=null;_v67Confirm=null;render();return true}
  if(action==='v67-reset-cancel'){_v67Confirm=null;render();return true}
  if(action==='v67-reset'){_v67Confirm=page;render();return true}
@@ -3203,7 +3249,7 @@ function _v67SettingsHtml(){
  const lay=_cleanPageLayout(state.pageLayout);
  const changed=Object.keys(lay).filter(p=>lay[p].order.length||lay[p].hidden.length);
  return setGroup('Page layout',
-  `<div class="set-block">${setLabel('Arrange your pages','Home, Progress, Diet and Health each have an Edit button above their sections. Drag or use the arrows, hide what you never look at, and the arrangement travels in your backup. Hiding a section never deletes its data.')}
+  `<div class="set-block">${setLabel('Arrange your pages','Home, Progress, Diet and Health each have an Edit button at the top of the page. Drag or use the arrows, hide what you never look at, and the arrangement travels in your backup. Hiding a section never deletes its data.')}
    ${_v67Confirm==='all'
     ?`<p class="hint" style="margin-top:10px">Every page returns to the recommended order, with all sections shown. Your data is untouched.</p>
       <div class="actions"><button class="btn secondary" data-action="v67-reset-cancel">Keep mine</button>
@@ -7853,7 +7899,7 @@ const V62_GLOSSARY=[
   ['To failure','Continuing a set until another clean rep is not possible. Useful in small doses, mostly on machines and smaller exercises.'],
   ['Reps left','How many more clean reps you had in you on your hardest set. One optional tap that helps the coach judge the next jump.'],
   ['Paired exercises (superset)','Two exercises done back to back, one set each, with a single shared rest after the pair. Saves time without cutting work.'],
-  ['Edit sections','The Edit button above the sections on Home, Progress, Diet and Health. Drag sections into your own order, hide what you never look at, or reset to the recommended arrangement. Hiding never deletes data, and your layout travels in your backup.'],
+  ['Edit sections','The Edit button at the top of Home, Progress, Diet and Health, beside the date. Drag sections into your own order, hide what you never look at, or reset to the recommended arrangement. Hiding never deletes data, and your layout travels in your backup.'],
   ['Setup reminder','Your own note pinned to an exercise, like seat height or grip, shown every time you log it.'],
   ['Abs finisher','A short block of core work at the end of a workout, usually three moves. Always optional, first thing skipped on a short day.']]],
  ['The coach',[
