@@ -1193,14 +1193,15 @@
     });
     return Object.keys(groups).map(function (k) {
       var g = groups[k];
-      var growth = GROWTH_BANDS[k] || [10, 18];
-      var minimum = growth[0] - 4; // 6 for the standard 10-18 band
+      var band = growthBandFor(k); // one table, shared with the muscle map
+      var growth = band.growth;
+      var minimum = band.minimum; // 6 for the standard 10-18 band
       var zone = g.sets < minimum ? 'low'
         : g.sets < growth[0] ? 'minimum'
         : g.sets <= growth[1] ? 'growth'
         : g.sets <= growth[1] + 4 ? 'high' : 'very-high';
       g.zone = zone;
-      g.band = { minimum: minimum, growth: growth.slice(), high: [growth[1] + 1, growth[1] + 4] };
+      g.band = band;
       g.softened = softened && zone === 'low';
       g.label = g.softened
         ? 'Building up — plenty for now, typical range is higher'
@@ -1212,6 +1213,49 @@
       return (b.sets / b.band.growth[0] - a.sets / a.band.growth[0]) ||
              (b.sets - a.sets) || (a.key < b.key ? -1 : 1);
     });
+  }
+
+/* ---------- muscle map sources (v50) ----------
+     The heatmap must show all eleven muscles, including the ones with
+     zero sets this week — but volumeBands only returns trained muscles,
+     and a second copy of the growth table in the UI would drift. So the
+     keys and the band lookup are exported from here, the one place the
+     table lives, and volumeBands itself now reads through growthBandFor.
+     lastTrainedByMuscle is its own full-history scan because recovery
+     deliberately only looks back 7 days: "neglected for three weeks"
+     cannot be answered from a 7-day window. Same rules as everywhere
+     else: done working sets only (warm-ups never count), direct sets
+     only, sub-parts aggregated to muscles, future sessions ignored. */
+  var MUSCLE_KEYS = ['chest', 'back', 'shoulders', 'core', 'quads',
+    'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'forearms'];
+  function growthBandFor(key) {
+    var growth = (GROWTH_BANDS[key] || [10, 18]).slice();
+    return { minimum: growth[0] - 4, growth: growth,
+             high: [growth[1] + 1, growth[1] + 4] };
+  }
+  function lastTrainedByMuscle(sessions, swapInfo, today) {
+    swapInfo = isObj(swapInfo) ? swapInfo : {};
+    var todayKey = dateKey(today) || dateKey(Date.now());
+    var out = {};
+    MUSCLE_KEYS.forEach(function (k) {
+      out[k] = { key: k, lastDate: null, daysSince: null };
+    });
+    sortedSessions(sessions).forEach(function (s) {
+      var key = dateKey(s.date);
+      if (!key || key > todayKey) return; // never the future
+      arr(s.exercises).filter(isObj).forEach(function (e) {
+        var part = isObj(swapInfo[e.id]) ? swapInfo[e.id].part : null;
+        if (!part) return;
+        var gk = muscleOfPart(part);
+        if (!out[gk]) return; // unknown / other: not a mapped muscle
+        if (!doneWorkingSets(e.sets).length) return;
+        if (!out[gk].lastDate || key > out[gk].lastDate) out[gk].lastDate = key;
+      });
+    });
+    MUSCLE_KEYS.forEach(function (k) {
+      if (out[k].lastDate) out[k].daysSince = daysBetween(out[k].lastDate, todayKey);
+    });
+    return out;
   }
 
   /* ---------- ranked swaps (spec 3.7, heuristic) ---------- */
@@ -1485,7 +1529,7 @@
   }
 
   var Coach = {
-    VERSION: 1,
+    VERSION: 2,
     LB_PER_KG: LB_PER_KG,
     BIG_LIFT_IDS: BIG_LIFT_IDS.slice(), ASSISTED_IDS: ASSISTED_IDS.slice(),
     toDisplay: toDisplay, fromDisplay: fromDisplay, formatWeight: formatWeight,
@@ -1500,6 +1544,8 @@
     platesPerSide: platesPerSide,
     recoveryByMuscle: recoveryByMuscle,
     volumeBands: volumeBands,
+    MUSCLE_KEYS: MUSCLE_KEYS.slice(), growthBandFor: growthBandFor,
+    lastTrainedByMuscle: lastTrainedByMuscle,
     rankSwaps: rankSwaps,
     estimateDuration: estimateDuration, paceFactor: paceFactor, trimPlan: trimPlan,
     defaultCoachSettings: defaultCoachSettings,
