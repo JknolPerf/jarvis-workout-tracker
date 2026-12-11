@@ -2217,6 +2217,39 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
    tappable -- muted text, transparent border (the ghost border is
    removed above), no icon. Same quiet-action rule as Remove all abs. */
 .coach-swap-row .coach-hide{text-decoration:underline;text-underline-offset:4px}
+/* ===== v67: arrange your pages ===== */
+.v67-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px}
+.v67-bar-note{flex:1;color:var(--muted);font-size:var(--fs-small);line-height:1.45}
+.v67-editbtn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--divider);background:var(--panel2);color:var(--mint);font:inherit;font-weight:650;font-size:var(--fs-body-sm);cursor:pointer}
+.v67-editbtn .ico svg{width:17px;height:17px}
+.v67-editbtn:active{transform:scale(.97)}
+.v67-done{background:var(--mint);color:var(--on-accent);border-color:transparent}
+.v67-list{margin-top:14px;background:var(--panel);border:1px solid var(--divider);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.v67-row{display:flex;align-items:center;gap:6px;min-height:58px;padding:7px 10px 7px 14px;background:var(--panel);position:relative}
+.v67-row+.v67-row{border-top:1px solid var(--divider)}
+.v67-title{flex:1;min-width:0;font-weight:620;font-size:var(--fs-body-sm);line-height:1.35;padding:0 4px}
+.v67-hidden-note{display:block;color:var(--muted2);font-size:var(--fs-caption);font-weight:550;margin-top:1px}
+.v67-off .v67-title{color:var(--muted2)}
+.v67-new{display:inline-block;vertical-align:2px;margin-left:4px;padding:1px 8px;border-radius:999px;background:var(--icon-tile);color:var(--mint);font-size:var(--fs-caption);font-weight:700}
+.v67-round{flex:0 0 auto;width:30px;height:30px;margin-right:4px;border-radius:50%;border:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;position:relative}
+.v67-round::after{content:"";position:absolute;inset:-7px}
+.v67-round .ico svg{width:16px;height:16px}
+.v67-minus{background:var(--red)}
+.v67-plus{background:var(--mintdark)}
+.v67-lock{flex:0 0 auto;width:30px;height:30px;margin-right:4px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--icon-tile);color:var(--muted)}
+.v67-lock .ico svg{width:15px;height:15px}
+.v67-arrow{flex:0 0 auto;width:44px;height:44px;border-radius:12px;border:1px solid var(--divider);background:var(--panel2);color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.v67-arrow .ico svg{width:18px;height:18px}
+.v67-arrow:disabled{opacity:.28;cursor:default}
+.v67-arrow:active:not(:disabled){transform:scale(.94)}
+.v67-handle{flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted2);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.v67-handle .ico svg{width:20px;height:20px}
+.v67-dragging{z-index:5;background:var(--panel2);box-shadow:0 14px 34px rgba(0,0,0,.35);border-radius:14px;cursor:grabbing}
+.v67-foot{margin-top:16px;text-align:center}
+.v67-foot .hint{margin-top:8px}
+.v67-confirm{text-align:left}
+.v67-empty{margin-top:16px}
+@media (max-width:360px){.v67-row{gap:3px;padding:7px 6px 7px 10px}.v67-arrow{width:40px}.v67-handle{width:38px}}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./photos.js"></script>
@@ -2226,7 +2259,7 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v66';
+const APP_VERSION='v67';
 /* ===== v63: ONE validation system (NN/g + GOV.UK + Apple HIG + WCAG 3.3.1/3.3.3).
    Rules, app-wide: validate on blur/submit, never while first typing; once a
    field is in error re-check every keystroke so it clears the instant it is
@@ -2576,7 +2609,7 @@ const photoSrc=u=>u&&u.indexOf('ph:')===0?((typeof PHOTOS!=='undefined'&&PHOTOS[
 const imgFor=e=>(e.images&&photoSrc(e.images[0]))||'';
 const mediaBadge=e=>e.mediaPending?'<span class="tag gold">NO PHOTO YET</span>':'';
 
-const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],shareCardDetail:'full',hintsSeen:{},disclosures:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
+const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],shareCardDetail:'full',hintsSeen:{},disclosures:{},pageLayout:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
 /* ===== v44: backup import migrator + boot self-heal =====
    The ORIGINAL Forge app exported only {version,units,sound,sessions,draft},
    and its sessions/drafts carried no dayExercises/absExercises template.
@@ -2886,6 +2919,302 @@ function _healthClean(h){
 }
 /* Convert any known state shape (original, intermediate, current) into the
    current one. Throws only when the workout history itself is unusable. */
+/* ===== v67: arrange your pages (Edit, reorder, hide, reset) =====
+   Jordan, 2026-12-11: "add a edit cta with other ctas that make sense
+   with it on pages like progress if you want to customize the order of
+   each section from top to bottom" and "make it have a way to revert
+   back to default arrangement but default will be the best most
+   logical arrangement."
+
+   Pattern, from the evidence (hidden_files/v67-layout-evidence.md):
+   Apple Health Summary is the reference — Edit beside the sections,
+   the page folds to title rows, drag the handle, minus to remove,
+   Done. NN/g's warning rides along: most people never customize, so
+   the DEFAULT order is the real product. Defaults below were
+   re-derived per page (answer first, daily actions before weekly
+   reading, setup last), not inherited from build order.
+
+   Architecture: a post-render layer. Page renderers are untouched —
+   sections are the top-level cards of .main, identified by stable ids
+   (heading slug, with markers for heading-less cards), then ordered
+   in the DOM. That keeps every data flow, sheet and form exactly as
+   tested, and a section a future version adds simply appears at the
+   end, badged New in Edit. Layout lives in state.pageLayout,
+   whitelist-cleaned like tabBar, so it rides the backup; old backups
+   have none and get the defaults. Hiding a section hides a card,
+   never data. Drag is pointer events (HTML5 drag does not exist on
+   touch) with edge auto-scroll, and up/down arrows sit beside it as
+   the foolproof, accessible base — reliability over fancy. */
+const V67_PAGES={
+ dashboard:{name:'Home',sections:{
+  'health-today':'Health today','recovery-estimate':'Recovery estimate',
+  'streak':'Streak and today\u2019s food','at-a-glance':'At a glance',
+  'your-weekly-split':'Your weekly split and recent sessions'},
+  order:['health-today','recovery-estimate','streak','at-a-glance','your-weekly-split']},
+ progress:{name:'Progress',sections:{
+  'at-a-glance':'At a glance','personal-bests':'Personal bests',
+  'strength-trend':'Strength trend','core-strength-score':'Core Strength Score',
+  'muscle-map':'Muscle map','weekly-volume':'Weekly volume',
+  'body-recovery':'Body & recovery'},
+  order:['at-a-glance','personal-bests','strength-trend','core-strength-score','muscle-map','weekly-volume','body-recovery']},
+ diet:{name:'Diet',sections:{
+  'log-food':'Log food','today':'Today','water':'Water',
+  'todays-log':'Today\u2019s log','calorie-coach':'Calorie coach',
+  'protein-honestly':'Protein, honestly','last-7-days':'Last 7 days',
+  'fasting':'Fasting','meal-templates':'Meal templates','meal-ideas':'Meal ideas',
+  'diet-plans':'Diet plans','daily-targets':'Daily targets','your-details':'Your details'},
+  order:['log-food','today','water','todays-log','calorie-coach','protein-honestly','last-7-days','fasting','meal-templates','meal-ideas','diet-plans','daily-targets','your-details'],
+  locked:['log-food']},
+ health:{name:'Health',sections:{
+  'today':'Today','vitals':'Sleep, heart and steps','apple-health':'Apple Health',
+  'bodyweight':'Bodyweight','add-a-day-by-hand':'Add a day by hand',
+  'private-by-design':'Private by design'},
+  order:['today','vitals','apple-health','bodyweight','add-a-day-by-hand','private-by-design']}
+};
+let _v67Editing=null,_v67Confirm=null;
+function _cleanPageLayout(v){
+ const out={};
+ if(!v||typeof v!=='object'||Array.isArray(v))return out;
+ for(const page of Object.keys(V67_PAGES)){
+  const p=v[page];if(!p||typeof p!=='object'||Array.isArray(p))continue;
+  const clean=a=>{const seen=new Set(),r=[];
+   for(const x of (Array.isArray(a)?a:[]).slice(0,80))
+    if(typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,59}$/.test(x)&&!seen.has(x)){seen.add(x);r.push(x)}
+   return r.slice(0,40)};
+  const order=clean(p.order),hidden=clean(p.hidden)
+   .filter(id=>!(V67_PAGES[page].locked||[]).includes(id));
+  if(order.length||hidden.length)out[page]={order,hidden};
+ }
+ return out;
+}
+function _v67Slug(t){return String(t||'').toLowerCase().normalize('NFD')
+ .replace(/[\u0300-\u036f]/g,'').replace(/[\u2019']/g,'').replace(/&/g,' ')
+ .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)}
+function _v67SectionId(page,el){
+ if(el.classList.contains('statgrid'))return 'at-a-glance';
+ if(el.classList.contains('health-vitals'))return 'vitals';
+ if(page==='diet'&&el.querySelector('[data-action="diet2-picker"]'))return 'log-food'; /* Home's food card carries the same button; it is not this section */
+ const h=el.querySelector('h2,h3');
+ return h?_v67Slug(h.textContent):'';
+}
+function _v67Collect(page){
+ const main=document.querySelector('.main');if(!main)return null;
+ const els=[...main.children].filter(el=>
+  (el.tagName==='SECTION'&&el.classList.contains('card'))||
+  el.classList.contains('statgrid')||el.classList.contains('grid2')||
+  el.classList.contains('health-vitals'));
+ const seen=new Set(),items=[];
+ for(const el of els){
+  let id=_v67SectionId(page,el);
+  if(!id)continue;
+  if(seen.has(id)){let n=2;while(seen.has(id+'-'+n))n++;id=id+'-'+n}
+  seen.add(id);
+  const h=el.querySelector('h2,h3');
+  items.push({id,el,title:V67_PAGES[page].sections[id]||
+   (h?h.textContent.trim():'Section')});
+ }
+ return items.length>=2?{main,items}:null;
+}
+/* Saved order first (it lists every section the user has seen, hidden
+   included), then anything new at the end in default position order.
+   No saved layout: the evidence default, unknowns last. */
+function _v67Arrange(page,items){
+ const saved=(state.pageLayout||{})[page];
+ const byId=new Map(items.map(i=>[i.id,i]));
+ const def=V67_PAGES[page].order;
+ const rank=id=>{const i=def.indexOf(id);return i<0?999:i};
+ let ordered=[],isNew=new Set();
+ if(saved&&saved.order.length){
+  ordered=saved.order.filter(id=>byId.has(id)).map(id=>byId.get(id));
+  const rest=items.filter(i=>!saved.order.includes(i.id))
+   .sort((a,b)=>rank(a.id)-rank(b.id));
+  rest.forEach(i=>isNew.add(i.id));
+  ordered=ordered.concat(rest);
+ }else{
+  ordered=items.slice().sort((a,b)=>rank(a.id)-rank(b.id)||
+   items.indexOf(a)-items.indexOf(b));
+ }
+ return {ordered,hidden:new Set(saved?saved.hidden:[]),isNew,
+  customized:Boolean(saved&&(saved.order.length||saved.hidden.length))};
+}
+function _v67Save(page,order,hidden){
+ state.pageLayout=_cleanPageLayout(state.pageLayout);
+ state.pageLayout[page]={order,hidden:[...hidden]};
+ state.pageLayout=_cleanPageLayout(state.pageLayout);save();
+}
+function _v67Apply(){
+ const page=view;
+ if(!V67_PAGES[page]){_v67Editing=null;_v67Confirm=null;return}
+ if(page==='diet'&&typeof dietPlanDetail!=='undefined'&&dietPlanDetail)return;
+ if(_v67Editing&&_v67Editing!==page)_v67Editing=null;
+ const got=_v67Collect(page);if(!got)return;
+ const {main,items}=got;
+ const {ordered,hidden,isNew,customized}=_v67Arrange(page,items);
+ const anchor=items[items.length-1].el.nextSibling;
+ const editing=_v67Editing===page;
+ /* The Edit row: one quiet, clearly tappable pill above the sections.
+    Home's hero and backup banner stay fixed above it on purpose —
+    today\u2019s workout and a data warning are not furniture. */
+ const bar=document.createElement('div');
+ bar.className='v67-bar';
+ bar.innerHTML=editing
+  ?`<span class="v67-bar-note">Drag, or use the arrows. Minus hides a section, never its data.</span>
+    <button class="v67-editbtn v67-done" data-action="v67-done">${ic('check')} Done</button>`
+  :`<button class="v67-editbtn" data-action="v67-edit" aria-label="Edit the order of sections on this page">${ic('sliders')} Edit</button>`;
+ main.insertBefore(bar,items[0].el);
+ if(!editing){
+  for(const it of ordered){
+   it.el.style.display=hidden.has(it.id)?'none':'';
+   main.insertBefore(it.el,anchor);
+  }
+  if(ordered.every(i=>hidden.has(i.id))){
+   const e=document.createElement('section');e.className='card v67-empty';
+   e.innerHTML=`<h3>Everything here is hidden</h3>
+    <p class="hint">Nothing is deleted. Tap Edit and bring back what you want, or reset to the default arrangement.</p>
+    <div class="actions"><button class="btn secondary" data-action="v67-edit">Edit sections</button></div>`;
+   main.insertBefore(e,anchor);
+  }
+  return;
+ }
+ /* Edit mode: the page folds to title rows, Apple Health style, so a
+    13-section Diet page reorders in about a screen. */
+ items.forEach(i=>i.el.style.display='none');
+ const locked=V67_PAGES[page].locked||[];
+ const list=document.createElement('div');
+ list.className='v67-list';list.id='v67-list';
+ list.setAttribute('aria-label','Sections on this page, in order');
+ list.innerHTML=ordered.map((it,i)=>{
+  const off=hidden.has(it.id),lock=locked.includes(it.id);
+  return `<div class="v67-row${off?' v67-off':''}" data-v67-id="${esc(it.id)}">
+   ${lock?`<span class="v67-lock" title="Always shown" aria-label="Always shown">${ic('shield')}</span>`
+    :`<button class="v67-round ${off?'v67-plus':'v67-minus'}" data-action="v67-toggle" data-id="${esc(it.id)}"
+      aria-label="${off?'Show':'Hide'} ${esc(it.title)}">${off?ic('plus'):'<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></span>'}</button>`}
+   <span class="v67-title">${esc(it.title)}${isNew.has(it.id)?' <span class="v67-new">New</span>':''}
+    ${off?'<span class="v67-hidden-note">Hidden</span>':lock?'<span class="v67-hidden-note">Always shown</span>':''}</span>
+   <button class="v67-arrow" data-action="v67-up" data-id="${esc(it.id)}" ${i===0?'disabled':''} aria-label="Move ${esc(it.title)} up">${ic('chevup')}</button>
+   <button class="v67-arrow" data-action="v67-down" data-id="${esc(it.id)}" ${i===ordered.length-1?'disabled':''} aria-label="Move ${esc(it.title)} down">${ic('chevdown')}</button>
+   <span class="v67-handle" data-v67-handle="${esc(it.id)}" aria-hidden="true" title="Drag to reorder">${ic('menu')}</span>
+  </div>`}).join('');
+ main.insertBefore(list,anchor);
+ const foot=document.createElement('div');foot.className='v67-foot';
+ foot.innerHTML=_v67Confirm===page
+  ?`<section class="card v67-confirm"><h3>Back to the default arrangement?</h3>
+     <p class="hint">${esc(V67_PAGES[page].name)} returns to the recommended order, with every section shown. Your data is untouched, and you can rearrange again any time.</p>
+     <div class="actions"><button class="btn secondary" data-action="v67-reset-cancel">Keep mine</button>
+     <button class="btn" data-action="v67-reset-yes">Reset to default</button></div></section>`
+  :`<button class="btn quiet" data-action="v67-reset" ${customized?'':'disabled'}>Reset to default arrangement</button>
+    ${customized?'':'<p class="hint">This page is already in the recommended order.</p>'}`;
+ main.insertBefore(foot,anchor);
+ _v67WireDrag(page,hidden);
+}
+/* Pointer drag: the handle captures the pointer, the row follows the
+   finger, siblings step aside, edges auto-scroll. Commit on release.
+   touch-action:none on the handle only, so the rest of the page still
+   scrolls like a page. If anything about a drag goes sideways, the
+   arrows were always there. */
+function _v67WireDrag(page,hidden){
+ const list=document.getElementById('v67-list');if(!list)return;
+ list.querySelectorAll('[data-v67-handle]').forEach(handle=>{
+  handle.addEventListener('pointerdown',e=>{
+   if(e.button&&e.button!==0)return;
+   const row=handle.closest('.v67-row');if(!row)return;
+   e.preventDefault();
+   const startY=e.clientY,rect0=row.getBoundingClientRect(),rowH=rect0.height,grab=startY-rect0.top;
+   let moved=false,scrollTimer=null,lastY=e.clientY,dy=0;
+   row.classList.add('v67-dragging');
+   try{handle.setPointerCapture(e.pointerId)}catch(err){}
+   const step=()=>{
+    /* Keep the grabbed point under the finger even as the row swaps
+       places in the DOM and the page auto-scrolls beneath it. */
+    const natural=row.getBoundingClientRect().top-dy;
+    dy=(lastY-grab)-natural;
+    row.style.transform=`translateY(${dy}px)`;
+    const mid=row.getBoundingClientRect().top+rowH/2;
+    const rows=[...list.querySelectorAll('.v67-row')].filter(r=>r!==row);
+    for(const r of rows){
+     const b=r.getBoundingClientRect(),c=b.top+b.height/2;
+     const before=Boolean(row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING);
+     if(before&&mid>c){list.insertBefore(row,r.nextSibling);moved=true;const n=row.getBoundingClientRect().top-dy;dy=(lastY-grab)-n;row.style.transform=`translateY(${dy}px)`;break}
+     if(!before&&mid<c){list.insertBefore(row,r);moved=true;const n=row.getBoundingClientRect().top-dy;dy=(lastY-grab)-n;row.style.transform=`translateY(${dy}px)`;break}
+    }
+   };
+   const onMove=ev=>{
+    lastY=ev.clientY;moved=moved||Math.abs(ev.clientY-startY)>4;
+    clearInterval(scrollTimer);scrollTimer=null;
+    const edge=70;
+    if(ev.clientY<edge||ev.clientY>window.innerHeight-edge){
+     const dir=ev.clientY<edge?-9:9;
+     scrollTimer=setInterval(()=>{window.scrollBy(0,dir);step()},16);
+    }
+    step();
+   };
+   const finish=()=>{
+    clearInterval(scrollTimer);
+    handle.removeEventListener('pointermove',onMove);
+    handle.removeEventListener('pointerup',finish);
+    handle.removeEventListener('pointercancel',finish);
+    row.classList.remove('v67-dragging');row.style.transform='';
+    if(moved){
+     _v67Save(page,[...list.querySelectorAll('.v67-row')].map(r=>r.dataset.v67Id),hidden);
+     render();
+    }
+   };
+   handle.addEventListener('pointermove',onMove);
+   handle.addEventListener('pointerup',finish);
+   handle.addEventListener('pointercancel',finish);
+  });
+ });
+}
+function _v67Action(action,target){
+ const page=_v67Editing||view;
+ if(action==='v67-edit'){if(V67_PAGES[view]){_v67Editing=view;_v67Confirm=null;render();
+   const l=document.getElementById('v67-list');
+   if(l)l.scrollIntoView({block:'start',behavior:'auto'})}return true}
+ if(action==='v67-done'){_v67Editing=null;_v67Confirm=null;render();return true}
+ if(action==='v67-reset-cancel'){_v67Confirm=null;render();return true}
+ if(action==='v67-reset'){_v67Confirm=page;render();return true}
+ if(action==='v67-reset-yes'){
+  state.pageLayout=_cleanPageLayout(state.pageLayout);
+  delete state.pageLayout[page];save();_v67Confirm=null;render();
+  showToast(V67_PAGES[page].name+' is back to the default arrangement.');return true}
+ if(action==='v67-reset-all'){_v67Confirm='all';render();return true}
+ if(action==='v67-reset-all-yes'){state.pageLayout={};save();_v67Confirm=null;render();
+  showToast('Every page is back to the default arrangement.');return true}
+ if(action==='v67-up'||action==='v67-down'||action==='v67-toggle'){
+  if(!V67_PAGES[page])return true;
+  const got=_v67Collect(page);if(!got)return true;
+  const {ordered,hidden}=_v67Arrange(page,got.items);
+  const order=ordered.map(i=>i.id),id=target.dataset.id,i=order.indexOf(id);
+  if(i<0)return true;
+  if(action==='v67-toggle'){
+   if((V67_PAGES[page].locked||[]).includes(id))return true;
+   if(!hidden.has(id)&&order.filter(x=>!hidden.has(x)).length<=1){
+    showToast('One section has to stay. Show another first, then hide this one.');return true}
+   hidden.has(id)?hidden.delete(id):hidden.add(id);
+  }else{
+   const j=action==='v67-up'?i-1:i+1;
+   if(j<0||j>=order.length)return true;
+   [order[i],order[j]]=[order[j],order[i]];
+  }
+  _v67Save(page,order,hidden);render();return true}
+ return false;
+}
+function _v67SettingsHtml(){
+ const lay=_cleanPageLayout(state.pageLayout);
+ const changed=Object.keys(lay).filter(p=>lay[p].order.length||lay[p].hidden.length);
+ return setGroup('Page layout',
+  `<div class="set-block">${setLabel('Arrange your pages','Home, Progress, Diet and Health each have an Edit button above their sections. Drag or use the arrows, hide what you never look at, and the arrangement travels in your backup. Hiding a section never deletes its data.')}
+   ${_v67Confirm==='all'
+    ?`<p class="hint" style="margin-top:10px">Every page returns to the recommended order, with all sections shown. Your data is untouched.</p>
+      <div class="actions"><button class="btn secondary" data-action="v67-reset-cancel">Keep mine</button>
+      <button class="btn" data-action="v67-reset-all-yes">Reset every page</button></div>`
+    :`<div class="quiet-row"><button class="btn quiet" data-action="v67-reset-all" ${changed.length?'':'disabled'}>Reset every page to default</button></div>
+      ${changed.length?`<p class="hint">Arranged by you: ${esc(changed.map(p=>V67_PAGES[p].name).join(', '))}.</p>`
+       :'<p class="hint">Every page is in the recommended order right now.</p>'}`}
+  </div>`,
+  'The defaults are ordered on purpose: the answer first, daily actions before weekly reading, setup last.');
+}
+
 function normalizeState(data){
  if(!_isObj(data)||!Array.isArray(data.sessions))throw Error('No workout history in this file.');
  if(data.sessions.length>50000)throw Error('That backup is too large to be a Forge backup.');
@@ -2905,7 +3234,8 @@ function normalizeState(data){
   tabBar:_cleanTabBar(data.tabBar), /* v58: whitelisted, deduped, always three real tabs */
   shareCardDetail:data.shareCardDetail==='summary'?'summary':'full', /* v60: session card detail, whitelisted; old backups get the full workout */
   hintsSeen:_cleanHintsSeen(data.hintsSeen), /* v62: first-use tips, whitelisted keys, true only */
-  disclosures:_cleanDisclosures(data.disclosures), /* v64: which sections you left open; slug keys, booleans only, capped */
+  disclosures:_cleanDisclosures(data.disclosures),
+  pageLayout:_cleanPageLayout(data.pageLayout), /* v67: page arrangement, whitelisted pages and slug ids; old backups get the defaults */ /* v64: which sections you left open; slug keys, booleans only, capped */
   sessions,draft,
   lastBackupAt:_numOrNull(data.lastBackupAt),
   programRun:_cleanRun(data.programRun),
@@ -3820,7 +4150,7 @@ function _cleanDisclosures(v){
  return out;
 }
 function _cleanHintsSeen(v){
- const ok=['pause-weights','change-workout','warmup-sets','drop-set','failure','pair','health-import','shorten','training-max','plateau','easier-week','restore','complete'],out={};
+ const ok=['pause-weights','change-workout','warmup-sets','drop-set','failure','pair','health-import','shorten','training-max','plateau','easier-week','restore','complete','edit-layout'],out={};
  if(v&&typeof v==='object'&&!Array.isArray(v))for(const k of ok)if(v[k]===true)out[k]=true;
  return out;
 }
@@ -7457,6 +7787,7 @@ const V62_HINTS={
  'failure':['Last set to failure','Take the last set until you cannot finish another clean rep, then log what you got. Best saved for machines and smaller exercises, not heavy squats or deadlifts.','Mark it to failure'],
  'pair':['Pair with next','Also called a superset: do a set of each exercise back to back, then rest once. It saves real time, and the app will walk you through whose turn it is.','Pair them'],
  'health-import':['Apple Health import','Your health data comes in through a free iPhone Shortcut and stays on this phone. No account, no server, nobody else ever sees it, and the coach only offers gentle heads-ups, never automatic cuts.','Continue']};
+V62_HINTS['edit-layout']=['Arrange this page','Sections fold into rows you can drag into your own order, or hide what you never look at. Hiding never deletes data, Reset brings back the recommended arrangement, and your layout travels in your backup.','Edit sections'];
 let _v62Pending=null;
 function _v62HintSeen(key){return Boolean(state.hintsSeen&&state.hintsSeen[key]===true)}
 function _v62MarkSeen(key){state.hintsSeen=_cleanHintsSeen(state.hintsSeen);state.hintsSeen[key]=true;save()}
@@ -7473,6 +7804,7 @@ function _v62HintKeyFor(action,target){
   return main.length&&main[main.length-1].type!=='failure'?'failure':null}
  if(action==='coach-ss-pair')return 'pair';
  if(action==='health-import'||action==='health-paste-open')return 'health-import';
+ if(action==='v67-edit')return 'edit-layout';
  return null;
 }
 function _v62HintHtml(m){
@@ -7521,6 +7853,7 @@ const V62_GLOSSARY=[
   ['To failure','Continuing a set until another clean rep is not possible. Useful in small doses, mostly on machines and smaller exercises.'],
   ['Reps left','How many more clean reps you had in you on your hardest set. One optional tap that helps the coach judge the next jump.'],
   ['Paired exercises (superset)','Two exercises done back to back, one set each, with a single shared rest after the pair. Saves time without cutting work.'],
+  ['Edit sections','The Edit button above the sections on Home, Progress, Diet and Health. Drag sections into your own order, hide what you never look at, or reset to the recommended arrangement. Hiding never deletes data, and your layout travels in your backup.'],
   ['Setup reminder','Your own note pinned to an exercise, like seat height or grip, shown every time you log it.'],
   ['Abs finisher','A short block of core work at the end of a workout, usually three moves. Always optional, first thing skipped on a short day.']]],
  ['The coach',[
@@ -7654,6 +7987,7 @@ function renderSettings(){
  <div class="settings-page">
   ${setGroup('General',theme+units+switchRow('Rest timer sound','A short beep when the rest countdown ends.',state.sound,'sound-on','sound-off'))}
   ${tabBarSettingsHtml()}
+  ${_v67SettingsHtml()}
   ${coachSettingsHtml()}
   ${healthSettingsHtml()}
   ${diet2SettingsHtml()}
@@ -8275,7 +8609,7 @@ ${(()=>{const calNums=String(nutrition.calorieTarget||'').match(/\d[\d,]*/g);
     nutrition.calorieTarget?'Target about '+fmtCalTarget(nutrition.calorieTarget)+' a day, logged foods only':'Logged foods only — quick protein taps add none',
     calMid?calToday/calMid:null)
   +meterRow('Meals',mealsDone+' / 4',splitStatValue(dietDayType())[1]||'Same protein target on rest days',mealsDone/4)
-  +(nothing?'<p class="hint" style="margin-top:12px">Nothing logged yet today. Log food above is the fastest way in — a meal takes seconds.</p>':'')})()}
+  +(nothing?'<p class="hint" style="margin-top:12px">Nothing logged yet today. The Log food button is the fastest way in — a meal takes seconds.</p>':'')})()}
 </section>
 ${activePlanCardHtml()}${diet2CoachHtml()}${diet2ProteinHtml()}<section class="card" style="margin-top:16px"><div class="cardhead"><h3>${ic('droplet')} Water</h3><span class="tag gray">${fmtNum(t.waterMl||0)} ML</span></div><div class="water-btns"><button class="btn secondary water-btn" data-action="diet-water-minus" aria-label="Remove one glass">− 1 glass</button><button class="btn water-btn water-plus" data-action="diet-water-plus" aria-label="Add one glass">+ 1 glass</button><div class="segmented water-seg" role="group" aria-label="Glass size">${[250,350,500].map(ml=>`<button class="${(t.waterSizeMl||250)===ml?'selected':''}" data-action="water-size-${ml}">${ml} ml</button>`).join('')}</div></div><div class="cardio-fields diet-targets"><div class="field"><label>Daily water goal (250–12,000 ml, blank for suggested)</label><input type="number" min="0" step="250" inputmode="numeric" value="${nutrition.waterTargetMl||''}" data-nutrition-target="waterTargetMl" placeholder="${suggestedWaterMl()} suggested"></div></div><p class="hint">Suggested: about ${fmtNum(suggestedWaterMl())} ml a day${profileWeightLb()?' for your weight':''}. Edit it to suit you.</p></section>
 ${diet2DetailsHtml()}<section class="card" style="margin-top:16px"><div class="cardhead"><h3>Today's log</h3></div>${MEALS.map(m=>`<div class="mini-row diet-row"><button class="set-done ${t.meals[m]?'checked':''}" data-action="diet-tick-${m}" aria-label="Tick ${MEAL_LABELS[m]}">${t.meals[m]?'✓':'○'}</button><div class="mini-text"><strong>${MEAL_LABELS[m]}</strong><span>${MEAL_IDEAS[m].idea}</span></div><div class="diet-protein"><span class="mini-right" style="color:var(--mint)">${t.proteinByMeal[m]} g</span>${[10,20,30].map(a=>`<button class="btn ghost smallbtn" data-action="diet-protein-${m}-${a}">+${a} g</button>`).join('')}</div></div>`).join('')}
@@ -8473,7 +8807,7 @@ function themePref(){return ['light','dark'].includes(state.theme)?state.theme:'
 function resolvedTheme(){const p=themePref();return p!=='system'?p:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
 function applyTheme(){const t=resolvedTheme(),d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=themePref();d.style.colorScheme=t;d.style.background=t==='dark'?'#0B1114':'#EFF4F2';document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t==='dark'?'#0B1114':'#EFF4F2'));return t}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themePref()==='system')applyTheme()})}catch(e){}
-function render(){if(builderDraft)_builderPersist();const _sy=window.scrollY||0;_sheetMemo=_captureSheet();_sheetMemoFresh=true; /* detaching #modal-host to preserve it resets its scrollTop, so the pre-render capture is the truth */try{document.body.dataset.view=view}catch(e){}if(guideImgObserver){guideImgObserver.disconnect();guideImgObserver=null}ensureProgramRun();const content=({dashboard:renderDashboard,plan:renderPlan,workout:renderWorkout,history:renderHistory,progress:renderProgress,guide:renderGuide,settings:renderSettings,diet:renderDiet,programs:renderPrograms,builder:renderBuilder,health:renderHealth,proof:()=>(typeof ProofStory!=='undefined'?ProofStory.renderProof():renderDashboard())}[view]||renderDashboard)();const _oldHost=$('#modal-host');$('#app').innerHTML=shell(content);if(_oldHost){const _nh=$('#modal-host');if(_nh&&_nh!==_oldHost)_nh.replaceWith(_oldHost)} /* v59 QA BUG-04: a page render never rebuilds an open sheet */if(pendingExpandAnim){const _eb=document.querySelector('#exercise-'+pendingExpandAnim+' .exercise-body');pendingExpandAnim=null;if(_eb&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)_eb.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease'})}renderModal();if(view==='guide'){applyGuideFilters();setupGuideImages()}syncSheetScrollLock();if(_sy&&Math.abs((window.scrollY||0)-_sy)>1)window.scrollTo(0,_sy)}
+function render(){if(builderDraft)_builderPersist();const _sy=window.scrollY||0;_sheetMemo=_captureSheet();_sheetMemoFresh=true; /* detaching #modal-host to preserve it resets its scrollTop, so the pre-render capture is the truth */try{document.body.dataset.view=view}catch(e){}if(guideImgObserver){guideImgObserver.disconnect();guideImgObserver=null}ensureProgramRun();const content=({dashboard:renderDashboard,plan:renderPlan,workout:renderWorkout,history:renderHistory,progress:renderProgress,guide:renderGuide,settings:renderSettings,diet:renderDiet,programs:renderPrograms,builder:renderBuilder,health:renderHealth,proof:()=>(typeof ProofStory!=='undefined'?ProofStory.renderProof():renderDashboard())}[view]||renderDashboard)();const _oldHost=$('#modal-host');$('#app').innerHTML=shell(content);try{_v67Apply()}catch(e){} /* v67 layout layer; a layout fault must never take a page down */if(_oldHost){const _nh=$('#modal-host');if(_nh&&_nh!==_oldHost)_nh.replaceWith(_oldHost)} /* v59 QA BUG-04: a page render never rebuilds an open sheet */if(pendingExpandAnim){const _eb=document.querySelector('#exercise-'+pendingExpandAnim+' .exercise-body');pendingExpandAnim=null;if(_eb&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)_eb.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease'})}renderModal();if(view==='guide'){applyGuideFilters();setupGuideImages()}syncSheetScrollLock();if(_sy&&Math.abs((window.scrollY||0)-_sy)>1)window.scrollTo(0,_sy)}
 let _sheetMemo=null,_sheetMemoFresh=false;
 function _sheetKey(){return modal?modal.type+'|'+(modal.view||'')+'|'+(modal.key||modal.exerciseId||modal.id||''):''}
 function _sheetScroller(sheet){return sheet?(sheet.querySelector(':scope > .sheet-scroll')||sheet):null}
@@ -8705,6 +9039,7 @@ function handleClick(event){const target=event.target.closest('[data-action]');i
  const _hintKey=_v62HintKeyFor(action,target);
  if(_hintKey&&!_v62HintSeen(_hintKey)){_v62Pending=target;modal={type:'v62-hint',key:_hintKey};renderModal();return}
  if(modal&&modal.type==='exercise-options'&&(action.startsWith('coach-noprogress-')||action==='coach-ss-pair'||action==='coach-ss-unpair'))modal=null;
+ if(action.startsWith('v67-')){_v67Action(action,target);return}
 if(action.startsWith('pphoto-')||action.startsWith('pmeas-')){if(typeof ProofPhotos!=='undefined')ProofPhotos.action(action,target);return}if(action.startsWith('pstory-')){if(typeof ProofStory!=='undefined')ProofStory.action(action,target);return}if(action.startsWith('switch-')||action.startsWith('onboard-')){if(typeof Switcher!=='undefined')Switcher.action(action,target);return}if(action.startsWith('theme-')){const _t=action.slice(6);state.theme=['light','dark'].includes(_t)?_t:'system';save();applyTheme();render();return}if(action.startsWith('diet2-')){diet2Action(action,target);return}if(action.startsWith('coach-')){coachAction(action,target);return}if(action.startsWith('health-')){healthAction(action,target);return}if(action.startsWith('heat-')){heatAction(action,target);return}if(action.startsWith('rescue-')){rescueAction(action,target);return}if(builderAction(action))return;if(action==='nav-more'){moreOpen=!moreOpen;render();return}if(action==='delete-all-data'){modal={type:'delete-all'};renderModal();return}if(action==='check-updates'){checkForUpdates();return}if(action==='update-now'){applyUpdate();return}if(action==='tabs-reset'){state.tabBar=TAB_DEFAULT.slice();save();render();showToast('Tab bar reset: Workout, Progress, Diet.');return}if(action==='more-close'){moreOpen=false;render();return}if(action.startsWith('nav-')){const page=action.slice(4);const fromChrome=Boolean(target.closest('.sidebar,.mobile-nav,.more-sheet'));if(page==='guide'&&!fromChrome){guidePushed=true;navigate('guide');return}rootNavigate(page);return}if(action==='start-today'){if(state.draft){navigate('workout');return}const id=dayOfWeek();if(id)startWorkout(id);else navigate('plan');return}if(action==='resume'){navigate('workout');return}if(action.startsWith('start-')){startWorkout(action.slice(6));return}if(action.startsWith('expand-')){const id=action.slice(7);const _opening=expanded!==id;expanded=_opening?id:null;if(_opening)pendingExpandAnim=id;render();return}if(action.startsWith('set-')){const parts=action.slice(4).split('-');const index=Number(parts.pop());toggleSet(parts.join('-'),index);return}if(action==='finish'){completeWorkout();return}if(action==='discard'){modal={type:'discard'};renderModal();return}if(action==='cancel-modal'){modal=null;renderModal();return}if(action==='finish-duration-skip'){if(state.draft)state.draft._durationMinOverride='none';modal=null;completeWorkout();return}if(action==='finish-duration-use'){const _e=document.getElementById('finish-duration-min');const _r=_e?v63Validate(_e,v63Spec('durationMin',{label:'Minutes trained',empty:'no'}),{onConfirm:()=>handleClick({target:document.querySelector('[data-action="finish-duration-use"]')})}):{ok:false};if(!_r.ok)return;if(state.draft)state.draft._durationMinOverride=_r.value;modal=null;completeWorkout();return}if(action==='confirm-modal'){confirmModal();return}if(action==='skip-rest'){stopRest();return}if(action==='add-rest'){if(state.draft){state.draft.restEndsAt+=15000;save();tick()}return}if(action==='history-more'){_historyLimit+=60;render();return}if(action==='history-back'){historyDetail=null;render();return}if(action.startsWith('history-')){historyDetail=action.slice(8);render();window.scrollTo(0,0);return}if(action==='edit-history'){if(state.draft){showToast('Finish or discard your current session before editing history.');return}const original=state.sessions.find(s=>s.id===historyDetail);if(!original)return;state.draft=JSON.parse(JSON.stringify(original));state.draft.startedAt=Date.now();state.draft.restEndsAt=0;expanded=state.draft.exercises[0]?.id;save();navigate('workout');return}if(action==='delete-history'){if(state.draft&&state.draft.id===historyDetail){showToast('Finish or discard your edit first \u2014 this workout is open for editing.');return}modal={type:'delete'};renderModal();return}if(action==='diet-fast-enable'){const f=fastingState();f.enabled=true;saveNutrition();render();showToast('Fasting is on — pick a schedule, then tap Start fast when you are ready.');return}if(action==='diet-fast-disable'){const f=fastingState();const wasActive=Boolean(f.active);if(wasActive)endActiveFast(Date.now());f.enabled=false;saveNutrition();render();showToast(wasActive?'Fasting turned off — your active fast was ended and logged.':'Fasting turned off.');return}if(action.startsWith('diet-fast-protocol-')){const f=fastingState();const p=action.slice(19);if(FAST_PROTOCOLS[p]&&!f.active){f.protocol=p;saveNutrition();render()}return}if(action==='diet-fast-start'){const f=fastingState();if(f.enabled&&!f.active){f.active={startedAt:Date.now(),protocol:f.protocol};saveNutrition();render();showToast('Fast started — '+fastLabelLong(f.protocol)+'. It keeps counting even if you close the app.')}return}if(action==='diet-fast-end'){const rec=endActiveFast(Date.now());render();if(rec)showToast('Fast logged: '+fmtFastDur(rec.endedAt-rec.startedAt)+(rec.goalReached?' — goal reached.':' — ended before the goal.'));return}if(action.startsWith('diet-fast-delete-')){modal={type:'fast-delete',id:action.slice(17)};renderModal();return}if(action==='abs-open'){if(state.draft){modal={type:'abs-picker'};renderModal()}return}if(action==='abs-preset-save-open'){if(state.draft&&(state.draft.absExercises||[]).length){modal={type:'abs-preset-save'};renderModal()}return}if(action==='abs-preset-save-confirm'){const s=state.draft;const inp=document.getElementById('abs-preset-name');const name=((inp&&inp.value)||'').trim().slice(0,40)||('My ab circuit '+(absPresets().length+1));if(s&&(s.absExercises||[]).length){const _seen=new Set();const items=s.absExercises.filter(t=>t&&EX[t.id]&&CORE_PARTS.includes(muscleOf(t.id))&&!_seen.has(t.id)&&_seen.add(t.id)).map(t=>({id:t.id,sets:Math.round(dClamp(t.sets||3,1,10)),low:t.low,high:t.high,reps:t.reps,rest:t.rest,restSec:t.restSec,...(t.supersetId?{supersetId:t.supersetId}:{})}));_repairSupersets(items);if(!items.length){showToast('None of the moves in the Abs section are core exercises any more, so there is nothing to save as a combo.');return}const preset={id:'abs-'+uniqueId(),name,items,createdAt:Date.now()};state.absPresets=[...absPresets(),preset];save();modal={type:'abs-picker'};render();renderModal();showToast('Combo saved: '+name)}return}if(action==='abs-preset-rename-confirm'){const p=absPresetById(modal&&modal.id);const inp=document.getElementById('abs-preset-name');const name=((inp&&inp.value)||'').trim().slice(0,40);if(p&&!name){showToast('Type a name first — the combo kept its old name.');return}if(p&&name){p.name=name;save()}modal={type:'abs-picker'};render();renderModal();if(p&&name)showToast('Combo renamed: '+name);return}if(action.startsWith('abs-preset-add-')){const p=absPresetById(action.slice('abs-preset-add-'.length));if(p)loadAbsPreset(p);return}if(action.startsWith('abs-preset-default-')){const id=action.slice('abs-preset-default-'.length);state.defaultAbsPresetId=state.defaultAbsPresetId===id?null:id;save();render();renderModal();showToast(state.defaultAbsPresetId?'Usual abs set. They will be pinned in the Abs section of each new workout.':'Usual abs cleared. The combo itself is still saved.');return}if(action.startsWith('abs-preset-rename-')){modal={type:'abs-preset-rename',id:action.slice('abs-preset-rename-'.length)};renderModal();return}if(action.startsWith('abs-preset-delete-')){modal={type:'abs-preset-delete',id:action.slice('abs-preset-delete-'.length)};renderModal();return}if(action==='abs-add-rec'){const s=state.draft;if(s){const recs=absRecommendations(s);let n=0;for(const t of recs)if(addAbsExercise(t.id))n++;modal=null;render();showToast(n?'Added '+n+' recommended ab move'+(n>1?'s':'')+' — about '+absEstMin(s.absExercises||[])+' minutes.':'Those moves are already in this workout.')}return}if(action.startsWith('abs-add-')){const id=action.slice(8);if(addAbsExercise(id)){render();renderModal();showToast('Added '+exFor(id).name+' to Abs.')}return}if(action==='abs-clear-all'){const s=state.draft;if(s&&(s.absExercises||[]).length){const anyDone=(s.absExercises||[]).some(t=>{const rec=s.exercises.find(x=>x.id===t.id);return rec&&rec.sets.some(x=>x.done)});if(anyDone){modal={type:'abs-clear'};renderModal()}else{clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}}return}
 if(action.startsWith('abs-remove-')){const id=action.slice(11);const s=state.draft;if(s){const rec=s.exercises.find(x=>x.id===id);if(rec&&rec.sets.some(t=>t.done)){modal={type:'abs-remove',id};renderModal()}else{removeAbsExercise(id);render();showToast('Removed '+exFor(id).name+' from Abs.')}}return}if(action.startsWith('dietplan-view-')){const p=dietPlanById(action.slice(14));if(p){dietPlanDetail=p.id;const ap=activeDietPlan();dietPlanWeeksSel=ap&&ap.planId===p.id?ap.weeks:8;render();window.scrollTo(0,0)}return}if(action==='dietplan-goto-details'){dietPlanDetail=null;render();setTimeout(()=>{const _el=document.querySelector('[data-profile="weight"]');if(_el){_el.scrollIntoView({block:'center'});_el.focus({preventScroll:true})}},60);return}if(action==='dietplan-back'){dietPlanDetail=null;render();window.scrollTo(0,0);return}if(action.startsWith('dietplan-weeks-')){const v=action.slice(15);dietPlanWeeksSel=v==='ongoing'?null:Number(v);render();return}if(action.startsWith('dietplan-start-')){const p=dietPlanById(action.slice(15));if(!p)return;const t=dietPlanTargets(p);if(!t){showToast(dietProfileError()||'Enter your weight in Your details first — plan targets are calculated from it.');return}nutrition.dietPlan={planId:p.id,startDate:todayLocal(),weeks:dietPlanWeeksSel};applyDietPlanTargets(p,t);dietPlanDetail=null;render();showToast('Diet plan started: '+p.name+' — ~'+t.protein+' g protein, '+t.calorieText+' calories.');return}if(action==='dietplan-restart'){if(!activeDietPlan())return;modal={type:'dietplan-restart'};renderModal();return}if(action==='dietplan-end'){if(!activeDietPlan())return;modal={type:'dietplan-end'};renderModal();return}if(action.startsWith('diet-tick-')){const m=action.slice(10);if(!MEALS.includes(m))return;const t=todayNutrition();if(t.meals[m]){if(t.foods.some(f=>f.meal===m)||(t.proteinLog||[]).some(x=>x.m===m)||(Number(t.proteinByMeal[m])||0)>0){showToast('That meal has food or protein logged — remove it first if you did not eat it.');return}t.meals[m]=false}else{breakFastIfActive();t.meals[m]=true}saveNutrition();render();return}if(action==='diet-protein-undo'){const t=todayNutrition();const log=Array.isArray(t.proteinLog)?t.proteinLog:[];const q=log[log.length-1];let fi=-1;t.foods.forEach((f,i)=>{if(fi<0||(Number(f.at)||0)>=(Number(t.foods[fi].at)||0))fi=i});const f=fi>=0?t.foods[fi]:null;if(f&&(!q||(Number(f.at)||0)>=(Number(q.at)||0))){t.foods.splice(fi,1);dBumpProtein(t,f.meal,-(Number(f.protein)||0));dUntickIfEmpty(t,f.meal)}else if(q){log.pop();dBumpProtein(t,q.m,-(Number(q.amt)||0));dUntickIfEmpty(t,q.m)}else return;delete t.complete;saveNutrition();render();return}if(action.startsWith('diet-protein-')){const parts=action.slice(13).split('-');const amt=Number(parts.pop());const m=parts.join('-');if(!MEALS.includes(m)||!(amt>0&&amt<=300))return;breakFastIfActive();const t=todayNutrition();if(!Array.isArray(t.proteinLog))t.proteinLog=[];delete t.complete;t.proteinLog.push({m,amt,at:dLogAt(t)});dBumpProtein(t,m,amt);t.meals[m]=true;saveNutrition();render();return}if(action==='diet-water-plus'){const t=todayNutrition();const sz=[250,350,500].includes(t.waterSizeMl)?t.waterSizeMl:250;const added=Math.min(sz,6000-(Number(t.waterMl)||0));if(added>0){t.waterMl=(Number(t.waterMl)||0)+added;if(!Array.isArray(t.waterLog))t.waterLog=[];t.waterLog.push({ml:added,at:Date.now()});t.waterGlasses=dWaterGlasses(t)}saveNutrition();render();return}if(action==='diet-water-minus'){const t=todayNutrition();const log=Array.isArray(t.waterLog)?t.waterLog:[];let ml;if(log.length){const e=log.pop();ml=Number(e&&typeof e==='object'?e.ml:e)||0}else ml=[250,350,500].includes(t.waterSizeMl)?t.waterSizeMl:250;t.waterMl=Math.max(0,(Number(t.waterMl)||0)-ml);t.waterGlasses=dWaterGlasses(t);saveNutrition();render();return}if(action==='diet-calc'){const _e=dietProfileError();if(_e){showToast(_e);return}const c=applyCalculatedTargets();if(!c){showToast('Enter your weight first, then tap Calculate.');return}render();showToast('Starting targets set: ~'+c.protein+' g protein, '+c.calorieText+' calories.');return}if(action==='diet-use-calc'){const _e=dietProfileError();if(_e){showToast(_e);return}const c=applyCalculatedTargets();if(!c){showToast('Enter your weight first.');return}render();showToast('Targets updated from your details.');return}if(action==='diet-profile-clear'){dietProfile=defaultProfile();saveProfile();nutrition.manualTargets=false;nutrition.proteinTargetG=null;nutrition.calorieTarget='';nutrition.calcKey='';nutrition.dietPlan=null;nutrition.carbTargetG=null;nutrition.fatTargetG=null;saveNutrition();render();showToast('Diet details cleared.');return}if(action.startsWith('program-view-')){programDetail=action.slice(13);navigate('programs');return}if(action==='program-switch'){programDetail=null;render();const _el=document.getElementById('program-list');if(_el)_el.scrollIntoView({behavior:'smooth',block:'start'});showToast('Pick a program below — your history and weights carry over.');return}if(action==='program-back'){programDetail=null;render();return}if(action.startsWith('program-start-')){const pid=action.slice(14);const p=programById(pid);if(!p)return;if(state.draft){showToast('Finish or discard your workout in progress first, then switch programs.');return}/* v59 QA BUG-06: abandoning a live run asks first, naming the week at stake. A first program and 5/3/1 (its TM sheet is the confirm) stay one tap. */if(state.programRun&&p.id!=='531'&&state.programRun.programId!==pid){modal={type:'program-switch',pid};renderModal();return}_doProgramStart(pid);return}if(action==='program-complete'){if(!state.programRun)return;state.programRuns.push({...state.programRun,status:'completed',endedAt:todayLocal()});const pid=state.programRun.programId;state.programRun=null;save();showToast('Program complete — restart it or switch to a new one.');programDetail=pid;navigate('programs');return}if(action==='program-restart'){if(!state.programRun)return;if(state.draft){showToast('Finish or discard your workout in progress first, then restart the program.');return}if(state.programRun.programId==='531'){modal={type:'coach-tm',mode:'restart'};renderModal();return}/* v59 QA BUG-05: restart confirms before Week N becomes Week 1 */modal={type:'program-restart'};renderModal();return}if(action==='program-pause'){if(state.programRun){state.programRun.status='paused';state.programRun.pausedAt=todayLocal();save();render()}return}if(action==='program-resume'){if(state.programRun){const p=state.programRun;if(_validDateStr(p.pausedAt)){const days=Math.max(0,_daysBetween(p.pausedAt,todayLocal()));if(days>0){p.pausedDays=(Number(p.pausedDays)||0)+days;p.pauseIntervals=[...(Array.isArray(p.pauseIntervals)?p.pauseIntervals:[]),{from:p.pausedAt,to:todayLocal()}]}}p.pausedAt=null;p.status='active';save();render()}return}if(action==='unit-lb'||action==='unit-kg'){const _u=action.slice(5);/* v59 QA BUG-14: a default 45 lb bar becomes a default 20 kg bar (and back); a bar typed by hand is left alone */const _cfg=coachSettings();if(_u==='kg'&&Math.abs((_cfg.barLb||45)-45)<0.01)_cfg.barLb=20*2.20462262;else if(_u==='lb'&&Math.abs((_cfg.barLb||0)-20*2.20462262)<0.01)_cfg.barLb=45;state.units=_u;save();render();return}if(action==='sound-on'||action==='sound-off'){state.sound=action==='sound-on';save();render();return}if(action==='export'){exportBackup();return}if(action==='export-csv'){exportCSV();return}if(action==='file-fallback-copy'){const _t=_fileFallback&&_fileFallback.text;if(!_t){showToast('There is no file waiting to copy.');return}const _fail=()=>showToast('Copying did not work here — open the file instead and save it from there.');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(_t).then(()=>showToast('File contents copied. Paste them into a note or a file and keep them private.'),_fail);else _fail();return}if(action==='noop')return;
 if(action==='swap-plan-reset'){const m=modal;modal=null;if(m&&m.type==='swap'&&m.context==='plan'){if(state.planSwaps?.[m.dayId])delete state.planSwaps[m.dayId][m.originalId];save();render();showToast('Back to the original: '+exFor(m.originalId).name+'.')}return}if(action==='swap-show-all'){if(modal&&modal.type==='swap'){modal.showAll=true;renderModal()}return}if(action==='swap-show-exact'){if(modal&&modal.type==='swap'){modal.showAll=false;renderModal()}return}if(action.startsWith('swap-to-')){const nid=action.slice(8);const m=modal;modal=null;if(!m||m.type!=='swap')return;if(m.context==='builder'&&builderDraft){const exs=builderDraft.days[m.dayIdx]?.exercises;const rec=exs?.find(x=>x.id===m.exerciseId);if(rec)rec.id=nid;render();showToast('Swapped to '+exFor(nid).name+' — same muscle, same prescription.');return}if(m.context==='plan'){if(!EX[nid]){render();return}const _day=anyDayById(m.dayId);if(_day&&applyPlanSwaps(m.dayId,_day.exercises).some((x,i)=>_day.exercises[i].id!==m.originalId&&x.id===nid)){render();showToast(exFor(nid).name+' is already in this day — a day can only log each exercise once.');return}if(!state.planSwaps)state.planSwaps={};if(!state.planSwaps[m.dayId])state.planSwaps[m.dayId]={};if(nid===m.originalId)delete state.planSwaps[m.dayId][m.originalId];else state.planSwaps[m.dayId][m.originalId]=nid;save();render();showToast('Swapped in your plan — next '+(_day?.weekday||'workout')+' will use '+exFor(nid).name+'.');return}requestWorkoutSwap(m.exerciseId,nid);return}
