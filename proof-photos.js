@@ -79,7 +79,7 @@ function _setModal(m){ try { modal = m; } catch (e) { root.modal = m; } }
    standalone fallback below only exists for unit tests without index.html,
    and even it keeps the blob URL alive for a minute instead of a second. */
 function _download(name, content, type){
-  if (typeof download === 'function') return download(name, content, type, {title: 'Forge progress photos'});
+  if (typeof download === 'function') return download(name, content, type);
   const u = URL.createObjectURL(new Blob([content], {type}));
   const a = document.createElement('a'); a.href = u; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();

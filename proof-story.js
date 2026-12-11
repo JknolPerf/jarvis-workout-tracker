@@ -774,7 +774,7 @@
           ? { value: fVol(t.volumeLb, u), label: 'total volume, warm-ups excluded' }
           : { value: String(t.workingSets), label: 'working sets finished' },
         stats: stats, rowsHeading: rows.length ? 'Top sets' : '', rows: rows,
-        fileName: 'forge-latest-workout.png'
+        fileName: 'forge-workout-' + s.date + '.png'
       });
     }
 
@@ -801,7 +801,7 @@
           { label: 'Gain', value: '+' + (Math.round(p.gainPct * 10) / 10) + '%' }
         ],
         note: 'Estimated from the set above, not a tested max.',
-        fileName: 'forge-personal-record.png'
+        fileName: 'forge-personal-record-' + p.date + '.png'
       });
     }
 
@@ -839,7 +839,7 @@
             value: byDay[d].volumeLb > 0 ? fVol(byDay[d].volumeLb, u) : 'done'
           };
         }),
-        fileName: 'forge-week.png'
+        fileName: 'forge-week-' + c.today + '.png'
       });
     }
 
@@ -865,7 +865,7 @@
           return { label: cap(x.name, 36), value: '+' + fLoad0(x.gainLb, u) };
         }),
         note: st.equivalent ? cap('That total is ' + st.equivalent.text + '.', 92) : '',
-        fileName: 'forge-story.png'
+        fileName: 'forge-story-' + todayKey() + '.png'
       });
     }
     return null;
@@ -1294,7 +1294,7 @@
   function deliverCard(prepared, mode) {
     if (!prepared || !prepared.blob) { toast('That card could not be made. Nothing was changed.'); return Promise.resolve({ path: 'error' }); }
     var go = (typeof deliverFileBlob === 'function')
-      ? deliverFileBlob(prepared.model.fileName, prepared.blob, { type: 'image/png', title: 'Forge', mode: mode })
+      ? deliverFileBlob(prepared.model.fileName, prepared.blob, { type: 'image/png', mode: mode })
       : Promise.resolve({ path: 'error' });
     return Promise.resolve(go).then(function (r) {
       var path = (r && r.path) || 'error';
