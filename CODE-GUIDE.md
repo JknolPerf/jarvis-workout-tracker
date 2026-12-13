@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v77. This guide explains the systems, the
+*Written against app version v78. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -779,11 +779,35 @@ and at least 10px of air between the label and both edges.
 Navigation cells are out of its scope — their widths come from
 the navigation layout, not the button system.
 
+**v78 — the deep Apple Fitness alignment.** Built from the measured
+reference study in the goal's hidden files (Apple Fitness
+screenshots supplied for the round, pixel-measured): large titles (34px,
+`.page-title`) on the tab roots with the Home hero title taking
+the same treatment; a three-ring hero on Home (`ringsHomeHtml()`,
+right after the hero) carrying only honest value-and-goal pairs —
+protein over its target (no target: no arc, no fraction, "No target
+yet"), training sessions this week over the program's core days
+(labelled "This week"; no program or a rest week: no denominator),
+and water over its goal ("Suggested goal" while the goal is the
+weight-derived suggestion); Steps and Sleep metric cards
+(`metricCardsHtml()`) with chevron discs, huge numerals and 7-day
+mini bars (today faded, never averaged; under 2 days of data, no
+chart) — they replace the Sleep and Steps tiles in the health
+card's strip, the Weight tile stays; section headers
+(`.sec-head`) on Programs and Library; the tab bar as a floating
+frosted pill with a darker selected capsule in the Forge chrome
+accent and `--nav-height` grown to 88px so every derived offset
+clears it; and the Explore selected treatment (inverse fill) for
+filter chips and segmented controls. Museum exhibits M24 (floating
+bar clearance) and M25 (rings honesty and density) guard the new
+geometry. No data shapes changed; the v77 backup is a named donor
+in the data audit.
+
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v77-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v78-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
