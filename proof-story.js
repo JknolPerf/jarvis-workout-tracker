@@ -922,8 +922,8 @@
   /* ---------------- canvas (1080 × 1350, on-device) ---------------- */
   var CARD_W = 1080, CARD_H = 1350;
   var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  var INK = { bg: '#0B1114', panel: '#13211F', panel2: '#172824', line: 'rgba(37,211,167,.28)',
-              text: '#F2F7F5', muted: '#AEC0BB', muted2: '#8FA39E', mint: '#25D3A7', deep: '#173B33' };
+  var INK = { bg: '#000000', panel: '#1C1C1E', panel2: '#2C2C2E', line: 'rgba(255,255,255,.14)',
+              text: '#FFFFFF', muted: '#A8A8AF', muted2: '#8E8E93', mint: '#FF375F', deep: '#2C2C2E' };
 
   function roundRect(g, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -989,16 +989,16 @@
 
   function paintCardChrome(g, model, height, PAD, brandY) {
     var bg = g.createLinearGradient(0, 0, CARD_W * 0.4, height);
-    bg.addColorStop(0, '#10211E'); bg.addColorStop(0.55, INK.bg); bg.addColorStop(1, '#0A0F12');
+    bg.addColorStop(0, '#1C1C1E'); bg.addColorStop(0.55, INK.bg); bg.addColorStop(1, '#000000');
     g.fillStyle = bg; g.fillRect(0, 0, CARD_W, height);
     var glow = g.createRadialGradient(CARD_W - 60, 40, 20, CARD_W - 60, 40, 560);
-    glow.addColorStop(0, 'rgba(37,211,167,.20)'); glow.addColorStop(1, 'rgba(37,211,167,0)');
+    glow.addColorStop(0, 'rgba(250,17,79,.20)'); glow.addColorStop(1, 'rgba(250,17,79,0)');
     g.fillStyle = glow; g.fillRect(0, 0, CARD_W, 640);
     g.fillStyle = INK.mint; g.fillRect(0, 0, CARD_W, 8);
     /* Brand: dumbbell mark in its ring, wordmark beside it. */
     g.beginPath(); g.arc(PAD + 38, brandY, 38, 0, Math.PI * 2);
     g.fillStyle = INK.deep; g.fill();
-    g.strokeStyle = 'rgba(37,211,167,.55)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(250,17,79,.55)'; g.lineWidth = 2; g.stroke();
     drawDumbbell(g, PAD + 38, brandY, 2.5, INK.mint);
     g.font = '850 40px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     try { g.letterSpacing = '3px'; } catch (e) { /* ignore */ }
@@ -1157,8 +1157,8 @@
         if (e.pr) {
           var pillW = 122, pillX = x + L.colW - pillW;
           roundRect(g, pillX, cy + 2, pillW, 40, 20);
-          g.fillStyle = 'rgba(37,211,167,.16)'; g.fill();
-          g.strokeStyle = 'rgba(37,211,167,.55)'; g.lineWidth = 1.5; g.stroke();
+          g.fillStyle = 'rgba(146,232,42,.16)'; g.fill();
+          g.strokeStyle = 'rgba(146,232,42,.55)'; g.lineWidth = 1.5; g.stroke();
           drawText(g, 'NEW PR', pillX + pillW / 2, cy + 29, pillW - 16, '800', 22, 18, INK.mint, 'center', 2);
         }
         var ly = cy + L.type.nameH;
@@ -1183,7 +1183,7 @@
     if (model.full.note)
       drawText(g, model.full.note, PAD, footerY - 52, W, '600', 26, 19, INK.muted2, 'left', 0);
     drawText(g, model.footer, PAD, footerY, W, '750', 22, 16, INK.muted2, 'left', 4);
-    drawDumbbell(g, PAD + W - 26, footerY - 8, 2.1, 'rgba(37,211,167,.75)');
+    drawDumbbell(g, PAD + W - 26, footerY - 8, 2.1, 'rgba(146,232,42,.75)');
     cv._layout = L;
     return cv;
   }
@@ -1255,7 +1255,7 @@
       drawText(g, model.note, PAD, noteY, W, '600', 27, 19, INK.muted, 'left', 0);
     }
     drawText(g, model.footer, PAD, footerY, W, '750', 22, 16, INK.muted2, 'left', 4);
-    drawDumbbell(g, PAD + W - 26, footerY - 8, 2.1, 'rgba(37,211,167,.75)');
+    drawDumbbell(g, PAD + W - 26, footerY - 8, 2.1, 'rgba(146,232,42,.75)');
     return cv;
   }
 
@@ -1369,14 +1369,14 @@
     '.ps-day.ps-before{opacity:.55}',
     /* Four steps a person can actually tell apart, in both themes:
        the soft token tints were near-identical at cell size. */
-    '.ps-day.ps-l1{background:rgba(37,211,167,.20);color:var(--text)}',
-    '.ps-day.ps-l2{background:rgba(37,211,167,.42);color:var(--text)}',
-    '.ps-day.ps-l3{background:#0E8A6C;color:#fff}',
-    '.ps-day.ps-l4{background:var(--mint);color:var(--on-accent);font-weight:700}',
-    'html[data-theme="light"] .ps-day.ps-l1{background:rgba(0,110,88,.16)}',
-    'html[data-theme="light"] .ps-day.ps-l2{background:rgba(0,110,88,.34)}',
-    'html[data-theme="light"] .ps-day.ps-l3{background:#006E58;color:#fff}',
-    'html[data-theme="light"] .ps-day.ps-l4{background:#004236;color:#fff}',
+    '.ps-day.ps-l1{background:rgba(146,232,42,.20);color:var(--text)}',
+    '.ps-day.ps-l2{background:rgba(146,232,42,.42);color:var(--text)}',
+    '.ps-day.ps-l3{background:#457400;color:#fff}',
+    '.ps-day.ps-l4{background:#92E82A;color:#14260A;font-weight:700}',
+    'html[data-theme="light"] .ps-day.ps-l1{background:rgba(85,141,0,.16)}',
+    'html[data-theme="light"] .ps-day.ps-l2{background:rgba(85,141,0,.34)}',
+    'html[data-theme="light"] .ps-day.ps-l3{background:#457400;color:#fff}',
+    'html[data-theme="light"] .ps-day.ps-l4{background:#2F5D00;color:#fff}',
     '.ps-day.ps-today{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}',
     '.ps-day .ps-dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}',
     '.ps-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:13px;font-weight:600}',

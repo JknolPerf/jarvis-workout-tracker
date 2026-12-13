@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v75. This guide explains the systems, the
+*Written against app version v76. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -731,11 +731,36 @@ cleanup tools re-run: the CSS collapse removed only what it could
 prove dead (cascade winners unchanged), and the size budget records
 the stylesheet's deliberate raise with its reason.
 
+**v76 — the Apple Fitness identity.** The user released the hues
+("Don't have to keep to the teal and mint. Can copy apple design
+exactly"), so the v75 finish is re-expressed in Apple's own palette,
+in the same token blocks (token names never change): dark is the
+true-black grouped ladder (`#000000` canvas, `#1C1C1E` / `#2C2C2E` /
+`#3A3A3C` panels), light is grouped grey (`#F2F2F7` canvas, white
+panels), the one chrome accent is Move pink (`#FF375F` dark /
+`#D80E45` light), and the primary data colour is Exercise green
+(`--chart-1` `#92E82A` dark / `#558D00` light). Two contrast rules
+live in the small `v76:` layer at the end of the sheet: white text
+on a pink fill sits on the pressed pink (`--mintdark`), because
+white on `#FF375F` measures 3.52:1, and accent text on the selected
+surface takes its family's AA step (`#FF7A95` on dark, `#B20D3C`
+on light). A few greys were adjusted inside the Apple family by
+measurement (dark `--muted2` `#8E8E93`, light `--muted2` `#626267`,
+light `--yellow` `#7A5F00`); `v76-contrast.mjs` recomputes every
+pair from the built file. The same round fixed the filter Clear all
+button (user's iPhone, v75): it is now a quiet neutral pill
+(`.v63-clear-all`, panel fill, muted text — clearing filters is not
+destructive and never looks it), and the filter bars no longer wrap
+it onto its own row; the header stays one row at 390px and 320px
+(at 340px and under, the decorative chevron and the pill's X give
+up their space to the words). Museum exhibit M22 in the visual
+gate guards both the colours and the header height.
+
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v75-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v76-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
