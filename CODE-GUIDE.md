@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v76. This guide explains the systems, the
+*Written against app version v77. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -756,11 +756,34 @@ it onto its own row; the header stays one row at 390px and 320px
 up their space to the words). Museum exhibit M22 in the visual
 gate guards both the colours and the header height.
 
+**v77 — the button-system pass.** Two iPhone screenshots (Diet's
+"Undo last protein", Health's "Enter steps, heart rate or HRV by
+hand") showed the same defect: a filled pill whose label sat 2px
+from its edges wearing a link underline. Both are `.btn.quiet` —
+the class kept its text-action geometry (2px padding, underline)
+while the v76 dark blanket fill painted it into a pill. The user
+then widened the round: every button matches the main button
+design. `.btn.quiet` now takes the smallbtn padding (8px 14px)
+and no underline; `.btn.plan-swap` is excluded from the blanket
+fill (its pink text on the pink fill measured ~1.6:1); and the
+sweep fixed the same family everywhere it lived: heatmap rows
+(12px inset), the heat Add buttons (a 148px column, 12px
+padding), the small-width Clear all pills (a 10px floor), the
+active filter chips (12px on the remove side), the builder's
+Length chips (a 2-across grid), the Milestones tabs (12px
+padding, a 2x2 grid under 360px), and the desktop sidebar (4px
+wider, so "Milestones and photos" no longer overflows its
+button). Museum exhibit M23 (`button-label-air`) measures every
+filled or outlined button on every screen: no underlined label,
+and at least 10px of air between the label and both edges.
+Navigation cells are out of its scope — their widths come from
+the navigation layout, not the button system.
+
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v76-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v77-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

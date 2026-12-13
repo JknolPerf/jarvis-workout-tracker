@@ -1325,8 +1325,8 @@
      ===================================================================== */
   var CSS = [
     '.ps-tabs{margin-top:18px}',
-    '.ps-tabs button{font-size:13px;padding:8px 2px}',
-    '@media(max-width:360px){.ps-tabs button{font-size:13px}}',
+    '.ps-tabs button{font-size:13px;padding:8px 12px}',
+    '@media(max-width:360px){.ps-tabs{grid-auto-flow:row;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}',
     '.ps-stack>*+*{margin-top:16px}',
     '.ps-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}',
     '.ps-chip{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}',
