@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v73. This guide explains the systems, the
+*Written against app version v75. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -706,11 +706,36 @@ pop-up, where a row drag is indistinguishable from drag-to-dismiss. One
 drag helper, `_wireReorderDrag()`, serves v67 pages and the menu; a
 locked row is simply left out of its row selector.
 
+**v75 — the Apple Fitness finish, and wide screens.** One CSS layer at
+the end of the sheet (marked `v75:`) carries the whole round; the
+research behind it is in the goal's hidden files
+(`v75-design-research.md`). The hues did not change — dark-teal and
+mint were already the identity — the application did: radii come from
+one closed scale (`--r-sm` 10 to `--r-sheet` 24, pill 999), dark cards
+separate by one step of surface lightness with no border and no
+shadow (light keeps its hairline), card padding is the single
+`--pad-card` token at 16, progress tracks are the series colour at
+22% (`--track-accent`), and headings/stat numerals carry weight 800.
+Two deferred judgements landed in the same language: the diet card
+keeps one primary (Log food) with its four shortcuts demoted to quiet
+pills (`.d2-quick`), and the health vitals grid collapses to a single
+teaching tile when all four vitals are empty
+(`.health-vital--empty`). Wide screens (1100px up) compose instead of
+stretch: content caps at 1200px, guide and day grids go three across,
+health vitals four across, dashboard stat numerals step to
+`--type-hero-num`. The filter panels also gained their museum rules
+here (M20/M21 in the visual gate): filter bars wrap instead of
+overlapping their Clear all button, and facet rows carry their own
+scroll-margin above the tab bar. The round closed with the v71
+cleanup tools re-run: the CSS collapse removed only what it could
+prove dead (cascade winners unchanged), and the size budget records
+the stylesheet's deliberate raise with its reason.
+
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v74-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v75-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

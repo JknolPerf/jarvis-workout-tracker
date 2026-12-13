@@ -120,14 +120,14 @@ try{document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.
   --lh-tight:1.25;
   --lh-body:1.47;
   --lh-relaxed:1.55;
-  --pad-card:18px;
+  --pad-card:16px;
   --head-gap:12px;
   --gap-card:16px;
 --text:#f3f7fa;--mintdark:#0f826d;--amber:#f6b85c;--red:#f27c81;--radius:18px;--shadow:0 18px 60px #03060940;--fs-watermark:16.875rem;}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.45;}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{border-radius:10px}
-.layout{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}.sidebar{border-right:1px solid var(--line);padding:30px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:12px;padding:0 12px 32px}.brandmark{display:grid;place-items:center;border-radius:12px;font-weight:700;}.brandname{font-size:var(--fs-h2-lg);font-weight:700;letter-spacing:-.06em}.brandline{color:var(--muted2);font-size:var(--fs-caption);letter-spacing:.15em;font-weight:700}.navtitle{color:var(--muted2);font-size:var(--fs-caption);letter-spacing:.17em;font-weight:700;margin:16px 14px 9px}.navbutton{display:flex;align-items:center;gap:13px;padding:12px 14px;margin:3px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--muted);width:100%;font-weight:700}.navbutton:hover{color:var(--text)}.navbutton .ico{width:20px;text-align:center}.sidebottom{margin-top:auto;border-top:1px solid var(--line);padding:22px 13px 0}.tiny{color:var(--muted2)}.online-pill{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-label);margin-bottom:8px}.online-pill:before{content:'';width:7px;height:7px;border-radius:100%;background:var(--mint)}.main{min-width:0;max-width:1300px;width:100%;margin:0 auto;padding:calc(32px + var(--safe-top)) clamp(22px,4vw,64px) 95px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px}.eyebrow{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.16em;font-weight:700}.topright{display:flex;gap:10px;align-items:center}.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#17212d;border-radius:999px;padding:8px 12px;color:var(--muted);font-weight:600}.avatar{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;}.avatar svg{display:block}
+.layout{min-height:100vh;display:grid;grid-template-columns:250px minmax(0,1fr)}.sidebar{border-right:1px solid var(--line);padding:30px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:12px;padding:0 12px 32px}.brandmark{display:grid;place-items:center;border-radius:12px;font-weight:700;}.brandname{font-size:var(--fs-h2-lg);font-weight:700;letter-spacing:-.06em}.brandline{color:var(--muted2);font-size:var(--fs-caption);font-weight:700}.navbutton{display:flex;align-items:center;gap:13px;padding:12px 14px;margin:3px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--muted);width:100%;font-weight:700}.navbutton:hover{color:var(--text)}.navbutton .ico{width:20px;text-align:center}.sidebottom{margin-top:auto;border-top:1px solid var(--line);padding:22px 13px 0}.tiny{color:var(--muted2)}.online-pill{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-label);margin-bottom:8px}.online-pill:before{content:'';width:7px;height:7px;border-radius:100%;background:var(--mint)}.main{min-width:0;max-width:1300px;width:100%;margin:0 auto;padding:calc(32px + var(--safe-top)) clamp(22px,4vw,64px) 95px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px}.eyebrow{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.16em;font-weight:700}.topright{display:flex;gap:10px;align-items:center}.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#17212d;border-radius:999px;padding:8px 12px;color:var(--muted);font-weight:600}.avatar{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;}.avatar svg{display:block}
 h1,h2,h3,p{margin:0}h3{letter-spacing:-.02em}.sub{color:var(--muted);margin-top:9px;}.muted{color:var(--muted)}.muted2{color:var(--muted2)}.hero{position:relative;overflow:hidden;}.hero:after{font-size:var(--fs-watermark);position:absolute;right:2%;bottom:-150px;font-weight:700;line-height:1;transform:rotate(-8deg);pointer-events:none}.hero>*{position:relative;z-index:1}.tag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;}.btn{display:inline-flex;align-items:center;justify-content:center;}.btn.full{width:100%}.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:20px 0}.stat{border:1px solid var(--line);background:var(--panel);min-width:0}.stat-label{font-weight:750;color:var(--muted);text-transform:uppercase;}.stat-num{letter-spacing:-.04em;font-weight:700;}.grid2{display:grid;gap:16px}.card{background:var(--panel);border:1px solid var(--line);}.cardhead{justify-content:space-between;}.mini-list{display:flex;flex-direction:column;gap:0}.mini-row:last-child{border-bottom:0}.mini-icon{display:grid;place-items:center;flex-shrink:0}.mini-text{min-width:0;flex:1}.mini-text span{display:block;color:var(--muted);margin-top:2px}.mini-right{color:var(--muted);font-size:var(--fs-small);font-weight:700}.progress-track{height:8px;border-radius:20px;background:#263340;overflow:hidden}.progress-fill{height:100%;background:linear-gradient(90deg,#15b78f,#5ce6c1);border-radius:20px;transition:width .2s}.progress-caption{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-small);color:var(--muted)}.progress-caption strong{color:var(--text)}.daygrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.daycard{border:1px solid var(--line);background:var(--panel);border-radius:18px;}.dayhead{display:flex;align-items:center;justify-content:space-between}.daylabel{font-size:var(--fs-label);letter-spacing:.14em;color:var(--mint);font-weight:700}.daycard .sub{font-size:var(--fs-small)}.dayfoot{display:flex;justify-content:space-between;color:var(--muted);font-size:var(--fs-small);gap:8px}.divider{height:1px;}.workout-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}.workout-controls{flex-wrap:wrap}.workout-info{flex-wrap:wrap;margin-top:16px}.workout-info .chip{background:#151f2b}.exercise-list{display:flex;flex-direction:column;margin-top:18px}.exercise-card{background:var(--panel);border:1px solid var(--line);border-radius:19px;overflow:hidden;transition:border-color .2s}.exercise-head{display:flex;cursor:pointer;user-select:none}.thumb{object-fit:cover;background:#23303a;border-radius:10px;flex-shrink:0}.exercise-info p{font-size:var(--fs-small);color:var(--muted);margin-top:3px}.setcount{font-size:var(--fs-label);color:var(--mint);font-weight:700}.chevron{color:var(--muted2);}.exercise-body{border-top:1px solid var(--line);}.photo-grid{display:grid;gap:12px}.photo{margin:0}.photo img{border-radius:12px;display:block}.photo figcaption{font-size:var(--fs-label);color:var(--muted2);}.cue{padding:12px 14px;font-size:var(--fs-small);line-height:1.65;border-radius:0 10px 10px 0;margin-top:15px}.warn{font-size:var(--fs-label);margin-top:8px}.exercise-actions{flex-wrap:wrap;}.tablewrap{overflow-x:auto}.sets-table{border-collapse:separate;margin-top:12px;min-width:320px}.sets-table th{color:var(--muted2);font-size:var(--fs-caption);text-transform:uppercase;letter-spacing:.07em;}.set-index{font-weight:700;color:var(--muted);}.set-input{width:100%;min-width:70px;background:#101823;color:var(--text);border:1px solid #344456;border-radius:10px;text-align:center;appearance:textfield}.set-input::-webkit-inner-spin-button{appearance:none}.set-input:focus{border-color:var(--mint);outline:none}.set-done{font-weight:700}.sets-table tr.done .set-index{color:var(--mint)}.previous{color:var(--muted2);font-size:var(--fs-label);margin:12px 0 0}.cardio-box{background:linear-gradient(125deg,#1b2935,#17242b);border:1px solid #334452;border-radius:18px;padding:20px;margin-top:18px}.cardio-fields{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}.field{display:flex;flex-direction:column;flex:1;min-width:110px}.field label{color:var(--muted);}.field input,.field select,.field textarea,.settings-input{background:#101923;border:1px solid #334354;color:var(--text);padding:12px;width:100%}.field textarea{resize:vertical;min-height:82px}.finishbar{margin-top:22px;display:flex;justify-content:space-between;flex-wrap:wrap}.restfloat{position:fixed;right:22px;bottom:22px;z-index:8;background:#142b2b;border-radius:16px;display:flex;align-items:center;gap:12px;min-width:230px}.restfloat strong{font-variant-numeric:tabular-nums}.restfloat span{font-size:var(--fs-label);}.restfloat button{margin-left:auto;border:0;font-size:var(--fs-small)}.empty-icon{margin-bottom:10px}.empty h3{font-size:var(--fs-xl)}.empty p{color:var(--muted);}.history-row{display:flex;gap:13px;border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:15px 17px;}.history-row .date-bubble{min-width:52px;text-align:center;border-radius:11px;padding:9px 6px;}.date-bubble b{display:block;line-height:1.2}.date-bubble span{font-size:var(--fs-caption);text-transform:uppercase}.history-main{flex:1;min-width:0}.history-main h3{font-size:var(--fs-reading)}.history-main p{font-size:var(--fs-label);color:var(--muted);margin-top:4px}.chart{max-height:245px;}.chart-legend{display:flex;align-items:center;gap:10px;}.chart-legend strong{color:var(--mint)}.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.guide-card{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px}.guide-card .cue{margin-top:12px}.searchbar{width:100%;background:#172331;border:1px solid var(--line);color:var(--text);border-radius:12px;margin-top:16px}.settings-block{max-width:720px;}.settings-block h3{margin-bottom:8px}.settings-block p{font-size:var(--fs-small);color:var(--muted);}.settingrow{display:flex;align-items:center;justify-content:space-between;}.segmented{padding:4px;border:1px solid var(--line);}.segmented button{border:0;background:transparent;color:var(--muted);}.segmented button.selected{background:#2c4b48;color:var(--mint)}.file-input{display:none}.toast{position:fixed;left:50%;transform:translate(-50%,30px);border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;}.toast.visible{opacity:1;transform:translate(-50%,0)}.overlay{position:fixed;inset:0;background:#03070bc9;display:grid;place-items:center;padding:20px;z-index:30}.modal{width:min(100%,460px);background:#192432;border:1px solid #3a4c5e;border-radius:20px;padding:25px;box-shadow:0 35px 90px #000a}.modal h2{margin-bottom:12px}.modal p{color:var(--muted);line-height:1.7}.modal-buttons{justify-content:flex-end;}.mobile-nav{display:none}.hint{margin-top:8px}.link{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:1040px){.layout{grid-template-columns:205px minmax(0,1fr)}.sidebar{padding:24px 12px}.main{padding:calc(28px + var(--safe-top)) 26px 90px}.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1040px){.main{padding:calc(28px + var(--safe-top)) 26px 90px}.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.layout{display:block}.sidebar{display:none}.main{padding:calc(22px + var(--safe-top)) 16px 112px}.topbar{margin-bottom:24px}.topright .chip{display:none}.statgrid{gap:10px;margin:16px 0}.stat{padding:15px}.daygrid,.guide-grid{grid-template-columns:1fr}.hero{padding:25px 21px}.hero h1{font-size:var(--fs-display-sm)}.exercise-head{gap:10px;padding:11px}.thumb{width:65px;height:65px}.exercise-info h3{font-size:var(--fs-body-sm)}.exercise-body{padding:12px}.photo-grid{gap:8px}.photo img{height:145px}.cardio-fields{gap:9px}.finishbar .btn{width:100%}.restfloat{bottom:84px;right:12px;left:12px;min-width:0}.toast{bottom:90px}.workout-head h1{font-size:var(--fs-stat-lg)}.card{padding:16px}}
 @media(max-width:390px){.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo img{height:120px}.sets-table th{font-size:var(--fs-micro)}.sets-table td{padding:0 4px}.set-input{min-width:55px;padding:10px 5px}.set-done{width:40px;height:40px}}
 
@@ -144,7 +144,6 @@ body{min-width:0;}.layout{min-height:100vh;min-height:100dvh}.sidebar{height:100
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
 
 /* Jarvis update — pop + Gym mode (2026-12-08) */
-.hero{border-radius:20px}
 .restfloat{border:2px solid var(--mint);box-shadow:0 8px 30px rgba(29,213,168,.25)}
 .nextup{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#12233a;border:1px solid #24455c;font-weight:700}
 .banner-info{margin:14px 0;padding:12px 14px;border-radius:12px;background:#12233a;border:1px solid #24455c}
@@ -280,7 +279,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display'
 .sheet-closing{transition:transform .26s ease,opacity .26s ease!important;transform:translateY(105%)!important}
 .more-backdrop.sheet-closing,.overlay.sheet-closing{transition:opacity .26s ease;opacity:0}
 @media (prefers-reduced-motion: reduce){.sheet-closing{transition:none!important}}
-.modal.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-width:640px;margin:0 auto;border-radius:24px 24px 0 0;max-height:82vh;}
+.modal.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;max-width:640px;margin:0 auto;max-height:82vh;}
 body.sheet-open,html.sheet-open{overflow:hidden;overscroll-behavior:none}
 /* v25 fluidity: sheets/backdrops/rest-float animate in instead of popping. The scroll lock no longer
    fixes the body (that reflowed the page and shifted fixed elements on iOS) — see syncSheetScrollLock. */
@@ -792,7 +791,7 @@ button:disabled{cursor:default}
 .hstat small{display:block;color:var(--muted);font-size:var(--fs-small);margin-top:2px;line-height:1.4}
 .health-vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
 .health-vital{border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:14px;min-width:0;display:flex;flex-direction:column;gap:2px}
-.health-vital .hv-top{display:flex;align-items:center;gap:7px;color:var(--muted2);font-size:var(--fs-label);font-weight:700;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.health-vital .hv-top{display:flex;gap:7px;color:var(--muted2);font-size:var(--fs-label);font-weight:700;letter-spacing:.05em;text-transform:uppercase;}
 .health-vital .hv-top .ico{color:var(--mint);flex:0 0 auto}
 .health-vital .hv-num{font-weight:700;letter-spacing:-.03em;margin-top:5px;white-space:nowrap}
 .health-vital .hv-num small{font-size:var(--fs-small);color:var(--muted);font-weight:700;letter-spacing:0}
@@ -864,7 +863,7 @@ button:disabled{cursor:default}
    no glass gradients. Every colour below is a token; the layers above
    keep their layout, this layer owns colour and row geometry. */
 :root,html[data-theme="dark"]{
- --bg:#0B1114;--panel:#131D21;--panel2:#19262B;--panel3:#202F35;--line:#2C3E44;
+ --bg:#090F12;--panel:#131D21;--panel2:#19262B;--panel3:#202F35;--line:#2C3E44;
  --text:#F2F7F5;--muted:#AEC0BB;--muted2:#8FA39E;
  --mint:#25D3A7;--mint2:#25D3A7;--mintdark:#0E8A6C;--mint-hover:#3FE0B8;--on-accent:#04231B;
  --amber:#F0B45A;--gold:#F0B45A;--red:#FF9A92;--red2:#FF9A92;--blue:#84B8E8;--sky:#84B8E8;
@@ -873,7 +872,7 @@ button:disabled{cursor:default}
  --warn-soft:rgba(240,180,90,.11);--warn-line:rgba(240,180,90,.45);
  --danger-soft:rgba(255,154,146,.12);--danger-line:rgba(255,154,146,.42);
  --info-soft:rgba(132,184,232,.12);--info-line:rgba(132,184,232,.40);
- --divider:rgba(242,247,245,.08);--input:#0E171B;--track:#223138;--icon-tile:#1C2C30;
+ --divider:rgba(242,247,245,.08);--input:#0E171B;--track:#223138;--track-accent:rgba(37,211,167,.22);--icon-tile:#1C2C30;
  --nav-bg:rgba(13,20,24,.94);--sheet:#172329;--scrim:rgba(3,7,9,.68);--photo-bg:#0E171B;
  --hero-bg:#10211E;--hero-line:#1E4038;--selected:#173B33;
  --shadow:0 10px 30px rgba(0,0,0,.30);--shadow-sm:0 2px 10px rgba(0,0,0,.22);
@@ -888,7 +887,7 @@ html[data-theme="light"]{
  --warn-soft:rgba(138,82,0,.10);--warn-line:rgba(138,82,0,.40);
  --danger-soft:rgba(179,38,30,.08);--danger-line:rgba(179,38,30,.36);
  --info-soft:rgba(27,92,158,.09);--info-line:rgba(27,92,158,.34);
- --divider:rgba(18,33,29,.09);--input:#FFFFFF;--track:#DCE6E1;--icon-tile:#E4EEEA;
+ --divider:rgba(18,33,29,.09);--input:#FFFFFF;--track:#DCE6E1;--track-accent:rgba(0,110,88,.20);--icon-tile:#E4EEEA;
  --nav-bg:rgba(255,255,255,.94);--sheet:#FFFFFF;--scrim:rgba(10,24,20,.44);--photo-bg:#E7EEEA;
  --selected:#D8ECE4;
  --shadow:0 8px 26px rgba(14,42,36,.10);--shadow-sm:0 1px 6px rgba(14,42,36,.08);
@@ -1036,7 +1035,7 @@ table{font-variant-numeric:tabular-nums}
 .theme-seg button{min-height:44px;border:0;border-radius:9px;background:none;color:var(--muted);font-weight:750;font-size:var(--fs-sm-lg);cursor:pointer}
 .theme-seg button.selected{background:var(--selected);color:var(--mint)}
 .mini-row.diet-row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:6px 12px;align-items:start}
-.navbutton{white-space:nowrap;text-align:left}
+.navbutton{text-align:left}
 
 /* ===== v49 iOS form fixes (real iPhone screenshots, 2026-12-10) =====
    WebKit gives input[type=date] an intrinsic minimum width (~175px at
@@ -1074,7 +1073,7 @@ input::placeholder,textarea::placeholder{font-weight:400;letter-spacing:0;color:
 .hstat span svg{width:13px;height:13px;vertical-align:-2px;color:var(--mint)}
 .hstat strong,.statitem strong,.health-vital strong{font-variant-numeric:tabular-nums}
 .hstat small b{color:var(--text);font-weight:650;font-variant-numeric:tabular-nums}
-.hstat .hdelta{font-style:normal;color:var(--muted2);white-space:nowrap}
+.hstat .hdelta{font-style:normal;color:var(--muted2);}
 .health-strip{align-items:stretch}.hstat{display:flex;flex-direction:column}
 .v63-clear-wrap>input:placeholder-shown,.v63-clear-wrap>textarea:placeholder-shown,.v62-clear-wrap>input:placeholder-shown{padding-right:14px!important}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--mint);outline-offset:1px;border-color:var(--mint)}
@@ -1478,7 +1477,9 @@ h2:has(>.ico:first-child) .ico,h3:has(>.ico:first-child) .ico{margin-top:2px}
    heading-to-content 16, tile gap 10, control gap 10, chart 208.
    Type roles: label 12 caps short only, value 20 tabular,
    meta 13.5 sentence case, footnote 13.5, body 15-16/1.6. */
-@media(max-width:720px){:root{--pad-card:18px}}
+/* v75: the old phone override (--pad-card back up to 18 under 720px)
+   is gone. One card padding at phone widths: the token's 16. Desktop
+   still steps to 20 in its own min-width block below. */
 .card{padding:var(--pad-card)}
 .cardhead{column-gap:12px}
 .sub{max-width:62ch}
@@ -1825,7 +1826,7 @@ th{font-size:var(--type-micro)!important}
 .statrow--3 .statitem strong.stat-value--xlong{font-size:var(--type-footnote)}
 .statitem>span:first-child,.hstat span,.stat-label{font-size:var(--type-micro);font-weight:700;letter-spacing:.06em;line-height:1.35}
 .statitem .stat-meta,.statitem .coach-stat-sub,.hstat small{font-size:var(--type-footnote);font-weight:400;line-height:1.4;margin-top:2px}
-.stat{padding:12px;border-radius:14px}
+.stat{border-radius:14px}
 .stat-num,.health-vital .hv-num{font-size:var(--type-value-lg);font-weight:700;line-height:1.2}
 .stat-foot{font-size:var(--type-caption);line-height:1.4}
 .chart-answer strong{font-size:var(--type-answer);font-weight:700;line-height:1.15}
@@ -2090,7 +2091,6 @@ html[data-theme="light"] .toast{background:#122B24!important;color:#F4FAF7!impor
 .fchip-count{font-size:var(--type-footnote,13px);font-weight:650;color:var(--muted2);font-variant-numeric:tabular-nums;flex:none}
 .filter-groups .fchip.selected .fchip-count{color:inherit;opacity:.72}
 .filter-groups .fchip[aria-disabled="true"]{background:transparent;border-style:dashed;border-color:var(--line);color:var(--muted2);cursor:default;box-shadow:none}
-.filter-groups .fchip[aria-disabled="true"]:active{transform:none}
 .filter-hint{font-size:var(--type-footnote,13px);line-height:1.5;color:var(--muted);max-width:62ch}
 .v72-panel-hint{margin:0}
 .visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);border:0;white-space:nowrap}
@@ -2105,10 +2105,24 @@ html[data-theme="light"] .toast{background:#122B24!important;color:#F4FAF7!impor
    its own words. Multi-select makes an active bar the normal case, so
    the toggle keeps its width and Clear all wraps under it when the
    phone is too narrow for both. Library bar only: the swap sheet's
-   bar carries a sentence, which should keep wrapping as text. */
-#guide-bar .v63-filterbar{flex-wrap:wrap}
-#guide-bar .v63-filter-main{min-width:max-content}
-#guide-bar .v63-clear-all{margin-left:auto}
+   bar carries a sentence, which should keep wrapping as text.
+   v75: the SAME overlap was caught on a phone screenshot on the
+   programs bar
+   ("3 of 12 programs" slid 52px under Clear all at 390px, 110px at
+   320px, measured in the v75 repro) because the v74 programs filter
+   reused the bar markup but not this scoped fix. The wrap treatment
+   now covers every bar that carries a count and a Clear all: the
+   library bar, the programs bar and the builder picker bar. The
+   swap sheet's bar is still excluded on purpose (sentence, above). */
+#guide-bar .v63-filterbar,#prog-bar .v63-filterbar,.v63-filterbar.picker-filterbar{flex-wrap:wrap}
+#guide-bar .v63-filter-main,#prog-bar .v63-filter-main,.v63-filterbar.picker-filterbar .v63-filter-main{min-width:max-content}
+#guide-bar .v63-clear-all,#prog-bar .v63-clear-all,.v63-filterbar.picker-filterbar .v63-clear-all{margin-left:auto}
+/* v75 (same iPhone report): the Days a week row rested under the
+   fixed tab bar, half hidden and untappable. A facet group or the
+   panel footer scrolled into view must land clear of the tab bar on
+   its own margin, not only via the global scroll-padding, which not
+   every engine applies to the root scroller. */
+.filter-groups .filter-group,.filter-groups .chip-row,.v63-filter-footer{scroll-margin-bottom:calc(var(--nav-height,64px) + var(--safe-bottom,0px) + 12px)}
 /* One shape, one meaning: filled pill = tappable. Information tags go flat. */
 .tag{background:transparent!important;border:0!important;padding-left:0!important;text-transform:uppercase;letter-spacing:.06em;font-weight:750;color:var(--muted)}
 .tag-row{gap:14px}
@@ -2306,7 +2320,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-to
 /* v70 info sheets: reference text behind a quiet circled i.
    NN/g progressive disclosure: answer stays, depth one tap away.
    44px target, icon visually quiet, never colour alone (labelled). */
-.v70-info{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;margin:-6px -8px -6px -4px;padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;vertical-align:middle}
+.v70-info{flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;vertical-align:middle}
 .v70-info .ico{width:19px;height:19px}
 .v70-info:hover{color:var(--mint);background:var(--accent-soft)}
 .v70-info:active{opacity:.55}
@@ -2561,6 +2575,61 @@ html{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
  .statrow--stack-sm{grid-template-columns:minmax(0,1fr)}
  .statrow--stack-sm>*{grid-column:auto!important}
 }
+
+/* ===== v75: Apple Fitness finish =====================================
+   Research: hidden_files/v75-design-research.md (Apple Fitness first,
+   Strong, Hevy, Fitbod, NTC second). Hues are NOT changed (the E
+   verdict: keep dark-teal and mint, evolve the application). What
+   changes: depth from surface lightness on dark instead of border
+   plus shadow, one closed radius scale, heavier hero numerals with
+   quieter surroundings, tighter air between cards than inside them,
+   press feedback, and real wide-screen composition. Token and class
+   level only: no flow, feature or data changes live here. */
+:root{--r-sm:10px;--r-md:12px;--r-lg:14px;--r-xl:18px;--r-hero:20px;--r-sheet:24px;--r-pill:999px;
+ --pad-hero:20px;--pad-tile:12px;--type-hero-num:34px}
+/* type: weight and tracking shout at the top of the scale, size stays */
+.main h1{font-weight:800;letter-spacing:-.02em;line-height:1.12}
+.stat-num,.hv-num{font-weight:800}
+/* cards: radius from the closed scale, concentric by construction */
+.card,.daycard,.exercise-card{border-radius:var(--r-xl)}
+.guide-card,.history-row,.health-vital{border-radius:var(--r-lg)}
+.hero{border-radius:var(--r-hero)}
+.modal.sheet{border-radius:var(--r-sheet) var(--r-sheet) 0 0}
+/* dark: separation is one step of lightness, no border, no shadow.
+   Light keeps its hairline (a white card on a pale canvas needs the
+   edge) and its small shadow. Nested rows keep their own dividers. */
+html[data-theme="dark"] .card,html[data-theme="dark"] .daycard,
+html[data-theme="dark"] .exercise-card,html[data-theme="dark"] .guide-card,
+html[data-theme="dark"] .history-row,html[data-theme="dark"] .health-vital{
+ border-color:transparent;box-shadow:none}
+/* stat tiles breathe at the tile padding, not the card padding */
+.stat{padding:var(--pad-tile)}
+/* progress: the track is the series colour at 22%, never grey (1.5) */
+.progress-track,.d2-bar-track{background:var(--track-accent)}
+/* press feedback: 120ms, calm, transform and surface only (3.8) */
+.btn,.fchip{transition:transform .12s ease,background-color .12s ease}
+.btn:active,.fchip:active{transform:scale(.98)}
+.filter-groups .fchip[aria-disabled="true"]:active{transform:none}
+/* diet quick actions (deferred v72 wall): Log food is the one primary;
+   the four shortcuts drop to quiet pills in a 2 by 2 grid under it */
+.d2-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.d2-quick .btn{background:var(--panel2);border-color:transparent;color:var(--text);
+ font-size:var(--type-secondary);font-weight:600;min-height:48px;border-radius:var(--r-md);box-shadow:none}
+/* health vitals, all empty (deferred v72 heaviness): one calm tile
+   that teaches, instead of four tiles each repeating No data yet */
+.health-vital--empty{grid-column:1/-1;padding:16px}
+.health-vital--empty .hv-sub{max-width:52ch}
+/* wide screens (3.7): same tokens, more columns. The hero leads, stat
+   tiles go four across, cards stop stretching to the window edge. */
+@media(min-width:1100px){
+ .main{max-width:1200px}
+ .guide-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .health-vitals{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .statgrid .stat-num{font-size:var(--type-hero-num)}
+}
+@media(min-width:1280px){
+ .daygrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2569,7 +2638,7 @@ html{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v74';
+const APP_VERSION='v75';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -7540,6 +7609,8 @@ function healthVitalsHtml(){
  /* Same reading order as Home: the most recent real period big, its
     period and source under it, the average last. Copy names cards,
     never "above" or "below" -- cards move, names do not. */
+ const allEmpty=!sleep&&!bandDay&&!rhr&&!hrv&&st.today==null&&!st.latest;
+ if(allEmpty)return `<div class="health-vitals"><div class="health-vital health-vital--empty"><div class="hv-top">${ic('heart')} Health</div><div class="hv-num">No data yet</div><div class="hv-sub">Sleep, resting heart rate, HRV and steps will live here. Import Apple Health, log a night's sleep, or type a day in Enter health by hand.</div></div></div>`;
  return `<div class="health-vitals">
  ${healthVitalHtml('moon','Sleep',sleep?esc(healthFmtHours(sleep.value)):(bandDay?esc(HEALTH_BAND_SHORT[bandDay.band]):EMPTY),
    sleep?`<span class="hperiod">${esc(healthSleepPeriod(sleep.date))}, ${healthSourceWord(sleep.src)}</span>${sw&&sw.n>1?'<br>Last 7 days<br><b>'+esc(healthFmtHours(sw.avg))+' a night</b> ('+sw.n+' nights)':''}`
@@ -10258,7 +10329,8 @@ function diet2TopHtml(){
  const t=todayNutrition(),yest=_shiftKey(todayLocal(),-1),yd=nutrition.days[yest];
  const askYest=yd&&d2HasFood(yd)&&yd.complete!==true;
  return `<section class="card d2-card" style="margin-top:16px">${t.complete===true?'<div class="cardhead"><h3>Today</h3><span class="tag">FULLY LOGGED</span></div>':''}
- <div class="actions" style="margin-top:0"><button class="btn actions-wide" data-action="diet2-picker">Log food</button><button class="btn secondary" data-action="diet2-repeat">Repeat meal</button><button class="btn secondary" data-action="diet2-quick">Type it in</button><button class="btn secondary" data-action="diet2-barcode">Barcode lookup</button><button class="btn secondary" data-action="diet2-weigh">Weigh in</button></div>
+ <div class="actions" style="margin-top:0"><button class="btn actions-wide" data-action="diet2-picker">Log food</button></div>
+ <div class="d2-quick"><button class="btn secondary" data-action="diet2-repeat">Repeat meal</button><button class="btn secondary" data-action="diet2-quick">Type it in</button><button class="btn secondary" data-action="diet2-barcode">Barcode lookup</button><button class="btn secondary" data-action="diet2-weigh">Weigh in</button></div>
  ${d2HasFood(t)?`<div class="actions d2-complete-row"><button class="btn ${t.complete===true?'secondary':'ghost'}" data-action="diet2-complete">${t.complete===true?'Today complete, tap to undo':'Mark today complete'}</button></div>`:''}
  ${askYest?`<p class="hint">Yesterday has food logged but was never marked complete. Was that the whole day? <button class="d2-link" data-action="diet2-complete-yesterday">Review yesterday</button></p>`:''}
  </section>`;
@@ -10451,7 +10523,7 @@ ${(()=>{const calNums=String(nutrition.calorieTarget||'').match(/\d[\d,]*/g);
     is one calm line instead of a page of zeros. */
  return meterRow('Protein',pTarget?t.proteinG+' / '+pTarget+' g':t.proteinG+' g',
     pTarget?(pLeft>0?pLeft+' g left, about '+Math.max(0,Math.round(pLeft/Math.max(1,4-mealsDone)))+' g a meal':'Target hit — nice work')
-           :'Add your details in Your details for a target, or type one in Daily targets',pTarget?pPct:null)
+           :'No target yet. Add your details for one, or type one in Daily targets',pTarget?pPct:null)
   +meterRow('Water',fmtNum(t.waterMl||0)+' / '+fmtNum(wGoal)+' ml',
     'Goal is '+Math.round(wGoal/glass)+' glasses of '+glass+' ml',wPct)
   +meterRow('Calories',fmtNum(calToday),
@@ -10589,7 +10661,7 @@ const builderRestLabel=sec=>sec>=60&&sec%60===0?(sec/60)+' min':sec+' sec';
 const builderExReps=x=>{x.reps=x.sets+' × '+x.low+'–'+x.high;x.rest=builderRestLabel(x.restSec);return x};
 const builderNewProgram=()=>{const uid=uniqueId();return {id:'custom-'+uid,name:'',author:'Custom program',focus:'Your split',daysPerWeek:1,weeks:8,lengthLabel:'8 weeks',sessionMin:'~55 min',description:'',progression:'Your program — add reps, then weight, when a set feels easy.',deload:'None scheduled',deloadWeeks:[],custom:true,days:[{id:'custom-'+uid+'-d1',weekday:'Monday',short:'MON',name:'Day 1',focus:'',cardio:0,mobility:0,optional:false,exercises:[]}]}};
 const builderDupWeekdays=b=>{const seen={};return (b.days||[]).some(x=>{if(seen[x.weekday])return true;seen[x.weekday]=1;return false})};
-function builderPickerHtml(di){const q=builderPickerQ;const _ql=String(q).toLowerCase().trim();const list=APP.exercises.filter(e=>(builderPickerPart==='All'||muscleOf(e.id)===builderPickerPart)&&(!_ql||e.name.toLowerCase().includes(_ql)));const _bn=(builderPickerPart!=='All'?1:0)+(_ql?1:0);return `<div class="card" style="margin-top:12px"><h3>Add an exercise</h3><input class="searchbar" id="builder-picker-search" type="search" placeholder="Search exercises" value="${esc(q)}" aria-label="Search exercises"><div class="chip-row" style="margin-top:10px">${['All',...GUIDE_PARTS].map(p=>`<button class="fchip ${builderPickerPart===p?'selected':''}" data-action="builder-picker-part-${p}" aria-pressed="${builderPickerPart===p}">${p==='All'?'All':PART_LABELS[p]}</button>`).join('')}</div><div class="v63-filterbar" style="margin-top:10px"><span class="v63-filter-main" style="cursor:default">${ic('sliders')}<span class="v63-filter-count">${list.length} of ${APP.exercises.length} exercises</span>${_bn?`<span class="v63-filter-badge">${_bn}</span>`:''}</span>${_bn?`<button type="button" class="v63-clear-all" data-action="builder-picker-clear">${ic('x')} Clear all</button>`:''}</div>${list.length?'':`<div class="v63-zero"><h3>No exercises match</h3><p>Clear the search and muscle to see everything.</p><button type="button" class="btn" data-action="builder-picker-clear">Clear search and filters</button></div>`}<div class="mini-list" style="margin-top:10px">${list.map(e=>`<div class="mini-row" data-picker-ex="${esc(e.name.toLowerCase())}"><div class="mini-text"><strong>${esc(e.name)}</strong><span>${esc(muscleLabel(e.id))}, ${esc(equipOf(e.id))}</span></div><button class="btn smallbtn" data-action="builder-add-ex-${esc(e.id)}">Add</button></div>`).join('')||'<p class="sub">No exercises match.</p>'}</div><div style="margin-top:10px">${button('Done','builder-picker-close','ghost smallbtn')}</div></div>`}
+function builderPickerHtml(di){const q=builderPickerQ;const _ql=String(q).toLowerCase().trim();const list=APP.exercises.filter(e=>(builderPickerPart==='All'||muscleOf(e.id)===builderPickerPart)&&(!_ql||e.name.toLowerCase().includes(_ql)));const _bn=(builderPickerPart!=='All'?1:0)+(_ql?1:0);return `<div class="card" style="margin-top:12px"><h3>Add an exercise</h3><input class="searchbar" id="builder-picker-search" type="search" placeholder="Search exercises" value="${esc(q)}" aria-label="Search exercises"><div class="chip-row" style="margin-top:10px">${['All',...GUIDE_PARTS].map(p=>`<button class="fchip ${builderPickerPart===p?'selected':''}" data-action="builder-picker-part-${p}" aria-pressed="${builderPickerPart===p}">${p==='All'?'All':PART_LABELS[p]}</button>`).join('')}</div><div class="v63-filterbar picker-filterbar" style="margin-top:10px"><span class="v63-filter-main" style="cursor:default">${ic('sliders')}<span class="v63-filter-count">${list.length} of ${APP.exercises.length} exercises</span>${_bn?`<span class="v63-filter-badge">${_bn}</span>`:''}</span>${_bn?`<button type="button" class="v63-clear-all" data-action="builder-picker-clear">${ic('x')} Clear all</button>`:''}</div>${list.length?'':`<div class="v63-zero"><h3>No exercises match</h3><p>Clear the search and muscle to see everything.</p><button type="button" class="btn" data-action="builder-picker-clear">Clear search and filters</button></div>`}<div class="mini-list" style="margin-top:10px">${list.map(e=>`<div class="mini-row" data-picker-ex="${esc(e.name.toLowerCase())}"><div class="mini-text"><strong>${esc(e.name)}</strong><span>${esc(muscleLabel(e.id))}, ${esc(equipOf(e.id))}</span></div><button class="btn smallbtn" data-action="builder-add-ex-${esc(e.id)}">Add</button></div>`).join('')||'<p class="sub">No exercises match.</p>'}</div><div style="margin-top:10px">${button('Done','builder-picker-close','ghost smallbtn')}</div></div>`}
 /* v59 QA BUG-17: an unsaved program is work, not vapour. A dirty draft
    is kept on this device (its own key, wiped by delete-all's forge-
    sweep), offered back on Programs with Resume/Discard, and only an
