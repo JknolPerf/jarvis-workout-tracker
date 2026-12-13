@@ -710,7 +710,7 @@ locked row is simply left out of its row selector.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v73-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v74-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
