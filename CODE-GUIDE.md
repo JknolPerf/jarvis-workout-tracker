@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v79. This guide explains the systems, the
+*Written against app version v80. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,31 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v80 — the animation round, and rings rebuilt to the Apple
+Fitness reference.** Tab switching now moves the way the
+reference app does: the glass tab bar's selected fill lives on a
+capsule the new transition director slides to the tapped tab
+(spring ease, the leading edge leaving first, about 385ms to
+settle), while the outgoing screen ghosts out and the incoming
+one drifts in with the direction of travel. The director is one
+function pair hooked into render() — it reads the screen before
+and after, so a detail push slides in, a back slides back, and an
+ordinary state render does not move at all. Segmented controls
+carry their selected fill on a sliding thumb the same way;
+filter panels arrive with the small fade the disclosures use.
+Everything is transform and opacity only, and under
+prefers-reduced-motion the capsule and thumbs are placed
+instantly with no ghost — exhibit M28 (tab-transition) guards
+the geometry, the travel and the reduced-motion path. The Home
+rings are rebuilt to the reference's proportions: viewBox 200,
+stroke 24 on centrelines 88/62/36 around a true hole, a gradient
+along each arc in its colour family, the family's arrow marker
+at the top of the ring once there is progress, a soft shadow
+where an over-100% lap overlaps its start, an inside title
+("Your rings"), and the legend set the reference way — white
+label, large bold value in the ring colour, small-caps unit.
+Data and denominators are unchanged (M25 still guards them).
+
 **v79 — true action grids, a charcoal light theme, liquid glass
 chrome, and plain words on the metric cards.** Four fixes
 reported from the phone in one day. The Active Program card's
@@ -839,7 +864,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v79-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v80-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
