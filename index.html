@@ -12,15 +12,15 @@
   Read CODE-GUIDE.md first: systems, invariants, iOS traps, hard rules.
   Comments here explain why and what broke once, not what a line does.
 -->
-<html lang="en"><head><meta charset="utf-8"><!-- v46 security: GitHub Pages cannot set response headers, so the policy rides in the page. Deny by default; only this app's own scripts, its inline style, embedded data: photos and same-origin files may load. No external script, frame, form or object is possible, and the single network exception (v56) is the opt-in barcode lookup to world.openfoodfacts.org, digits only, so even a hostile backup file cannot phone home. 'unsafe-inline' for script is the honest limit of a single-file inline app (a hash policy would white-screen on any edit unless the push pipeline computed it) — the import normalizer, not CSP, is what makes hostile data inert. frame-ancestors is header-only and unavailable on Pages. --><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; child-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000"><meta name="color-scheme" content="light dark"><meta name="description" content="Forge — your offline-first workout tracker. Strength, size and cardio, made simple."><link rel="manifest" href="./manifest.webmanifest"> <link rel="icon" type="image/svg+xml" href="./icon.svg"> <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="./icon-dark.svg"> <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"> <link rel="apple-touch-icon" href="./icon-180.png?v=74"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <title>Forge — Workout Tracker</title>
+<html lang="en"><head><meta charset="utf-8"><!-- v46 security: GitHub Pages cannot set response headers, so the policy rides in the page. Deny by default; only this app's own scripts, its inline style, embedded data: photos and same-origin files may load. No external script, frame, form or object is possible, and the single network exception (v56) is the opt-in barcode lookup to world.openfoodfacts.org, digits only, so even a hostile backup file cannot phone home. 'unsafe-inline' for script is the honest limit of a single-file inline app (a hash policy would white-screen on any edit unless the push pipeline computed it) — the import normalizer, not CSP, is what makes hostile data inert. frame-ancestors is header-only and unavailable on Pages. --><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; child-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#26262B"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000"><meta name="color-scheme" content="light dark"><meta name="description" content="Forge — your offline-first workout tracker. Strength, size and cardio, made simple."><link rel="manifest" href="./manifest.webmanifest"> <link rel="icon" type="image/svg+xml" href="./icon.svg"> <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="./icon-dark.svg"> <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"> <link rel="apple-touch-icon" href="./icon-180.png?v=74"> <meta name="apple-mobile-web-app-capable" content="yes"> <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"> <title>Forge — Workout Tracker</title>
 <script>/* v48: resolve the theme before first paint — no flash of the wrong
    theme on cold start, installed PWA included. Preference lives in the
    saved state ('system' unless the user picked Light/Dark in Settings);
    system follows the OS. Runs before the stylesheet on purpose. */
 (function(){var pref='system';try{var st=JSON.parse(localStorage.getItem('forge-workout-tracker-v1')||'null');if(st&&(st.theme==='light'||st.theme==='dark'))pref=st.theme}catch(e){}
 var dark=pref==='dark'||(pref==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
-var d=document.documentElement;d.dataset.theme=dark?'dark':'light';d.dataset.themePref=pref;d.style.colorScheme=dark?'dark':'light';d.style.background=dark?'#000000':'#F2F2F7';
-try{document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',dark?'#000000':'#F2F2F7')})}catch(e){}})();</script>
+var d=document.documentElement;d.dataset.theme=dark?'dark':'light';d.dataset.themePref=pref;d.style.colorScheme='dark';d.style.background=dark?'#000000':'#26262B';
+try{document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute('content',dark?'#000000':'#26262B')})}catch(e){}})();</script>
 <style>
 /* =====================================================================
    Stylesheet. One design system, two first-class themes: tokens on
@@ -726,11 +726,11 @@ button:disabled{cursor:default}
 .cardfoot-meta .ico{width:14px;height:14px;color:var(--muted2)}
 .btn.cardfoot-btn{width:100%;min-height:48px}
 .dayfoot{margin-top:auto}
-/* Action rows: same height for every button in the row, equal shares on
-   a phone (no orphan widths), natural widths on desktop */
+/* Action rows: same height for every button in the row, equal shares
+   on a phone (no orphan widths); desktop rows tile too (v79, M26) */
 .actions{flex-wrap:wrap;}
 .actions .chip{align-self:center}
-@media(min-width:801px){.actions .btn{flex:0 1 auto;min-width:150px}}
+@media(min-width:801px){.actions .btn{flex:1 1 auto;min-width:150px}}
 /* Card-header "see all" links: borderless, mint, 44px target */
 .cardhead .btn.ghost{border-color:transparent;background:transparent;color:var(--mint);padding:0 4px 0 10px;margin-right:-4px;gap:2px;flex:none}
 .cardhead .btn.ghost:hover{background:#FF375F14}
@@ -878,20 +878,20 @@ button:disabled{cursor:default}
  --shadow:0 10px 30px rgba(0,0,0,.30);--shadow-sm:0 2px 10px rgba(0,0,0,.22);
  --zone:rgba(146,232,42,.25);--chart-1:#92E82A;--chart-2:#64D2FF;--chart-3:#FA114F;--chart-4:#FF453A;--fill-good:#92E82A;--fill-info:#0A84FF;--fill-warn:#FF9F0A;--fill-bad:#FF453A}
 html[data-theme="light"]{
- --bg:#F2F2F7;--panel:#FFFFFF;--panel2:#F2F2F7;--panel3:#E5E5EA;--line:#C6C6C8;
- --text:#000000;--muted:#6E6E73;--muted2:#626267;
- --mint:#D80E45;--mint2:#D80E45;--mintdark:#B20D3C;--mint-hover:#B20D3C;--on-accent:#FFFFFF;
- --amber:#9A5B00;--gold:#9A5B00;--red:#D70015;--red2:#D70015;--blue:#0071E3;--sky:#0067C2;
- --violet:#8944AB;--orange:#9A5B00;--pink:#FF2D55;--green:#1D7A37;--yellow:#7A5F00;--accent:#D80E45;
- --accent-soft:rgba(216,14,69,.08);--accent-line:rgba(216,14,69,.38);
- --warn-soft:rgba(154,91,0,.10);--warn-line:rgba(154,91,0,.40);
- --danger-soft:rgba(215,0,21,.08);--danger-line:rgba(215,0,21,.36);
- --info-soft:rgba(0,113,227,.03);--info-line:rgba(0,113,227,.34);
- --divider:rgba(60,60,67,.12);--input:#FFFFFF;--track:#E5E5EA;--track-accent:rgba(85,141,0,.20);--icon-tile:#F2F2F7;
- --nav-bg:rgba(255,255,255,.94);--sheet:#FFFFFF;--scrim:rgba(0,0,0,.4);--photo-bg:#E5E5EA;
- --selected:#E5E5EA;
- --shadow:0 8px 26px rgba(0,0,0,.08);--shadow-sm:0 1px 6px rgba(0,0,0,.12);
- --zone:rgba(85,141,0,.22);}
+ --bg:#26262B;--panel:#323237;--panel2:#3B3B42;--panel3:#46464E;--line:#4A4A52;
+ --text:#FFFFFF;--muted:#B9B9C0;--muted2:#A7A7AE;
+ --mint:#FF7A95;--mint2:#FF7A95;--mintdark:#D80E45;--mint-hover:#FF8FA8;--on-accent:#FFFFFF;
+ --amber:#FF9F0A;--gold:#FF9F0A;--red:#FF7A70;--red2:#FF7A70;--blue:#52A8FF;--sky:#64D2FF;
+ --violet:#BF5AF2;--orange:#FF9F0A;--pink:#FF375F;--green:#30D158;--yellow:#FFD60A;--accent:#FF7A95;
+ --accent-soft:rgba(255,55,95,.14);--accent-line:rgba(255,55,95,.45);
+ --warn-soft:rgba(255,159,10,.11);--warn-line:rgba(255,159,10,.45);
+ --danger-soft:rgba(255,69,58,.08);--danger-line:rgba(255,69,58,.40);
+ --info-soft:rgba(10,132,255,.03);--info-line:rgba(10,132,255,.38);
+ --divider:rgba(235,235,245,.12);--input:#3B3B42;--track:#3B3B42;--track-accent:rgba(146,232,42,.22);--icon-tile:#3B3B42;
+ --nav-bg:rgba(50,50,56,.92);--sheet:#323237;--scrim:rgba(0,0,0,.5);--photo-bg:#323237;
+ --selected:#38383F;
+ --shadow:0 10px 30px rgba(0,0,0,.35);--shadow-sm:0 2px 10px rgba(0,0,0,.25);
+ --zone:rgba(146,232,42,.25);}
 body[data-view]{--accent:var(--mint)}
 html{background:var(--bg)}
 body{background:var(--bg);background-image:none;color:var(--text);font-variant-numeric:tabular-nums}
@@ -1048,7 +1048,7 @@ table{font-variant-numeric:tabular-nums}
    every other field. No layout in the app may put a date input in a
    column that can be narrower than ~205px. */
 html[data-theme="dark"]{color-scheme:dark}
-html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"]{color-scheme:dark}
 /* Every control can shrink inside its cell, and none renders under
    16px (iOS zooms the page when a focused field is smaller). */
 input,select,textarea{min-width:0;max-width:100%}
@@ -1171,11 +1171,11 @@ input:-webkit-autofill,input:-webkit-autofill:focus{-webkit-text-fill-color:var(
  --hm-fresh:#92E82A;--hm-ready:#30D158;--hm-fatigued:#FF9F0A;--hm-cooked:#FF453A;
  --hm-recent:#92E82A;--hm-due:#64D2FF;--hm-overdue:#FF9F0A;--hm-neglected:#FF453A}
 html[data-theme="light"]{
- --hm-base:#D1D1D6;--hm-neutral:#C7C7CC;--hm-gap:#F2F2F7;
- --hm-none:#C7C7CC;--hm-low:#0091C8;--hm-minimum:#1D7A37;--hm-growth:#558D00;
- --hm-high:#B25E00;--hm-very-high:#D70015;
- --hm-fresh:#558D00;--hm-ready:#1D7A37;--hm-fatigued:#B25E00;--hm-cooked:#D70015;
- --hm-recent:#558D00;--hm-due:#0091C8;--hm-overdue:#B25E00;--hm-neglected:#D70015}
+ --hm-base:#3B3B42;--hm-neutral:#55555E;--hm-gap:#323237;
+ --hm-none:#55555E;--hm-low:#64D2FF;--hm-minimum:#30D158;--hm-growth:#92E82A;
+ --hm-high:#FF9F0A;--hm-very-high:#FF453A;
+ --hm-fresh:#92E82A;--hm-ready:#30D158;--hm-fatigued:#FF9F0A;--hm-cooked:#FF453A;
+ --hm-recent:#92E82A;--hm-due:#64D2FF;--hm-overdue:#FF9F0A;--hm-neglected:#FF453A}
 .heat-card{margin-bottom:16px}
 .heat-seg{max-width:none;margin-top:2px}
 .heat-view-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:240px;margin:12px auto 0}
@@ -1973,24 +1973,24 @@ input[type="date"]{min-height:46px}
    #D80E45 primary — all past 4.5 to 1. Status fills get their own
    brighter tokens too: the text amber (#9A5B00) as a bar fill was
    the muddy brown recovery bar. */
-html[data-theme="light"]{--hero-bg:#FFFFFF;--hero-line:#C6C6C8;
- --fill-good:#558D00;--fill-warn:#B25E00;--fill-bad:#D70015;--fill-info:#0071E3;
- --chart-1:#558D00;--chart-2:#0091C8;--chart-3:#FA114F;--chart-4:#D70015}
+html[data-theme="light"]{--hero-bg:#323237;--hero-line:#4A4A52;
+ --fill-good:#92E82A;--fill-warn:#FF9F0A;--fill-bad:#FF453A;--fill-info:#0A84FF;
+ --chart-1:#92E82A;--chart-2:#64D2FF;--chart-3:#FA114F;--chart-4:#FF453A}
 html[data-theme="light"] .hero{
  background:radial-gradient(ellipse at 88% 8%,rgba(250,17,79,.10),transparent 52%),
-  linear-gradient(125deg,#FFFFFF,#F9F9FB 58%,#F2F2F7);
+  linear-gradient(125deg,#3A3A40,#323237 58%,#2C2C31);
  border:1px solid var(--hero-line);box-shadow:var(--shadow);color:var(--text)}
-html[data-theme="light"] .hero:after{color:rgba(0,0,0,.05)}
+html[data-theme="light"] .hero:after{color:rgba(255,255,255,.05)}
 html[data-theme="light"] .hero h1{color:var(--text)}
 html[data-theme="light"] .hero .sub{color:var(--muted)}
-html[data-theme="light"] .hero .eyebrow,html[data-theme="light"] .hero-eyebrow{color:#D80E45}
-html[data-theme="light"] .hero .tag{background:rgba(216,14,69,.08);border-color:rgba(216,14,69,.38);color:#B20D3C}
-html[data-theme="light"] .hero .tag.gray{background:rgba(255,255,255,.72);border-color:var(--hero-line);color:var(--muted)}
+html[data-theme="light"] .hero .eyebrow,html[data-theme="light"] .hero-eyebrow{color:#FF7A95}
+html[data-theme="light"] .hero .tag{background:var(--accent-soft);border-color:var(--accent-line);color:#FF8FA8}
+html[data-theme="light"] .hero .tag.gray{background:rgba(255,255,255,.08);border-color:var(--hero-line);color:var(--muted)}
 html[data-theme="light"] .hero .btn{background:#D80E45;color:#FFFFFF;box-shadow:0 2px 10px rgba(216,14,69,.22)}
 html[data-theme="light"] .hero .btn:hover{background:#B20D3C}
-html[data-theme="light"] .hero .btn.secondary{background:rgba(255,255,255,.88);border:1px solid #C6C6C8;color:var(--text);box-shadow:none}
-html[data-theme="light"] .hero .btn.secondary:hover{background:#FFFFFF}
-html[data-theme="light"] .hero .progress-track{background:rgba(85,141,0,.18)}
+html[data-theme="light"] .hero .btn.secondary{background:var(--panel3);border:1px solid var(--line);color:var(--text);box-shadow:none}
+html[data-theme="light"] .hero .btn.secondary:hover{background:#52525B}
+html[data-theme="light"] .hero .progress-track{background:rgba(146,232,42,.22)}
 html[data-theme="light"] .hero .progress-fill{background:var(--fill-good)}
 html[data-theme="light"] .hero .progress-caption{color:var(--muted)}
 html[data-theme="light"] .hero .progress-caption strong{color:var(--text)}
@@ -2015,10 +2015,12 @@ html[data-theme="light"] .vol-row[data-zone="very-high"] .vol-fill{background:va
  .mobile-nav button{padding-left:0;padding-right:0;letter-spacing:-.02em}}
 .tab-preview{gap:2px;padding:6px 4px}
 .tab-preview div{flex:1 1 max-content;padding:8px 1px;letter-spacing:-.02em}
-/* Same pass, eyeballed: "Match phone" wrapped to two lines in its
-   segmented control even at 390, and "Last trained" did at 320,
-   because .theme-seg missed the small-screen font step the other
-   segmented controls already had. One line, with headroom. */
+/* Same pass, eyeballed: the system option's label (then "Match
+   phone", renamed "System" in v79 — the platform's own word)
+   wrapped to two lines in its segmented control even at 390, and
+   "Last trained" did at 320, because .theme-seg missed the
+   small-screen font step the other segmented controls already
+   had. One line, with headroom. */
 .theme-seg button{padding-left:2px;padding-right:2px;letter-spacing:-.01em;white-space:nowrap}
 @media(max-width:430px){.theme-seg button{font-size:var(--type-footnote)}}
 @media(max-width:360px){.theme-seg button{font-size:var(--type-caption);letter-spacing:-.02em}}
@@ -2665,8 +2667,10 @@ html[data-theme="dark"] .history-row,html[data-theme="dark"] .health-vital{
    the selected surface needs the lighter/darker pink step of its
    family to stay at AA (#FF7A95 on #3A3A3C = 4.58:1; #B20D3C on
    #E5E5EA = 5.55:1). Token and class level only. */
-html[data-theme="dark"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap){background:var(--mintdark)}
-html[data-theme="dark"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap):hover{background:#C40D40}
+html[data-theme="dark"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap):not(.quiet){background:var(--mintdark)}
+html[data-theme="dark"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap):not(.quiet):hover{background:#C40D40}
+html[data-theme="light"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap):not(.quiet){background:var(--mintdark)}
+html[data-theme="light"] .btn:not(.secondary):not(.ghost):not(.danger):not(.plan-swap):not(.quiet):hover{background:#C40D40}
 html[data-theme="dark"] .fchip.selected,html[data-theme="dark"] .health-seg button.selected,
 html[data-theme="dark"] .set-done.checked{background:var(--mintdark);border-color:var(--mintdark);color:#FFFFFF}
 html[data-theme="dark"] .brandmark,html[data-theme="dark"] .filter-count{background:var(--mintdark);color:#FFFFFF}
@@ -2678,7 +2682,7 @@ html[data-theme="dark"] .restfloat button{color:#FF7A95}
 html[data-theme="light"] .navbutton.active,html[data-theme="light"] .mobile-nav button.active,
 html[data-theme="light"] .more-sheet button.active,html[data-theme="light"] .segmented button.selected,
 html[data-theme="light"] .water-seg button.selected,html[data-theme="light"] .theme-seg button.selected,
-html[data-theme="light"] .restfloat button{color:#B20D3C}
+html[data-theme="light"] .restfloat button{color:#FF7A95}
 html[data-theme="dark"] .coach-pr{color:#FF6482}
 html[data-theme="dark"] .progress-fill,html[data-theme="dark"] .coach-bar-fill{background:var(--chart-1)}
 html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-fill{background:var(--chart-1)}
@@ -2721,8 +2725,6 @@ html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-status b{color:var(--c
 .metric-card{display:block;width:100%;font:inherit;color:var(--text);text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:28px;padding:15px;cursor:pointer}
 .metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .metric-title{font-size:20px;font-weight:600}
-.chev-disc{flex:none;width:17px;height:17px;border-radius:50%;background:#5E5D62;color:#F2F2F7;display:grid;place-items:center}
-.chev-disc svg{width:9px;height:9px}
 .metric-context{display:block;font-size:15px;color:var(--muted);margin-top:6px}
 .metric-num{display:block;font-size:34px;font-weight:400;letter-spacing:-.02em;line-height:1.15;margin-top:2px;font-variant-numeric:tabular-nums}
 .metric-unit{font-size:.6em;font-weight:600}
@@ -2730,7 +2732,7 @@ html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-status b{color:var(--c
 .mini-bar{flex:1 1 0;min-width:0;border-radius:3px 3px 0 0}
 .mini-bar.today{opacity:.45}
 .mini-axis{display:flex;gap:4px;margin-top:5px}
-.mini-axis span{flex:1 1 0;min-width:0;text-align:center;font-size:10px;color:var(--muted2)}
+.mini-axis span{flex:1 1 0;min-width:0;text-align:center;font-size:10px;color:var(--muted2);white-space:nowrap}
 @media(max-width:360px){.metric-num{font-size:27px}}
 /* 4. section headers (Programs and Library page-level sections) */
 .sec-head{margin:28px 0 12px}
@@ -2763,6 +2765,26 @@ html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-status b{color:var(--c
  html[data-theme="light"] .mobile-nav button.active{background:var(--selected)}
 }
 @media(max-height:480px) and (max-width:800px){:root{--nav-height:82px}}
+/* ===== v79: action grids, charcoal light, liquid glass ===== */
+@media(min-width:801px){.actions:not(.actions--stack){display:flex}.actions--stack{display:grid}}
+.actions .btn.quiet{background:var(--panel2);border-color:var(--line);color:var(--muted)!important;font-size:15px;font-weight:600;justify-content:center;text-align:center;height:48px;min-height:48px}
+.actions .btn.quiet:hover{background:var(--panel3);color:var(--text)!important}
+.metric-act{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:13.5px;font-weight:600;color:var(--mint)}
+.metric-act svg{width:10px;height:10px}
+@media(max-width:400px){.metric-top{flex-direction:column;align-items:flex-start;gap:3px}}
+.btn.quiet{text-decoration:underline;text-underline-offset:3px}
+.actions .btn.quiet{text-decoration:none}
+@media(max-width:800px){
+ .mobile-nav{backdrop-filter:blur(24px) saturate(1.8);-webkit-backdrop-filter:blur(24px) saturate(1.8);border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.05),0 16px 40px rgba(0,0,0,.42)}
+ html[data-theme="dark"] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(28,28,30,.55)}
+ html[data-theme="light"] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04)),rgba(38,38,43,.55)}
+}
+.restfloat,.updatebar{backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 14px 36px rgba(0,0,0,.40)}
+html[data-theme="dark"] .restfloat,html[data-theme="dark"] .updatebar{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(28,28,30,.62)}
+html[data-theme="light"] .restfloat,html[data-theme="light"] .updatebar{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(38,38,43,.62)}
+.topbar.v68-editing{backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6)}
+html[data-theme="dark"] .topbar.v68-editing{background:rgba(0,0,0,.72)}
+html[data-theme="light"] .topbar.v68-editing{background:rgba(38,38,43,.78)}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2771,7 +2793,7 @@ html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-status b{color:var(--c
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v78';
+const APP_VERSION='v79';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3128,8 +3150,7 @@ function activePlanCardHtml(){const ap=activeDietPlan();if(!ap)return '';const p
  return `<section class="card card--active" style="margin-top:16px"><div class="head-stack"><div class="eyebrow">Active diet plan</div><h3>${esc(ap.plan.name)}</h3><div class="head-meta"><span class="tag">${esc(pr.label)}</span><span>${esc(pr.sub)}</span></div></div>
  <div class="statrow">${statTile('Protein',(nutrition.proteinTargetG||0)+' g','A day')}${statTile('Carbs',(nutrition.carbTargetG||0)+' g','A day')}${statTile('Fat',(nutrition.fatTargetG||0)+' g','A day')}${calTile('Calories',nutrition.calorieTarget)}</div>
  <p class="sub">Meals that fit: ${ap.plan.examples.map(esc).join('; ')}.</p>
- <div class="actions"><button class="btn secondary smallbtn" data-action="dietplan-view-${ap.plan.id}">View plan</button></div>
- <div class="quiet-row"><button class="btn quiet" data-action="dietplan-restart">Restart plan</button><button class="btn quiet" data-action="dietplan-end">End plan</button></div></section>`}
+ <div class="actions"><button class="btn secondary smallbtn" data-action="dietplan-view-${ap.plan.id}">View plan</button><button class="btn quiet" data-action="dietplan-restart">Restart plan</button><button class="btn quiet" data-action="dietplan-end">End plan</button></div></section>`}
 function dietPlansLibraryHtml(){const ap=activeDietPlan();return `<section class="card" style="margin-top:16px"><div class="cardhead"><h3>Diet plans</h3>${ap?'<span class="tag">ONE ACTIVE</span>':''}</div><p class="sub">Browse popular diets like the workout programs: open one, preview the targets it would set from your details, then start it.</p><details class="info-more"><summary>How diet plans work</summary><p>One plan at a time — starting a plan replaces your current targets (you will see them first), and ending it returns you to the plain calculator.</p></details><div class="plan-list">${DIET_PLANS.map(p=>`<div class="mini-row"><div class="mini-text"><strong>${esc(p.name)}${ap&&ap.planId===p.id?' (active)':''}</strong><span>${esc(p.tag)}</span><span>${esc(dietPlanSplitLabel(p))}</span></div><button class="btn secondary smallbtn row-cta" data-action="dietplan-view-${esc(p.id)}">View ${ic('chevright')}</button></div>`).join('')}</div></section>`}
 function renderDietPlanDetail(p){const ap=activeDietPlan();const isActive=Boolean(ap&&ap.planId===p.id);const t=isActive?(nutrition.proteinTargetG?{protein:nutrition.proteinTargetG,carbs:nutrition.carbTargetG||0,fat:nutrition.fatTargetG||0,calorieText:nutrition.calorieTarget||''}:null):dietPlanTargets(p);const durBtn=(v,l)=>`<button class="${(dietPlanWeeksSel===v)?'selected':''}" data-action="dietplan-weeks-${v===null?'ongoing':v}">${l}</button>`;return `<button class="btn ghost smallbtn" data-action="dietplan-back">${ic('chevleft')} All diet plans</button><div class="eyebrow" style="margin-top:24px">DIET PLAN, ${esc(p.tag)}</div><h1 style="margin-top:7px">${esc(p.name)}</h1><p class="sub">${esc(p.suits)}</p><dl class="factlist" style="margin-top:16px">${factRow('Macro split',dietPlanSplitLabel(p))}${factRow('Meal pattern',p.pattern)}</dl><section class="card" style="margin-top:16px">${proseBlock('How it works',p.desc,'More about this plan')}${proseListBlock('Foods to focus on',p.focus)}${proseListBlock('Foods to limit',p.limit)}${proseListBlock('Example meals',p.examples)}${p.id==='iifym'||p.id==='muscle'?`<p class="hint" style="margin-top:10px">Pairs well with the Fasting tracker — fasting only tracks timing and never changes these targets.</p>`:''}</section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>${isActive?'Your active plan':'Start this plan'}</h3><span class="tag">${isActive?'ACTIVE':'PREVIEW'}</span></div><p class="sub">How long do you want to run it?</p><div class="segmented" role="group" aria-label="Plan duration" style="margin-top:10px">${durBtn(4,'4 weeks')}${durBtn(8,'8 weeks')}${durBtn(12,'12 weeks')}${durBtn(null,'Ongoing')}</div>${t?`<p class="sub" style="margin-top:14px">${isActive?'Your current targets on this plan. Restarting recalculates them from your details when they are set':'Starting this plan sets these targets, calculated from your details ('+esc(GOAL_LABELS[dietProfile.goal].toLowerCase())+')'}:</p><div class="statrow" style="margin-top:10px">${calTile('Calories',t.calorieText)}${statTile('Protein',t.protein+' g','A day')}${statTile('Carbs',t.carbs+' g','A day')}${statTile('Fat',t.fat+' g','A day')}</div>${!isActive&&nutrition.manualTargets?`<p class="hint" style="margin-top:10px">You currently have targets set by hand — starting this plan will replace them.</p>`:''}<div style="margin-top:16px">${isActive?`<button class="btn secondary" data-action="dietplan-restart">Restart plan</button>`:`<button class="btn" data-action="dietplan-start-${esc(p.id)}">Start plan</button>`}</div>`:`<p class="hint" style="margin-top:12px">Add your weight in “Your details” first — plan targets are calculated from your details, and the preview will appear here.</p><div class="actions"><button class="btn" data-action="dietplan-goto-details">Add your details</button></div>`}<p class="hint" style="margin-top:12px">Starting points, not a prescription. If diet changes are a medical concern for you, talk to a professional first.</p></section>`}
 
@@ -9089,7 +9110,7 @@ function metricBarsHtml(key,color){
  const max=Math.max(...present.map(d=>Number(by[d])||0))||1;
  const bars=days.map(d=>{const v=by[d];const h=v==null?0:Math.max(8,Math.round(Number(v)/max*100));
   return `<span class="mini-bar${d===t?' today':''}" style="height:${h}%;background:${color}"></span>`}).join('');
- const labels=days.map(d=>`<span>${d===t?'Today':dateObj(d).toLocaleDateString(undefined,{weekday:'narrow'})}</span>`).join('');
+ const labels=days.map(d=>`<span>${dateObj(d).toLocaleDateString(undefined,{weekday:'narrow'})}</span>`).join('');
  return `<div class="mini-bars" aria-hidden="true">${bars}</div><div class="mini-axis" aria-hidden="true">${labels}</div>`;
 }
 function metricCardsHtml(){
@@ -9099,13 +9120,13 @@ function metricCardsHtml(){
   const todayFirst=st.today!=null;
   const num=todayFirst?st.today.toLocaleString():st.latest.value.toLocaleString();
   const ctx=todayFirst?'Today so far':esc(fmtDate(st.latest.date));
-  cards.push(`<button type="button" class="metric-card" data-action="nav-health" aria-label="Steps, ${num}, ${ctx}. Open Health"><span class="metric-top"><span class="metric-title">Steps</span><span class="chev-disc">${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--violet)">${num}</span>${metricBarsHtml('steps','var(--violet)')}</button>`);
+  cards.push(`<button type="button" class="metric-card" data-action="nav-health" aria-label="Steps, ${num}, ${ctx}. Open Health"><span class="metric-top"><span class="metric-title">Steps</span><span class="metric-act">Open Health ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--violet)">${num}</span>${metricBarsHtml('steps','var(--violet)')}</button>`);
  }
  if(sleep){
   const mins=Math.round(Number(sleep.value)*60),hh=Math.floor(mins/60),mm=mins%60;
   const num=`${hh}<span class="metric-unit"> h</span>${mm?` ${mm}<span class="metric-unit"> m</span>`:''}`;
   const ctx=esc(healthSleepPeriod(sleep.date))+', '+healthSourceWord(sleep.src);
-  cards.push(`<button type="button" class="metric-card" data-action="health-sleep-open" data-date="${esc(sleep.date)}" aria-label="Sleep, ${esc(healthFmtHours(sleep.value))}, ${ctx}. Edit sleep"><span class="metric-top"><span class="metric-title">Sleep</span><span class="chev-disc">${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--sky)">${num}</span>${metricBarsHtml('sleepHours','var(--sky)')}</button>`);
+  cards.push(`<button type="button" class="metric-card" data-action="health-sleep-open" data-date="${esc(sleep.date)}" aria-label="Sleep, ${esc(healthFmtHours(sleep.value))}, ${ctx}. Edit sleep"><span class="metric-top"><span class="metric-title">Sleep</span><span class="metric-act">Edit sleep ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--sky)">${num}</span>${metricBarsHtml('sleepHours','var(--sky)')}</button>`);
  }
  if(!cards.length)return '';
  return `<div class="metric-cards">${cards.join('')}</div>`;
@@ -10067,8 +10088,8 @@ if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){
  });
 }
 function renderSettings(){
- const theme=`<div class="set-block">${setLabel('Appearance','Match phone follows your device, live.')}
-   <div class="theme-seg" role="group" aria-label="Theme">${[['system','Match phone'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-action="theme-${v}" class="${themePref()===v?'selected':''}" aria-pressed="${themePref()===v}">${l}</button>`).join('')}</div></div>`;
+ const theme=`<div class="set-block">${setLabel('Appearance','System follows your phone\u2019s light or dark setting, live.')}
+   <div class="theme-seg" role="group" aria-label="Theme">${[['system','System'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button data-action="theme-${v}" class="${themePref()===v?'selected':''}" aria-pressed="${themePref()===v}">${l}</button>`).join('')}</div></div>`;
  const units=`<div class="set-block">${setLabel('Weight units','Existing records convert automatically.')}
    <div class="segmented" role="group" aria-label="Weight units"><button data-action="unit-lb" class="${unit()==='lb'?'selected':''}" aria-pressed="${unit()==='lb'}">Pounds (lb)</button><button data-action="unit-kg" class="${unit()==='kg'?'selected':''}" aria-pressed="${unit()==='kg'}">Kilograms (kg)</button></div></div>`;
  const backup=setGroup('Your data',
@@ -10078,7 +10099,7 @@ function renderSettings(){
     <details class="info-more"><summary>What is in each file</summary>
      <p>A full backup holds workouts, programs, diet, fasting, coach settings, your menu bar and menu order, measurements and your health data: check-ins, sleep, heart rate, HRV, steps, weigh-ins and body details.</p>
      <p>Sending a backup to someone? Use the version without health data: workouts, programs, diet and settings travel; health, measurements and body details do not. A CSV is workouts only, for a spreadsheet.</p></details>
-    <div class="actions">${button('Back up my data','export','actions-wide')}${button('Restore from backup','import','secondary')}${button('Spreadsheet (CSV)','export-csv','secondary')}${button('Back up without health data','health-export-no-health','secondary actions-wide')}</div>
+    <div class="actions actions--stack">${button('Back up my data','export','actions-wide')}${button('Restore from backup','import','secondary')}${button('Spreadsheet (CSV)','export-csv','secondary')}${button('Back up without health data','health-export-no-health','secondary actions-wide')}</div>
     ${_isAppleTouch()?'<p class="hint">Exports open the share sheet, and you choose where the file goes.</p>':''}
     <p class="hint">Importing replaces the history and settings on this browser, after confirmation.</p></div>`);
  const about=setGroup('About',
@@ -10920,19 +10941,18 @@ function renderPrograms(){const run=state.programRun;const prog=run?programById(
  return `<section class="card card--active" style="margin-top:16px">
  <div class="head-stack"><div class="eyebrow">${ic('clipboard')} Active program</div><h3>${esc(prog.name)}</h3>
  <div class="head-meta"><span class="tag">Week ${wk}${prog.weeks?' of '+prog.weeks:''}</span>${notes.map(n=>`<span>${esc(n)}</span>`).join('')}</div></div>
- <div class="statrow">${statTile('Adherence',adh.pct+'%',adh.done+' of '+adh.prescribed+' sessions')}${statTile('Started',fmtDate(run.startDate).split(', ').pop(),(fmtDate(run.startDate).split(', ')[0]||'')+'\n'+(prog.weeks?prog.weeks+'-week run':'Ongoing'))}</div>
+ <div class="statrow">${statTile('Adherence',adh.pct+'%',adh.done+' of '+adh.prescribed+' sessions')}${statTile('Started',fmtDate(run.startDate),prog.weeks?prog.weeks+'-week run':'Ongoing')}</div>
  <div class="progress-caption"><span>Program progress</span><strong>${runProgressPct(run,prog)}%</strong></div>
  <div class="progress-track"><div class="progress-fill" style="width:${runProgressPct(run,prog)}%"></div></div>
  ${prog.weeks&&runWeekRaw(run)>prog.weeks?`<p class="sub" style="margin-top:14px"><strong>Finished — mark complete or restart.</strong> The ${prog.weeks} weeks are up; workouts you log now still count in your history, but the program itself is done.</p>${prog.id==='531'?`<div class="actions"><button class="btn secondary smallbtn" data-action="coach-tm-adjust">Review your training maxes</button></div>`:''}`:''}
- <div class="actions">${prog.weeks&&runWeek(run)>=prog.weeks?button('Mark program complete','program-complete','actions-wide'):''}<button class="btn secondary smallbtn" data-action="program-view-${esc(prog.id)}">View program</button>${button('Switch program','program-switch','secondary smallbtn')}</div>
- <div class="quiet-row">${run.status==='paused'?button('Resume program','program-resume','quiet'):button('Pause program','program-pause','quiet')}${button('Restart program','program-restart','quiet')}</div>
+ <div class="actions">${prog.weeks&&runWeek(run)>=prog.weeks?button('Mark program complete','program-complete','actions-wide'):''}<button class="btn secondary smallbtn" data-action="program-view-${esc(prog.id)}">View program</button>${button('Switch program','program-switch','secondary smallbtn')}${run.status==='paused'?button('Resume program','program-resume','quiet'):button('Pause program','program-pause','quiet')}${button('Restart program','program-restart','quiet')}</div>
  </section>`})():''}${_builderDraftBannerHtml()}<div class="daycard" style="margin-top:20px"><div class="dayhead"><span class="daylabel">CUSTOM</span></div><h3>Build your own program</h3><p class="sub">Your days, your exercises, your sets, reps and rest — then run it and track it like any built-in program.</p><div class="cardfoot"><button type="button" class="btn secondary cardfoot-btn" data-action="builder-new">${ic('plus')} Build program</button></div></div>${progFilterHtml()}<div class="sec-head"><h2 class="sec-title">All programs</h2><p class="sec-sub">Every program with its days, level and length. Open one to see its training days.</p></div><div class="daygrid" id="program-list" style="margin-top:20px">${allPrograms().map(p=>`<div class="daycard" data-prog-id="${p.id}"${p.custom?' data-prog-custom="1"':''}${progCardStyle(p)}><div class="dayhead"><span class="daylabel">${esc((p.custom?'Custom: ':'')+plainMeta(p.focus)).toUpperCase()}</span>${run&&run.programId===p.id?'<span class="tag">ACTIVE</span>':`<span class="tag gray">${p.weeks?p.weeks+' WEEKS':'ONGOING'}</span>`}</div><h3>${esc(p.name)}</h3><p class="sub">${esc(p.author)}</p><div class="statrow">${statTileSplit('Days a week',p.daysPerWeek,'Training days')}${statTileSplit('Per session',programSessionLabel(p),'Including warm-up')}${statTileSplit('Level',p.level||'You choose','Experience')}</div>${leadProse(p.description,'More about this program')}<p class="prog-caps">${p.daysPerWeek} days a week, ${esc(plainMeta(p.lengthLabel))}</p><div class="cardfoot">${splitStatValue(p.lengthLabel)[1]?`<p class="cardfoot-meta">${esc(plainMeta(splitStatValue(p.lengthLabel)[1]))}</p>`:''}<button class="btn secondary cardfoot-btn" data-action="program-view-${esc(p.id)}">View program ${ic('chevright')}</button></div></div>`).join('')}</div><section class="card" style="margin-top:20px"><h3>About these programs</h3><p class="sub">Well-known published programs, written by the coaches and lifters named on each card.</p><details class="info-more"><summary>Where they come from</summary><p>StrongLifts 5x5 is by Mehdi Hadim. Starting Strength is by Mark Rippetoe. PHAT is by Layne Norton. The nSuns 5/3/1 LP and the Reddit PPL come from their online lifting communities. The Arnold split follows Arnold Schwarzenegger's New Encyclopedia of Modern Bodybuilding. Session times are estimates worked out from each day's exercises, sets and rest. Open a program to see the estimate for each of its days.</p></details></section>`}
 let pendingExpandAnim=null,pendingAdvanceScroll=false;
 
 /* ----- v48 appearance: System / Light / Dark ----- */
 function themePref(){return ['light','dark'].includes(state.theme)?state.theme:'system'}
 function resolvedTheme(){const p=themePref();return p!=='system'?p:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
-function applyTheme(){const t=resolvedTheme(),d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=themePref();d.style.colorScheme=t;d.style.background=t==='dark'?'#000000':'#F2F2F7';document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t==='dark'?'#000000':'#F2F2F7'));return t}
+function applyTheme(){const t=resolvedTheme(),d=document.documentElement;d.dataset.theme=t;d.dataset.themePref=themePref();d.style.colorScheme='dark';d.style.background=t==='dark'?'#000000':'#26262B';document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',t==='dark'?'#000000':'#26262B'));return t}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themePref()==='system')applyTheme()})}catch(e){}
 /* ===== v70: info "i" sheets (2026-12-11) =====
    One system. Reference and disclaimer depth that used to sit in

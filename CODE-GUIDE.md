@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v78. This guide explains the systems, the
+*Written against app version v79. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,11 +803,43 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v79 — true action grids, a charcoal light theme, liquid glass
+chrome, and plain words on the metric cards.** Four fixes
+reported from the phone in one day. The Active Program card's
+actions were two systems pretending to be one grid (a stretching
+pair over a content-width pair), and its Pause/Restart wore the
+primary pink: the card's four actions now live in one `.actions`
+grid, Pause/Restart (and the diet plan card's Restart/End) take
+the quiet utility pill inside it, and the dark blanket fill
+excludes `.quiet` outright — all 23 quiet buttons it had painted
+pink return to their text treatment, guarded by museum exhibit
+M26 (action-group-grid). The Started tile composes its date the
+way people say it ("Mon, Nov 23", run length under it) instead of
+stranding the weekday on its own line. Light mode is no longer
+the bright Apple treatment: the brief asked for it dark-leaning,
+so light is a charcoal theme — canvas #26262B lifted from true
+black, cards one step up, the ring accent family at its
+dark-mode steps with red and blue stepped lighter within family
+where text pairs needed it — re-verified pair by pair in the
+contrast suite, with theme-color and color-scheme following the
+canvas. Liquid Glass applies to chrome only (floating tab bar,
+rest float, update bar, sticky Edit top bar: translucent tint,
+blur with saturation, specular top edge, drop shadow); cards
+stay solid, as in Apple's own apps. The Steps/Sleep chevron
+discs — decoration pretending to be controls — are plain words
+now ("Open Health", "Edit sleep"), the bar axis labels share one
+treatment, and exhibit M27 (unlabelled-control) fails any
+tappable control with neither visible words nor an accessible
+name, plus any return of the retired disc class. Copy follows
+the platform's own words for platform concepts: the Appearance
+segment's follow-the-device option is "System", not the invented
+synonym "Match phone" it shipped with.
+
 ## 11. Service worker and updates
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v78-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v79-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
