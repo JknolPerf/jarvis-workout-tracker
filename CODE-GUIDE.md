@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v81. This guide explains the systems, the
+*Written against app version v82. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,20 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v82 — the menu is the same in both themes.** The steer: make
+the menu look the same in light mode as in dark mode. Measured
+on v81, the menu still carried per-theme values: the tab bar
+tint stepped (rgba(28,28,30,.86) dark, rgba(38,38,43,.88)
+light), the capsule was half-black in dark but the solid light
+selected fill, unselected tabs and the sidebar and More sheet
+all read theme tokens that step per theme. The fix defines
+every menu colour once in theme-independent --menu-* tokens
+(the dark values) and points the whole menu class at them —
+floating tab bar, capsule, More sheet, desktop sidebar — so
+the themes cannot drift apart again. The light theme itself
+is untouched. Guarded by museum exhibit M31 (menu-theme-
+parity): the menu fingerprint must be identical across themes.
+
 **v81 — the tab bar reads again.** Reported from the phone on
 v80: in the light theme the selected tab's words did not show
 at all, and in the dark theme they read dark red. Measured
@@ -884,7 +898,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v81-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v82-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

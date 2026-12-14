@@ -900,7 +900,7 @@ body{background:var(--bg);background-image:none;color:var(--text);font-variant-n
 .card,.stat,.daycard,.exercise-card,.guide-card,.history-row,.cardio-box,.finishbar{
  background:var(--panel);border:1px solid var(--divider);box-shadow:var(--shadow-sm)}
 .sidebar{background:var(--panel);border-color:var(--divider)}
-.mobile-nav{background:var(--nav-bg);border-top:1px solid var(--divider);backdrop-filter:blur(14px)}
+.mobile-nav{background:var(--nav-bg);border-top:1px solid var(--divider);}
 .more-sheet,.modal{background:var(--sheet);border-color:var(--divider);box-shadow:var(--shadow)}
 .toast,.restfloat,.updatebar{background:var(--sheet);border:1px solid var(--accent-line);color:var(--text);box-shadow:var(--shadow)}
 .overlay,.more-backdrop{background:var(--scrim)}
@@ -912,7 +912,6 @@ body{background:var(--bg);background-image:none;color:var(--text);font-variant-n
 .online-pill{color:var(--muted)}
 .navbutton:hover{background:var(--panel2)}
 .navbutton.active,.mobile-nav button.active,.more-sheet button.active{background:var(--selected);color:var(--mint);border-color:transparent}
-.mobile-nav button{color:var(--muted2)}
 .eyebrow{color:var(--mint)}
 /* Hero stays deep teal in both themes — the icon's tile, one brand moment */
 .hero{background:var(--hero-bg);border:1px solid var(--hero-line);box-shadow:var(--shadow-sm);color:#FFFFFF}
@@ -2819,6 +2818,27 @@ html[data-theme="dark"] .mobile-nav{background:linear-gradient(180deg,rgba(255,2
 html[data-theme="light"] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),rgba(38,38,43,.88)}
 .mobile-nav{backdrop-filter:blur(24px) saturate(1.25);-webkit-backdrop-filter:blur(24px) saturate(1.25)}
 html[data-theme="dark"] .mobile-nav button.active,html[data-theme="light"] .mobile-nav button.active,html[data-theme="dark"] .more-sheet button.active,html[data-theme="light"] .more-sheet button.active,html[data-theme="dark"] .navbutton.active,html[data-theme="light"] .navbutton.active{color:var(--text)}
+/* v82: the menu is the same in both themes — the dark treatment
+   is canonical. Every menu colour is defined once in the
+   --menu-* tokens, which no theme block overrides, and the
+   whole menu class reads from them: the floating tab bar and
+   its capsule, the More sheet, the desktop sidebar. The light
+   theme itself is untouched. Guarded by exhibit M31. */
+:root{--menu-bg:#1C1C1E;--menu-tint:#18181A;--menu-capsule:rgba(0,0,0,.5);--menu-text:#FFFFFF;--menu-muted:#A8A8AF;--menu-muted2:#8E8E93;--menu-selected:#3A3A3C;--menu-panel2:#2C2C2E;--menu-line:rgba(235,235,245,.10);--menu-border:rgba(255,255,255,.20);--menu-accent:#FF375F;--menu-shadow:0 10px 30px rgba(0,0,0,.30)}
+html[data-theme] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),var(--menu-tint);border-color:var(--menu-border)}
+html[data-theme] .nav-capsule{background:var(--menu-capsule)}
+html[data-theme] .mobile-nav button{color:var(--menu-muted)}
+html[data-theme] .mobile-nav button.active,html[data-theme] .more-sheet button.active,html[data-theme] .navbutton.active{color:var(--menu-text)}
+html[data-theme] .sidebar{background:var(--menu-bg);border-color:var(--menu-line)}
+html[data-theme] .navbutton{color:var(--menu-muted)}
+html[data-theme] .navbutton:hover{color:var(--menu-text);background:var(--menu-panel2)}
+html[data-theme] .navbutton.active{background:var(--menu-selected)}
+html[data-theme] .more-sheet{background:var(--menu-bg);border-color:var(--menu-line);box-shadow:var(--menu-shadow)}
+html[data-theme] .more-sheet button{color:var(--menu-text)}
+html[data-theme] .more-sheet button.active{background:var(--menu-selected)}
+html[data-theme] .more-sheet .grab{background:var(--menu-muted2)}
+html[data-theme] .more-sheet button .chev{color:var(--menu-muted2)}
+html[data-theme] .more-sheet button.v72-more-arrange{color:var(--menu-accent)}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2827,7 +2847,7 @@ html[data-theme="dark"] .mobile-nav button.active,html[data-theme="light"] .mobi
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v81';
+const APP_VERSION='v82';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
