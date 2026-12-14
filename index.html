@@ -2806,6 +2806,19 @@ html[data-theme="dark"] body .segmented:not(.has-thumb) button.selected,html[dat
 html[data-theme="light"] body .segmented:not(.has-thumb) button.selected,html[data-theme="light"] body .theme-seg:not(.has-thumb) button.selected,html[data-theme="light"] body .health-seg:not(.has-thumb) button.selected{background:#fff;color:var(--bg)}
 html[data-theme="dark"] body .segmented.has-thumb button.selected,html[data-theme="dark"] body .theme-seg.has-thumb button.selected,html[data-theme="dark"] body .health-seg.has-thumb button.selected{color:var(--text)}
 html[data-theme="light"] body .segmented.has-thumb button.selected,html[data-theme="light"] body .theme-seg.has-thumb button.selected,html[data-theme="light"] body .health-seg.has-thumb button.selected{color:var(--bg)}
+/* v81: tab bar legibility (reported from the phone on v80). The
+   capsule is furniture, never a cover: the buttons sit above it,
+   the selected tab reads in plain white and the rest in the muted
+   grey, in both themes, and the glass tint is opaque enough that
+   content behind the bar no longer washes its colour through.
+   The More sheet and sidebar active entries take the same white.
+   Guarded by museum exhibit M30 (tab-bar-legibility). */
+.nav-capsule{z-index:0}
+.mobile-nav button{position:relative;z-index:1;color:var(--muted)}
+html[data-theme="dark"] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),rgba(28,28,30,.86)}
+html[data-theme="light"] .mobile-nav{background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03)),rgba(38,38,43,.88)}
+.mobile-nav{backdrop-filter:blur(24px) saturate(1.25);-webkit-backdrop-filter:blur(24px) saturate(1.25)}
+html[data-theme="dark"] .mobile-nav button.active,html[data-theme="light"] .mobile-nav button.active,html[data-theme="dark"] .more-sheet button.active,html[data-theme="light"] .more-sheet button.active,html[data-theme="dark"] .navbutton.active,html[data-theme="light"] .navbutton.active{color:var(--text)}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2814,7 +2827,7 @@ html[data-theme="light"] body .segmented.has-thumb button.selected,html[data-the
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v80';
+const APP_VERSION='v81';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.

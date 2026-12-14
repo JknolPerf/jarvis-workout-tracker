@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v80. This guide explains the systems, the
+*Written against app version v81. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,26 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v81 — the tab bar reads again.** Reported from the phone on
+v80: in the light theme the selected tab's words did not show
+at all, and in the dark theme they read dark red. Measured
+cause: the v80 capsule is absolutely positioned and the tab
+buttons are static, so the capsule painted OVER the selected
+label — in light it is the solid --selected fill (the label's
+effective contrast measured 1.00, fully buried), in dark its
+half-black fill halved the pink label to a dark red (2.56).
+The bar's own tint was also only 55% opaque under a saturating
+blur, so the cards behind it washed their colours through as
+a gradient. The fix is one late layer: buttons sit above the
+capsule (z-index, the same pattern the segmented thumbs use),
+the selected tab and the More sheet / sidebar active entries
+read in plain white, unselected tabs take the muted grey, and
+the tint rises to 86–88% with the saturation cut to 1.25. The
+capsule and its travel are untouched. Guarded by museum
+exhibit M30 (tab-bar-legibility): measured contrast of every
+tab's icon and label against the bar's rendered background,
+selected and unselected, both themes, AA for small text.
+
 **v80 — the animation round, and rings rebuilt to the Apple
 Fitness reference.** Tab switching now moves the way the
 reference app does: the glass tab bar's selected fill lives on a
@@ -864,7 +884,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v80-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v81-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
