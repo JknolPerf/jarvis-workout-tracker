@@ -2865,6 +2865,27 @@ html[data-theme] .cardhead .btn.ghost{margin-right:-15px}
 html[data-theme] .main>.btn.ghost{margin-left:-10px}
 @media(max-width:460px){html[data-theme] .cardhead:has(>.btn):has(>.v70-info)>.btn.ghost{flex:0 0 auto;margin-left:-15px}}
 html[data-theme] .cardhead .btn.ghost:hover,html[data-theme] .cardhead .btn.ghost:active,html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.ghost:hover,html[data-theme] .main>.btn.ghost:active,html[data-theme] .main>.btn.ghost:focus-visible{background:var(--textact-press);transform:none}
+/* v84: text actions carry no fill in any state. The v83 pill
+   fill is gone from hover and active; feedback is opacity on
+   press only, the treatment the sibling text actions already
+   used. The pill padding existed only to shape that fill, so
+   it goes too: each action returns to its pre-pill padding,
+   repaid by the same negative margins, so labels keep their
+   exact resting spots, the wrapped cardhead action keeps its
+   shrink-to-label flex, and targets stay 44px. Focus keeps a
+   visible indicator that is not a fill: an outline. The
+   Progress Body & recovery sleep and steps charts stack
+   full width under the stat tiles, reusing the Home metric
+   bar styles. Guarded by M33 (revised) and M34. */
+html[data-theme] .cardhead .btn.ghost{padding:0 4px 0 10px;margin-right:-4px;border-radius:0}
+html[data-theme] .main>.btn.ghost{padding:0 12px 0 2px;margin-left:0;border-radius:0}
+@media(max-width:460px){html[data-theme] .cardhead:has(>.btn):has(>.v70-info)>.btn.ghost{flex:0 0 auto;margin-left:-10px}}
+html[data-theme] .cardhead .btn.ghost:hover,html[data-theme] .main>.btn.ghost:hover{background:transparent;transform:none}
+html[data-theme] .cardhead .btn.ghost:active,html[data-theme] .main>.btn.ghost:active{background:transparent;opacity:.55;transform:none}
+html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.ghost:focus-visible{background:transparent;outline:2px solid var(--mint);outline-offset:2px;transform:none}
+.progress-chart{margin-top:16px}
+.progress-chart-label{font-size:14px;font-weight:650;color:var(--text)}
+.progress-chart .mini-bars{margin-top:8px}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2873,7 +2894,7 @@ html[data-theme] .cardhead .btn.ghost:hover,html[data-theme] .cardhead .btn.ghos
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v83';
+const APP_VERSION='v84';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -8145,7 +8166,12 @@ function healthProgressCardHtml(){
  ${w.trendLb?statTile('Weight',healthFmtWeight(w.trendLb),w.rateLbWeek!=null?'Trend\n'+healthRateText(w):'Trend'):''}
  ${sw?statTile('Sleep',healthFmtHours(sw.avg),'A night, last 7 days'):''}
  ${st.avg!=null?statTile('Steps',st.avg.toLocaleString(),'A day, last '+st.n+' days'):''}
- </div>${healthWeightChart(w)}</section>`;
+ </div>${healthWeightChart(w)}${healthProgressChartHtml('sleepHours','var(--sky)','Sleep — last 7 days')}${healthProgressChartHtml('steps','var(--violet)','Steps — last 7 days')}</section>`;
+}
+function healthProgressChartHtml(key,color,label){
+ const bars=metricBarsHtml(key,color);
+ if(!bars)return '';
+ return `<div class="progress-chart" data-chart="${key}"><div class="progress-chart-label">${label}</div>${bars}</div>`;
 }
 function healthImportDoneHtml(m){
  const s=m.summary||{};
