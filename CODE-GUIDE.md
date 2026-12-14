@@ -816,6 +816,13 @@ floating tab bar, capsule, More sheet, desktop sidebar — so
 the themes cannot drift apart again. The light theme itself
 is untouched. Guarded by museum exhibit M31 (menu-theme-
 parity): the menu fingerprint must be identical across themes.
+The same release fixes the Steps and Sleep cards on Home:
+the Sleep context line carried the source word and wrapped
+to two lines, pushing its value and chart below Steps. The
+context is now one line that cannot wrap, and the source
+word ("Imported" / "Entered by hand") sits on its own
+fixed-height line that both cards carry. Guarded by museum
+exhibit M32 (paired-card-alignment).
 
 **v81 — the tab bar reads again.** Reported from the phone on
 v80: in the light theme the selected tab's words did not show

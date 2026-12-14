@@ -2839,6 +2839,14 @@ html[data-theme] .more-sheet button.active{background:var(--menu-selected)}
 html[data-theme] .more-sheet .grab{background:var(--menu-muted2)}
 html[data-theme] .more-sheet button .chev{color:var(--menu-muted2)}
 html[data-theme] .more-sheet button.v72-more-arrange{color:var(--menu-accent)}
+/* v82: the paired metric cards (Steps and Sleep) keep one
+   rhythm. The context line is a single line that can never
+   wrap, and the source word lives on its own fixed-height
+   line that both cards carry, so no wording can push one
+   card's value or chart below the other's. Guarded by
+   museum exhibit M32 (paired-card-alignment). */
+.metric-context{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric-source{display:block;font-size:13px;line-height:18px;height:18px;color:var(--muted2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -9180,18 +9188,19 @@ function metricBarsHtml(key,color){
 }
 function metricCardsHtml(){
  const st=healthStepsWeek(),sleep=healthLatest('sleepHours');
+ const srcLine=s=>{const w=healthSourceWord(s);return w.charAt(0).toUpperCase()+w.slice(1)};
  const cards=[];
  if(st.today!=null||st.latest){
   const todayFirst=st.today!=null;
   const num=todayFirst?st.today.toLocaleString():st.latest.value.toLocaleString();
   const ctx=todayFirst?'Today so far':esc(fmtDate(st.latest.date));
-  cards.push(`<button type="button" class="metric-card" data-action="nav-health" aria-label="Steps, ${num}, ${ctx}. Open Health"><span class="metric-top"><span class="metric-title">Steps</span><span class="metric-act">Open Health ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--violet)">${num}</span>${metricBarsHtml('steps','var(--violet)')}</button>`);
+  cards.push(`<button type="button" class="metric-card" data-action="nav-health" aria-label="Steps, ${num}, ${ctx}, ${healthSourceWord(todayFirst?st.todaySrc:(st.latest?st.latest.src:null))}. Open Health"><span class="metric-top"><span class="metric-title">Steps</span><span class="metric-act">Open Health ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-source">${srcLine(todayFirst?st.todaySrc:(st.latest?st.latest.src:null))}</span><span class="metric-num" style="color:var(--violet)">${num}</span>${metricBarsHtml('steps','var(--violet)')}</button>`);
  }
  if(sleep){
   const mins=Math.round(Number(sleep.value)*60),hh=Math.floor(mins/60),mm=mins%60;
   const num=`${hh}<span class="metric-unit"> h</span>${mm?` ${mm}<span class="metric-unit"> m</span>`:''}`;
-  const ctx=esc(healthSleepPeriod(sleep.date))+', '+healthSourceWord(sleep.src);
-  cards.push(`<button type="button" class="metric-card" data-action="health-sleep-open" data-date="${esc(sleep.date)}" aria-label="Sleep, ${esc(healthFmtHours(sleep.value))}, ${ctx}. Edit sleep"><span class="metric-top"><span class="metric-title">Sleep</span><span class="metric-act">Edit sleep ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-num" style="color:var(--sky)">${num}</span>${metricBarsHtml('sleepHours','var(--sky)')}</button>`);
+  const ctx=esc(healthSleepPeriod(sleep.date));
+  cards.push(`<button type="button" class="metric-card" data-action="health-sleep-open" data-date="${esc(sleep.date)}" aria-label="Sleep, ${esc(healthFmtHours(sleep.value))}, ${ctx}, ${healthSourceWord(sleep.src)}. Edit sleep"><span class="metric-top"><span class="metric-title">Sleep</span><span class="metric-act">Edit sleep ${ic('chevright')}</span></span><span class="metric-context">${ctx}</span><span class="metric-source">${srcLine(sleep.src)}</span><span class="metric-num" style="color:var(--sky)">${num}</span>${metricBarsHtml('sleepHours','var(--sky)')}</button>`);
  }
  if(!cards.length)return '';
  return `<div class="metric-cards">${cards.join('')}</div>`;
