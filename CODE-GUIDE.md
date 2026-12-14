@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v84. This guide explains the systems, the
+*Written against app version v85. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,22 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v85 — "Don't suggest" stops being a one-way door.** Two
+ways back, where the hiding happens. (1) The hide toast now
+carries an Undo button (the toast system's own action slot)
+that unhides only that one exercise and restores it to the
+recommendations in the still-open swap sheet; every other
+hidden swap and pause is untouched. (2) In the swap sheet's
+Show all view, a hidden exercise is marked "Hidden from
+recommendations" in its row and carries a "Suggest again"
+control that unhides only that exercise; swapping to it from
+Show all works exactly as before. Suggest again is a text
+action: no background fill on hover or press, opacity-only
+press feedback, outline on keyboard focus. The Settings bulk
+reset ("Undo coach pauses and hides") is unchanged and stays
+the third layer. Guarded by museum exhibit M35
+(swap-unhide).
+
 **v84 — text actions lose their fill; Progress gains sleep
 and steps charts.** Two changes. (1) The v83 press pill is
 reversed by its owner: .btn.ghost text actions now show no
@@ -935,7 +951,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v84-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v85-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
