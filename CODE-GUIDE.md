@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v82. This guide explains the systems, the
+*Written against app version v83. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,20 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v83 — text-action highlights hug the label.** The report:
+pressing "Open Health" on Progress painted a full-width dark
+maroon block. Measured cause: when a card header carries both
+an action and the info "i", the v72 wrap rule gives the action
+flex:1 1 100% (a 324px box for a 103px label), and the ghost
+hover fill (the accent wash) paints that whole box on tap; the
+generic press scale also shifted the label 3.2px. The fix is
+at the class (.cardhead .btn.ghost and the .main back links):
+static pill padding (8px 15px) repaid by negative margins so
+the label never moves, the wrapped action shrinks to its
+label, and hover/active/focus-visible share one dark press
+tint the pink label passes AA on in both themes. Guarded by
+museum exhibit M33 (text-action-press).
+
 **v82 — the menu is the same in both themes.** The steer: make
 the menu look the same in light mode as in dark mode. Measured
 on v81, the menu still carried per-theme values: the tab bar
@@ -905,7 +919,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v82-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v83-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

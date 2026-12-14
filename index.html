@@ -2847,6 +2847,24 @@ html[data-theme] .more-sheet button.v72-more-arrange{color:var(--menu-accent)}
    museum exhibit M32 (paired-card-alignment). */
 .metric-context{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .metric-source{display:block;font-size:13px;line-height:18px;height:18px;color:var(--muted2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* v83: a text action's highlight hugs its label (the
+   Progress screenshot: pressing "Open Health" painted a
+   full-width maroon block). The pill padding is static, so the
+   label cannot move between rest and pressed; the negative
+   margins repay the padding, so the label also keeps the exact
+   spot it held before this layer. The fill is a dark press tint
+   (the nav capsule family), never the accent wash: the pink
+   label measures AA on it in both themes, which the accent wash
+   failed in dark. One treatment for hover, active and
+   focus-visible; the generic .btn:active scale is off for this
+   class, because it shifted the label 3.2px. Guarded by M33. */
+:root{--textact-press:rgba(0,0,0,.45)}
+html[data-theme] .cardhead .btn.ghost{padding:8px 15px;border-radius:999px}
+html[data-theme] .main>.btn.ghost{padding:8px 12px;border-radius:999px}
+html[data-theme] .cardhead .btn.ghost{margin-right:-15px}
+html[data-theme] .main>.btn.ghost{margin-left:-10px}
+@media(max-width:460px){html[data-theme] .cardhead:has(>.btn):has(>.v70-info)>.btn.ghost{flex:0 0 auto;margin-left:-15px}}
+html[data-theme] .cardhead .btn.ghost:hover,html[data-theme] .cardhead .btn.ghost:active,html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.ghost:hover,html[data-theme] .main>.btn.ghost:active,html[data-theme] .main>.btn.ghost:focus-visible{background:var(--textact-press);transform:none}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2855,7 +2873,7 @@ html[data-theme] .more-sheet button.v72-more-arrange{color:var(--menu-accent)}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v82';
+const APP_VERSION='v83';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
