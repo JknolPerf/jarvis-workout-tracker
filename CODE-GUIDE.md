@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v85. This guide explains the systems, the
+*Written against app version v86. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,29 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v86 — swipe down to close a toast.** A downward drag on
+the visible toast follows the finger (transform only,
+centring kept); releasing at 40px or more closes the
+toast through the same finish() the timer uses, so the
+queue advances exactly as if it had timed out, and a
+shorter drag springs back. Only the primary pointer
+counts and only downward movement engages, so a tap is
+never a drag — the toast action button (Undo) still
+taps, and the click that ends a full drag is swallowed
+so it cannot also fire the button. A visible toast now
+takes pointer events (plain toasts were pointer-events:
+none) with touch-action off so the drag is not taken
+for a scroll. Reduced motion keeps the gesture; the
+transitions are already stilled there. Timing, queue
+order and styling are otherwise unchanged. The same
+round fixes a stuck overlay: a faded action toast kept
+its has-action pointer-events and ate taps under its
+box (the More sheet's bottom rows) until the next
+toast; finish() now strips has-action and the CSS
+makes pointer-events follow visibility, so a hidden
+toast never intercepts. Guarded by museum exhibit
+M36 (toast-swipe-dismiss).
+
 **v85 — "Don't suggest" stops being a one-way door.** Two
 ways back, where the hiding happens. (1) The hide toast now
 carries an Undo button (the toast system's own action slot)
@@ -951,7 +974,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v85-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v86-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

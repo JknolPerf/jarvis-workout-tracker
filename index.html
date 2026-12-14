@@ -2891,6 +2891,10 @@ html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.
 html[data-theme] .coach-swap-row .coach-unhide:hover{background:transparent;transform:none}
 html[data-theme] .coach-swap-row .coach-unhide:active{background:transparent;opacity:.55;transform:none}
 html[data-theme] .coach-swap-row .coach-unhide:focus-visible{background:transparent;outline:2px solid var(--mint);outline-offset:2px;transform:none}
+/* v86: a visible toast takes pointer events for the
+   swipe-down close (M36); a hidden one never does. */
+.toast.has-action{pointer-events:none}
+.toast.visible{pointer-events:auto;touch-action:none}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2899,7 +2903,7 @@ html[data-theme] .coach-swap-row .coach-unhide:focus-visible{background:transpar
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v85';
+const APP_VERSION='v86';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -4648,7 +4652,7 @@ const button=(label,action,variant='',extra='')=>`<button class="btn ${variant}"
    and a stripe, Undo is a real 44px button, and it sits above the tab bar
    and safe area in a surface that contrasts with the cards in both themes.
    Blocking field errors do not live here at all any more (inline, above). */
-let _toastQ=[],_toastBusy=false;
+let _toastQ=[],_toastBusy=false,_toastFinish=null;
 function _toastKind(t,opts){if(opts&&opts.kind)return opts.kind;
  if(/couldn|could not|failed|unavailable|damaged|not valid|nothing was (changed|imported|saved)|too large|error/i.test(t))return 'error';
  if(/check |warning|careful|overdue|forgotten/i.test(t))return 'warn';
@@ -4670,13 +4674,30 @@ function _toastNext(){
  el.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[item.kind]||icons.success)+'</svg>';
  const sp=document.createElement('span');sp.textContent=item.t;el.appendChild(sp);
  let done=false;
- const finish=()=>{if(done)return;done=true;clearTimeout(toastTimeout);el.classList.remove('visible');_toastBusy=false;setTimeout(_toastNext,120)};
+ const finish=()=>{if(done)return;done=true;if(_toastFinish===finish)_toastFinish=null;clearTimeout(toastTimeout);el.classList.remove('visible','has-action');_toastBusy=false;setTimeout(_toastNext,120)};
+ _toastFinish=finish;
  if(item.opts.onAction){const b=document.createElement('button');b.type='button';b.className='toast-action';
   b.textContent=item.opts.actionLabel||'Undo';
   b.addEventListener('click',()=>{try{item.opts.onAction()}catch(e){}finish()});el.appendChild(b)}
  const ms=item.opts.ms||Math.min(9000,Math.max(item.kind==='error'?6000:3000,2200+item.t.length*55+(item.opts.onAction?2500:0)));
  clearTimeout(toastTimeout);toastTimeout=setTimeout(finish,ms);
 }
+/* v86: swipe down to close a toast. A downward drag on the
+   visible toast follows the finger (transform only, centring
+   kept); releasing at 40px or more closes it through the
+   same finish() the timer uses, so the queue advances
+   exactly as if it had timed out; less springs back. Only
+   the primary pointer counts and only downward movement
+   engages, so a tap is never a drag — the action button
+   still taps, and the click that ends a full drag is
+   swallowed so it cannot also fire the button. */
+(function(){const el=document.getElementById('toast');if(!el)return;
+let pid=null,y0=0,dy=0,drag=false,swiped=false;
+el.addEventListener('pointerdown',e=>{if(pid!==null||!e.isPrimary||!el.classList.contains('visible'))return;swiped=false;pid=e.pointerId;y0=e.clientY;dy=0;drag=false});
+window.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;dy=e.clientY-y0;if(!drag&&dy>6){drag=true;el.style.transition='none'}if(drag)el.style.transform='translate(-50%,'+Math.max(0,dy)+'px)'},{passive:true});
+const end=e=>{if(e.pointerId!==pid)return;pid=null;if(!drag)return;drag=false;el.style.transition='';el.style.transform='';if(dy>=40){swiped=true;if(_toastFinish)_toastFinish()}};
+window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+el.addEventListener('click',e=>{if(swiped){e.stopPropagation();e.preventDefault();swiped=false}},true)})();
 let navStack=[];
 /* v22 navigation model (standard mobile pattern, like Apple HIG / Material):
    - Root destinations (Home, Workout, Plan, Diet, and the More/sidebar
