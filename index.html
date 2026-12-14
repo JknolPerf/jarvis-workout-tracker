@@ -2891,10 +2891,11 @@ html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.
 html[data-theme] .coach-swap-row .coach-unhide:hover{background:transparent;transform:none}
 html[data-theme] .coach-swap-row .coach-unhide:active{background:transparent;opacity:.55;transform:none}
 html[data-theme] .coach-swap-row .coach-unhide:focus-visible{background:transparent;outline:2px solid var(--mint);outline-offset:2px;transform:none}
-/* v86: a visible toast takes pointer events for the
-   swipe-down close (M36); a hidden one never does. */
+/* v86: visible toast takes the swipe; hidden never intercepts. */
 .toast.has-action{pointer-events:none}
 .toast.visible{pointer-events:auto;touch-action:none}
+/* v86: abs rows are bordered sub-cards. */
+section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border-color:var(--line)}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>

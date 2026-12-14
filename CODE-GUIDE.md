@@ -823,8 +823,15 @@ its has-action pointer-events and ate taps under its
 box (the More sheet's bottom rows) until the next
 toast; finish() now strips has-action and the CSS
 makes pointer-events follow visibility, so a hidden
-toast never intercepts. Guarded by museum exhibit
-M36 (toast-swipe-dismiss).
+toast never intercepts. Guarded by museum exhibits
+M36 (toast-swipe-dismiss) and M37
+(hidden-overlay-tap-trap). The same round also gives
+the abs finisher rows their borders back: nested
+inside the finisher section they shared its exact
+background while the dark theme's card borders are
+transparent, so the rows vanished into the section;
+they now render as raised sub-cards with the standard
+--line border (M38, abs-finisher-subcards).
 
 **v85 — "Don't suggest" stops being a one-way door.** Two
 ways back, where the hiding happens. (1) The hide toast now
