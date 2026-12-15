@@ -898,10 +898,11 @@ body{background:var(--bg);background-image:none;color:var(--text);font-variant-n
 ::-webkit-scrollbar-thumb{background:var(--line)}
 :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 .card,.stat,.daycard,.exercise-card,.guide-card,.history-row,.cardio-box,.finishbar{
- background:var(--panel);border:1px solid var(--divider);box-shadow:var(--shadow-sm)}
+ background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .sidebar{background:var(--panel);border-color:var(--divider)}
 .mobile-nav{background:var(--nav-bg);border-top:1px solid var(--divider);}
-.more-sheet,.modal{background:var(--sheet);border-color:var(--divider);box-shadow:var(--shadow)}
+.more-sheet{background:var(--sheet);border-color:var(--divider);box-shadow:var(--shadow)}
+.modal{background:var(--sheet);border-color:var(--line);box-shadow:var(--shadow)}
 .toast,.restfloat,.updatebar{background:var(--sheet);border:1px solid var(--accent-line);color:var(--text);box-shadow:var(--shadow)}
 .overlay,.more-backdrop{background:var(--scrim)}
 .sheet-grab,.more-sheet .grab{background:var(--muted2)}
@@ -960,7 +961,7 @@ img[data-ph]{color:transparent;font-size:0}
 .photo-placeholder{border:1px dashed var(--line);color:var(--muted)}
 .cue{background:var(--panel2);color:var(--muted);border-left:3px solid var(--mint)}
 .warn{color:var(--amber)}
-.nextup,.banner-info{background:var(--panel);border:1px solid var(--divider);color:var(--text)}
+.nextup,.banner-info{background:var(--panel);border:1px solid var(--line);color:var(--text)}
 .banner-warn,.coach-warn,.health-headsup{background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--text)}
 .coach-hint{border:1px solid var(--accent-line);background:var(--accent-soft)}
 .coach-pr{background:var(--accent-soft);color:var(--mint)}
@@ -2222,7 +2223,7 @@ body .pp-row:not(:has(.pp-row-edit)):after{content:"";flex:none;width:9px;height
 .v67-arrange-head p{color:var(--muted);font-size:var(--fs-small);line-height:1.5;margin:5px 0 0}
 /* while arranging, the header rides along so Done is never a scroll away */
 .topbar.v68-editing{position:sticky;top:0;z-index:40;background:var(--bg);padding:calc(6px + var(--safe-top,0px)) 0 6px;margin-bottom:18px;border-bottom:1px solid var(--divider)}
-.v67-list{margin-top:14px;background:var(--panel);border:1px solid var(--divider);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-sm)}
+.v67-list{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-sm)}
 .v67-row{display:flex;align-items:center;gap:6px;min-height:58px;padding:7px 10px 7px 14px;background:var(--panel);position:relative}
 .v67-row+.v67-row{border-top:1px solid var(--divider)}
 .v67-title{flex:1;min-width:0;font-weight:620;font-size:var(--fs-body-sm);line-height:1.35;padding:0 4px}
@@ -2612,13 +2613,14 @@ html{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
 .guide-card,.history-row,.health-vital{border-radius:var(--r-lg)}
 .hero{border-radius:var(--r-hero)}
 .modal.sheet{border-radius:var(--r-sheet) var(--r-sheet) 0 0}
-/* dark: separation is one step of lightness, no border, no shadow.
-   Light keeps its hairline (a white card on a pale canvas needs the
-   edge) and its small shadow. Nested rows keep their own dividers. */
+/* v89: dark cards carry the same --line border as light — the
+   finisher treatment, made the system at the owner's steer. The
+   v75 no-border dark rule is retired: separation is the
+   background step AND the border. Dark keeps no card shadow. */
 html[data-theme="dark"] .card,html[data-theme="dark"] .daycard,
 html[data-theme="dark"] .exercise-card,html[data-theme="dark"] .guide-card,
 html[data-theme="dark"] .history-row,html[data-theme="dark"] .health-vital{
- border-color:transparent;box-shadow:none}
+ box-shadow:none}
 /* stat tiles breathe at the tile padding, not the card padding */
 .stat{padding:var(--pad-tile)}
 /* progress: the track is the series colour at 22%, never grey (1.5) */
@@ -2744,7 +2746,7 @@ html[data-theme="dark"] .vol-row[data-zone="growth"] .vol-status b{color:var(--c
 .guide-card{border-radius:28px;padding:20px}
 .guide-card h3{font-size:22px}
 .guide-card .photo img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
-.filter-groups .filter-group{background:var(--panel);border:1px solid var(--divider);border-radius:14px;padding:12px}
+.filter-groups .filter-group{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
 /* 6. Explore selected treatment for chips and segmented controls:
    the inverse fill. Dark theme: white fill, dark text. Light theme:
    dark fill, white text. Tokens say both: --text is the fill,
@@ -2900,6 +2902,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 .swapback-row{display:flex;align-items:center;gap:12px;margin-top:8px}
 .swapback-row .hint{margin-top:0;flex:1 1 auto;min-width:0}
 input:focus::placeholder,textarea:focus::placeholder{opacity:0}
+/* v89: one card border system (see the v75 layer note). Guarded by M42. */
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
 <script src="./coach.js"></script>
@@ -2908,7 +2911,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v88';
+const APP_VERSION='v89';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.

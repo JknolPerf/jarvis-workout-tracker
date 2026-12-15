@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v88. This guide explains the systems, the
+*Written against app version v89. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -819,6 +819,26 @@ before the enhancer ran was a true number input for that focus. The textifier st
 as the safety net. Date inputs stay native: the picker is the feature. Exhibit M41
 now covers a field from each converted area in Chromium and WebKit.
 
+**v89 — one card border system.** The owner liked the bordered finisher section
+(v86: the parent card outlined, its abs rows raised sub-cards with the `--line`
+border) and asked for that parent-div border on all drop-downs and anywhere else
+it makes sense. The census (measured, both themes, every screen) found the card
+system split three ways: surfaces already on `--line` (metric cards, igroups,
+swap rows, rescue bar, fact lists), surfaces on the weaker `--divider` hairline
+(the finisher parent itself, finish bar, stat tiles, filter groups, the next-up
+bar, the program banner, the settings menu list, the modal), and — the reported
+defect — the v75 dark rule making the main cards' borders transparent outright
+(`.card`, `.daycard`, `.exercise-card`, `.guide-card`, `.history-row`,
+`.health-vital`), so in dark they separated by background step alone. The fix
+is at the tokens and that one rule: the v48 card group, the scattered containers
+and the modal now paint `--line`, and the v75 rule keeps only its no-shadow
+half. State accents are untouched and still win on specificity (a completed
+exercise card keeps its `--accent-line` border, an expanded card its `--line`,
+today's daycard its accent). Glass chrome (tab bar, More sheet, rest float),
+buttons, pills, segmented controls and inputs keep their own treatments.
+Exhibit M42 measures the in-scope classes in both themes: a real border, the
+`--line` colour, and numeric steps from the surface and from what is behind it.
+
 **v87 — fields behave like fields.** Four fixes from the owner, 2026-12-14 evening. The
 swapped-from note and its Swap back button are siblings in a `.swapback-row` flex row
 (the note flexes, the button keeps its own box; text never wraps around a button again).
@@ -1012,7 +1032,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v88-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v89-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
