@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v86. This guide explains the systems, the
+*Written against app version v87. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,21 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v87 — fields behave like fields.** Four fixes from the owner, 2026-12-14 evening. The
+swapped-from note and its Swap back button are siblings in a `.swapback-row` flex row
+(the note flexes, the button keeps its own box; text never wraps around a button again).
+A placeholder now steps aside while its field is focused (`:focus::placeholder` opacity 0)
+and returns on blur while the field is empty. The caret lands at the end of a field's
+value on focus: set weight/reps inputs are `type=text` with their `inputmode` kept — a
+number input's caret cannot be scripted in any engine (selectionStart is null,
+setSelectionRange throws; proven in Chromium and WebKit) — and one delegated `focusin`
+listener sets the caret at focus, next frame and next tick (a tap on iOS places its own
+caret after focus), then never again, so a later reposition is not fought. Parsing was
+already string-based, so values, validation and prefill are unchanged. The abs finisher
+rows keep the v86 sub-card treatment; M38 now measures it in the exact overview state
+with separation floors. New exhibits: M39 swap-back row, M40 placeholder focus,
+M41 caret at end (proven in WebKit as well as Chromium).
+
 **v86 — swipe down to close a toast.** A downward drag on
 the visible toast follows the finger (transform only,
 centring kept); releasing at 40px or more closes the
@@ -981,7 +996,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v86-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v87-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
