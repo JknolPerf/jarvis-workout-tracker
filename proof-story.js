@@ -1730,7 +1730,7 @@
       var hint = path === 'share'
         ? 'Pick Save Image to keep it in Photos. You choose where it goes.'
         : path === 'fallback'
-          ? 'This phone cannot download from an installed app, so the next screen lets you press and hold the picture to save it.'
+          ? 'This device cannot download from an installed app, so the next screen lets you press and hold the picture to save it.'
           : prepared.width + ' × ' + prepared.height + ', made on this device.';
       return sheet('Share a card', '<h2>' + IC('upload') + ' Your card</h2>' +
         '<p>Training numbers only. No health data or notes.</p>' +
