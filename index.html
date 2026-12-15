@@ -2905,14 +2905,14 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 /* v89: one card border system (see the v75 layer note). Guarded by M42. */
 </style></head><body>
-<div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain">
+<div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,.xml,application/json,text/plain,text/xml,application/xml">
 <script src="./coach.js"></script>
 <script src="./proof-photos.js"></script>
 <script src="./proof-story.js"></script>
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v90';
+const APP_VERSION='v91';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3744,7 +3744,10 @@ function _healthClean(h){
     if(_isRealDate(h.dietCoach.lastWindowEnd))dc.lastWindowEnd=h.dietCoach.lastWindowEnd;
     const lk=_numOrNull(h.dietCoach.lastKcal);if(lk!=null&&lk>=1500&&lk<=5000)dc.lastKcal=Math.round(lk)}
    const hrMin=_healthCleanHrMin(h.hrMin),energy=_healthCleanEnergy(h.energy);
-   return {version:1,days,lastImportAt:(at!=null&&at>0)?at:null,...(Object.keys(byMetric).length?{lastImportByMetric:byMetric}:{}),...(Object.keys(painFlags).length?{painFlags}:{}),...(Object.keys(dc).length?{dietCoach:dc}:{}),...(hrMin.length?{hrMin}:{}),...(energy.length?{energy}:{})};
+   const workouts=_healthCleanWorkouts(h.workouts);
+   const _wids=new Set(workouts.map(w=>w.id));
+   const links=_healthCleanLinks(h.links,_wids),detached=_healthCleanDetached(h.detached,_wids);
+   return {version:1,days,lastImportAt:(at!=null&&at>0)?at:null,...(Object.keys(byMetric).length?{lastImportByMetric:byMetric}:{}),...(Object.keys(painFlags).length?{painFlags}:{}),...(Object.keys(dc).length?{dietCoach:dc}:{}),...(hrMin.length?{hrMin}:{}),...(energy.length?{energy}:{}),...(workouts.length?{workouts}:{}),...(Object.keys(links).length?{links}:{}),...(detached.length?{detached}:{})};
  }catch(e){return _healthDefault()}
 }
 /* Convert any known state shape (original, intermediate, current) into the
@@ -7383,7 +7386,10 @@ function healthWatchChartHtml(st){
 }
 function healthWatchCardHtml(s){
  if(state.healthStatsOff)return '';
- const st=healthSessionWatchStats(s);if(!st)return '';
+ const match=(healthWorkoutMatches()[s.id])||null;
+ let st=healthSessionWatchStats(s);
+ if(!st&&match&&match.w.kcal!=null)st={kcal:match.w.kcal,hrAvg:null,hrMax:null,series:[],minutes:Math.round((match.w.end-match.w.start)/60000),flagged:false};
+ if(!st)return '';
  const tiles=[];
  if(st.kcal!=null)tiles.push(statTile('Active calories',Math.round(st.kcal).toLocaleString(),'During this session'));
  if(st.hrAvg!=null)tiles.push(statTile('Average heart rate',Math.round(st.hrAvg)+' bpm','Across the session'));
@@ -7392,9 +7398,327 @@ function healthWatchCardHtml(s){
  return `<section class="card watch-card" style="margin-top:16px"><div class="cardhead"><h3>${ic('watch')} Apple Watch</h3></div>
  <div class="statrow" style="margin-top:12px">${tiles.join('')}</div>
  ${healthWatchChartHtml(st)}
- <p class="hint" style="margin-top:10px">Counted from the heart rate and active energy samples in your health import, between this session's start and finish. Calories are all the active energy in that window — warm-up and walking between stations included.</p>
+ ${match?`<p class="hint" style="margin-top:10px">${esc(healthWorkoutTypeLabel(match.w.type))}<br>${esc(fmtDate(healthLocalKey(match.w.start)))}, ${esc(new Date(match.w.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))} to ${esc(new Date(match.w.end).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))}<br>${match.manual?'Attached by you':'Matched by time'} — from your Apple Health export.</p><div class="quiet-row"><button class="btn quiet" data-action="health-wdetach" data-sid="${esc(s.id)}" data-wid="${match.w.id}">Not this workout — detach</button></div>`:`<p class="hint" style="margin-top:10px">Counted from the heart rate and active energy samples in your health import, between this session's start and finish. Calories are all the active energy in that window — warm-up and walking between stations included.</p>`}
  ${st.flagged?`<p class="hint" style="margin-top:6px">These numbers look higher than a session usually records. If the session's times were edited afterwards, the watch numbers follow the edited times.</p>`:''}
  </section>`;
+}
+
+
+/* ----- v91: Apple Health export (export.xml) — streaming import -----
+   A full export is about a gigabyte, so this
+   parser never holds the file: it reads 256 KB chunks, keeps only a
+   small sliding tail of text, and scans tags as they pass. Two
+   passes over the file (the file is re-readable): pass one collects
+   the workout windows, pass two keeps only the heart-rate and
+   active-energy records that fall inside a workout window or a
+   logged-session window — everything else is counted and dropped
+   during the scan, never stored. Nothing is applied until the whole
+   file has parsed, so a cancel or a truncated file changes nothing.
+   Workouts live inside state.health as small summaries; matching to
+   sessions is derived on read (the v90 rule), never written onto a
+   session, so the numbers can never reach a share card or a CSV. */
+function healthXmlDate(str){
+ const m=String(str||'').match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?\s*([+-]\d{2})(\d{2})$/);
+ if(!m)return null;
+ const t=Date.parse(m[1]+'T'+m[2]+m[3]+':'+m[4]);
+ return Number.isFinite(t)?t:null;
+}
+function healthXmlAttrs(tag){
+ const o={},re=/([A-Za-z][A-Za-z0-9]*)="([^"]*)"/g;let m;
+ while((m=re.exec(tag)))o[m[1]]=m[2];
+ return o;
+}
+function healthWorkoutTypeLabel(type){
+ const t=String(type||'').replace(/^HKWorkoutActivityType/,'');
+ const spaced=t.replace(/([a-z0-9])([A-Z])/g,'$1 $2').trim();
+ return spaced||'Workout';
+}
+function healthWorkoutId(w){return 'xw'+Math.round(w.start)+'-'+String(w.type||'').replace(/[^A-Za-z0-9]/g,'').slice(0,24)}
+function _healthCleanWorkouts(v){
+ if(!Array.isArray(v))return [];
+ const rows=[];
+ for(const w of v){
+  if(!_isObj(w))continue;
+  const type=String(w.type||'').slice(0,80),start=_numOrNull(w.start),end=_numOrNull(w.end);
+  if(!type||start==null||end==null||end<=start||end-start>24*3600e3)continue;
+  let kcal=_numOrNull(w.kcal);if(kcal!=null&&(kcal<0||kcal>20000))kcal=null;
+  const src=String(w.sourceName||w.src||'').slice(0,40);
+  const flagged=(end-start>12*3600e3)||(kcal!=null&&kcal>10000);
+  rows.push({id:healthWorkoutId({type,start}),type,start:Math.round(start),end:Math.round(end),...(kcal!=null?{kcal:Math.round(kcal*10)/10}:{}),...(src?{src}:{}),...((flagged&&w.ok!==true)?{flag:1}:{})});
+ }
+ /* exact duplicates collapse, then near duplicates (same type, start
+    and duration within two minutes): Watch source first, then the
+    record carrying calories, then the longer one. */
+ const byId=new Map();for(const r of rows)if(!byId.has(r.id))byId.set(r.id,r);
+ const out=[];
+ for(const r of byId.values()){
+  const dup=out.findIndex(x=>x.type===r.type&&Math.abs(x.start-r.start)<=120000&&Math.abs((x.end-x.start)-(r.end-r.start))<=120000);
+  if(dup<0){out.push(r);continue}
+  const cur=out[dup],rank=x=>(/watch/i.test(x.src||'')?0:1),better=(rank(r)<rank(cur))||(rank(r)===rank(cur)&&(cur.kcal==null&&r.kcal!=null))||(rank(r)===rank(cur)&&(cur.kcal==null)===(r.kcal==null)&&(r.end-r.start)>(cur.end-cur.start));
+  if(better)out[dup]=r;
+ }
+ out.sort((a,b)=>a.start-b.start);
+ return out.slice(-1000);
+}
+function _healthCleanLinks(v,ids){
+ if(!_isObj(v))return {};
+ const out={};
+ for(const sid of Object.keys(v)){const wid=v[sid];if(typeof wid==='string'&&ids.has(wid)&&sid.length<=80)out[sid]=wid}
+ return out;
+}
+function _healthCleanDetached(v,ids){
+ if(!Array.isArray(v))return [];
+ const out=[];
+ for(const p of v){if(typeof p!=='string')continue;const wid=p.split('|')[1];if(wid&&ids.has(wid)&&!out.includes(p))out.push(p)}
+ return out.slice(0,500);
+}
+/* Derived matching, per the v90 design: score is the overlap over
+   the shorter window; a pair needs ten minutes and 0.6; pairs are
+   taken globally best-first; if a session's best pair beats its
+   second-best by less than 0.15, neither auto-attaches. Manual
+   links win over everything and a manual detach suppresses the
+   pair for good. Flagged workouts never match until kept. */
+function healthWorkoutMatches(){
+ const hs=healthState(),ws=(hs.workouts||[]).filter(w=>!w.flag);
+ const links=hs.links||{},detached=new Set(hs.detached||[]);
+ const map={},used=new Set(),sessions=state.sessions||[];
+ for(const sid of Object.keys(links)){
+  const w=ws.find(x=>x.id===links[sid]),s=sessions.find(x=>x.id===sid);
+  if(w&&s&&!used.has(w.id)){map[sid]={w,manual:true};used.add(w.id)}
+ }
+ const pairs=[],bySession={};
+ for(const s of sessions){
+  if(map[s.id])continue;
+  const win=healthSessionWindow(s);if(!win)continue;
+  const sl=win[1]-win[0];
+  for(const w of ws){
+   if(used.has(w.id)||detached.has(s.id+'|'+w.id))continue;
+   const ov=Math.min(win[1],w.end)-Math.max(win[0],w.start);
+   if(ov<600000)continue;
+   const score=ov/Math.min(sl,w.end-w.start);
+   if(score<0.6)continue;
+   const p={sid:s.id,w,score,ov};pairs.push(p);(bySession[s.id]=bySession[s.id]||[]).push(p);
+  }
+ }
+ const amb=new Set();
+ for(const sid of Object.keys(bySession)){
+  const a=bySession[sid].slice().sort((x,y)=>y.score-x.score);
+  if(a.length>1&&a[0].score-a[1].score<0.15)amb.add(sid);
+ }
+ pairs.sort((a,b)=>b.score-a.score||b.ov-a.ov||a.w.start-b.w.start||(a.sid<b.sid?-1:1));
+ for(const p of pairs){
+  if(amb.has(p.sid)||map[p.sid]||used.has(p.w.id))continue;
+  map[p.sid]={w:p.w,manual:false,score:p.score};used.add(p.w.id);
+ }
+ return map;
+}
+function healthWatchFallbackHtml(s){
+ if(state.healthStatsOff)return '';
+ const hs=healthState();if(!(hs.workouts||[]).length)return '';
+ if(healthSessionWatchStats(s))return '';
+ const matches=healthWorkoutMatches();if(matches[s.id])return '';
+ const used=new Set(Object.values(matches).map(m=>m.w.id));
+ const w=(hs.workouts||[]).find(x=>!x.flag&&!used.has(x.id)&&healthLocalKey(x.start)===s.date);
+ if(!w)return '';
+ return `<section class="card watch-card" style="margin-top:16px"><div class="cardhead"><h3>${ic('watch')} Apple Watch</h3></div>
+ <p class="hint" style="margin-top:10px">A watch workout from this day is not attached to this session.</p>
+ <div class="quiet-row"><button class="btn quiet" data-action="nav-health">Attach it in Health</button></div></section>`;
+}
+let healthWorkoutsShowAll=false;
+function healthWorkoutsHtml(){
+ if(state.healthStatsOff)return '';
+ const hs=healthState(),ws=[...(hs.workouts||[])].sort((a,b)=>b.start-a.start);
+ if(!ws.length)return '';
+ const matches=healthWorkoutMatches(),matchedIds=new Set(Object.values(matches).map(m=>m.w.id));
+ const sidByWid={};for(const sid of Object.keys(matches))sidByWid[matches[sid].w.id]=sid;
+ const flagged=ws.filter(w=>w.flag).length,matched=ws.filter(w=>!w.flag&&matchedIds.has(w.id)).length,unmatched=ws.length-flagged-matched;
+ const list=healthWorkoutsShowAll?ws:ws.slice(0,10);
+ const fT=ms=>new Date(ms).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+ const rows=list.map(w=>{
+  const mins=Math.round((w.end-w.start)/60000);
+  const status=w.flag?'Values look off':(matchedIds.has(w.id)?(matches[sidByWid[w.id]]&&matches[sidByWid[w.id]].manual?'Attached by you':'Matched to a session'):'Not matched');
+  const acts=w.flag
+   ?`<button class="btn quiet" data-action="health-wkeep" data-wid="${w.id}">Keep it</button><button class="btn quiet quiet-danger" data-action="health-wremove" data-wid="${w.id}">Discard it</button>`
+   :(matchedIds.has(w.id)
+     ?`<button class="btn quiet" data-action="health-wdetach" data-sid="${esc(sidByWid[w.id]||'')}" data-wid="${w.id}">Detach</button>`
+     :`<button class="btn quiet" data-action="health-wattach" data-wid="${w.id}">Attach to a session</button><button class="btn quiet quiet-danger" data-action="health-wremove" data-wid="${w.id}">Remove from this app</button>`);
+  return `<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="mini-text"><strong>${esc(healthWorkoutTypeLabel(w.type))}</strong><span>${esc(fmtDate(healthLocalKey(w.start)))}, ${esc(fT(w.start))} to ${esc(fT(w.end))}<br>${mins} min${w.kcal!=null?', '+Math.round(w.kcal)+' active calories':''}<br>${status}</span></div><div class="actions" style="margin-top:10px">${acts}</div></div>`;
+ }).join('');
+ return `<section class="card health-card"><div class="cardhead"><h3>${ic('watch')} Watch workouts</h3><span class="tag gray">${ws.length} IMPORTED</span></div>
+ <p class="sub">${ws.length} workout${ws.length===1?'':'s'} from your Apple Health export: ${matched} matched to a session, ${unmatched} not matched, ${flagged} flagged. Unmatched workouts are listed here only — they never create a session.</p>
+ <div style="margin-top:10px">${rows}</div>
+ ${ws.length>10?`<div class="quiet-row"><button class="btn quiet" data-action="health-wmore">${healthWorkoutsShowAll?'Show less':'Show all '+ws.length+' workouts'}</button></div>`:''}
+ </section>`;
+}
+function healthAttachHtml(m){
+ const hs=healthState(),w=(hs.workouts||[]).find(x=>x.id===m.wid);
+ if(!w)return `<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Attach workout" data-action="noop"><p>That workout is no longer here.</p><div class="modal-buttons"><button class="btn smallbtn" data-action="cancel-modal">Done</button></div></div></div>`;
+ const matches=healthWorkoutMatches();
+ const wdate=healthLocalKey(w.start);
+ const sessions=[...(state.sessions||[])].sort((a,b)=>{
+  const ad=a.date===wdate?0:1,bd=b.date===wdate?0:1;
+  if(ad!==bd)return ad-bd;
+  return (b.finishedAt||0)-(a.finishedAt||0);
+ }).slice(0,20);
+ const rows=sessions.map(s=>`<button class="swap-row" data-action="health-wattach-pick" data-sid="${esc(s.id)}" data-wid="${w.id}"><span style="flex:1"><b>${esc(s.dayName||'Session')} — ${esc(fmtDate(s.date))}</b><span>${matches[s.id]?'This session already has a workout — attaching replaces it.':'No workout attached yet.'}</span></span><span class="row-chev">${ic('chevright')}</span></button>`).join('');
+ return `<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Attach workout to a session" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div>
+ <h2>${ic('watch')} Attach ${esc(healthWorkoutTypeLabel(w.type))}</h2>
+ <p>${esc(fmtDate(wdate))}, ${Math.round((w.end-w.start)/60000)} minutes. Sessions from the same day come first. Attaching is marked as your choice, and you can detach it any time.</p>
+ ${rows||'<p class="hint">No logged sessions to attach to yet.</p>'}
+ <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="cancel-modal">Cancel</button></div></div></div>`;
+}
+function healthImportProgressHtml(m){
+ const pct=Math.max(0,Math.min(100,m.pct||0));
+ const mb=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(0)+' MB';
+ return `<div class="overlay" role="presentation" data-action="noop"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Importing Apple Health export" data-action="noop">
+ <h2>${ic('watch')} Reading your Apple Health export</h2>
+ <p>A full export is a big file — about a gigabyte is normal — and it is read in small pieces on this device, so this can take a few minutes. Nothing is uploaded, and nothing changes until the whole file has been read.</p>
+ <div style="height:10px;border:1px solid var(--line);border-radius:6px;margin-top:16px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pink)"></div></div>
+ <p class="hint" style="margin-top:10px">${pct}% — ${mb(m.done||0)} of ${mb(m.total||0)} read (the file is read twice: once for the workouts, once for the samples inside them).</p>
+ <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="health-xml-cancel">Cancel import</button></div></div></div>`;
+}
+async function* healthXmlChunks(file){
+ /* Prefer a real stream; fall back to sliced reads where a Blob
+    stream is unavailable. Either way: 256 KB at a time, never the
+    whole file. */
+ if(file.stream){
+  const reader=file.stream().getReader();
+  for(;;){const r=await reader.read();if(r.done)break;yield r.value}
+  return;
+ }
+ let off=0;
+ while(off<file.size){
+  const buf=await file.slice(off,off+262144).arrayBuffer();
+  off+=buf.byteLength;
+  yield new Uint8Array(buf);
+ }
+}
+async function healthXmlScan(file,pass,windows,onBytes,cancel){
+ const dec=new TextDecoder();
+ let buf='',tail='',headerOk=false,bytes=0,chunkN=0;
+ const workouts=[],hrW=new Map(),hrO=new Map(),energy=[];
+ let keptHr=0,keptEnergy=0,discarded=0,totalRecords=0;
+ const wins=(windows||[]).slice().sort((a,b)=>a.start-b.start);
+ const inWindow=t=>{
+  let lo=0,hi=wins.length-1,idx=-1;
+  while(lo<=hi){const mid=(lo+hi)>>1;if(wins[mid].start<=t){idx=mid;lo=mid+1}else hi=mid-1}
+  for(let i=idx;i>=0&&i>idx-4;i--){if(t>=wins[i].start&&t<wins[i].end)return true}
+  return false;
+ };
+ const handleTag=tag=>{
+  if(tag.startsWith('<Workout')){
+   if(pass!==1)return;
+   const a=healthXmlAttrs(tag),start=healthXmlDate(a.startDate),end=healthXmlDate(a.endDate);
+   if(start==null||end==null||end<=start)return;
+   let kcal=null;
+   if(a.totalEnergyBurned!=null){const v=Number(a.totalEnergyBurned);if(Number.isFinite(v))kcal=/kj/i.test(a.totalEnergyBurnedUnit||'')?v/4.184:v}
+   workouts.push({type:a.workoutActivityType||a.activityType||'Workout',start,end,...(kcal!=null?{kcal}:{}),...(a.sourceName?{src:a.sourceName}:{})});
+   return;
+  }
+  if(!tag.startsWith('<Record')||pass!==2)return;
+  totalRecords++;
+  const a=healthXmlAttrs(tag);
+  const isHr=a.type==='HKQuantityTypeIdentifierHeartRate',isAe=a.type==='HKQuantityTypeIdentifierActiveEnergyBurned';
+  if(!isHr&&!isAe)return;
+  const start=healthXmlDate(a.startDate);
+  if(start==null||!inWindow(start)){discarded++;return}
+  const v=Number(a.value);if(!Number.isFinite(v)){discarded++;return}
+  if(isHr){
+   if(a.unit&&!/bpm|count\/min/i.test(a.unit)){discarded++;return}
+   if(!(v>=20&&v<=250)){discarded++;return}
+   const minute=Math.floor(start/60000)*60000,map=/watch/i.test(a.sourceName||'')?hrW:hrO;
+   const b=map.get(minute)||[minute,0,0,0];
+   b[1]+=v;b[2]++;if(v>b[3])b[3]=v;map.set(minute,b);keptHr++;
+  }else{
+   let kcal=v;
+   if(/kj/i.test(a.unit||''))kcal=v/4.184;else if(a.unit&&!/kcal|cal/i.test(a.unit)){discarded++;return}
+   if(!(kcal>0&&kcal<=2000)){discarded++;return}
+   const end=healthXmlDate(a.endDate);
+   if(end==null||end<start||end-start>3*3600e3){discarded++;return}
+   if(end===start&&kcal>150) {discarded++;return}
+   energy.push([start,end,Math.round(kcal*100)/100,/watch/i.test(a.sourceName||'')?0:1]);keptEnergy++;
+  }
+ };
+ let pos=0,lastYield=performance.now();
+ const scanBuf=()=>{
+  /* One search for the next '<', then a prefix check — never a
+     search for a rare needle: looking for '<Workout' from every
+     record would rescan the rest of the buffer each time and
+     turn the parse quadratic (measured: a 250 MB file that
+     never finished). '<' is frequent, so each step is short. */
+  for(;;){
+   const lt=buf.indexOf('<',pos);
+   if(lt<0){const keep=Math.max(pos,buf.length-8);buf=buf.slice(keep);pos=0;return}
+   if(lt+9>buf.length){buf=buf.slice(lt);pos=0;return}
+   if(!buf.startsWith('<Record',lt)&&!buf.startsWith('<Workout',lt)){pos=lt+1;continue}
+   const gt=buf.indexOf('>',lt);
+   if(gt<0){buf=buf.slice(lt);pos=0;return}
+   handleTag(buf.slice(lt,gt+1));
+   pos=gt+1;
+   if(pos>1048576){buf=buf.slice(pos);pos=0}
+  }
+ };
+ for await(const chunk of healthXmlChunks(file)){
+  if(cancel.hit){const e=new Error('cancelled');e.cancelled=true;throw e}
+  bytes+=chunk.byteLength;chunkN++;
+  const text=dec.decode(chunk,{stream:true});
+  tail=(tail+text).slice(-128);
+  buf+=text;
+  if(!headerOk&&buf.includes('<HealthData'))headerOk=true;
+  scanBuf();
+  if(onBytes)onBytes(bytes);
+  /* Yield on a clock, not a chunk count: chunk sizes are the
+     browser's choice, and a yield per chunk would crawl. 80 ms
+     keeps the progress bar moving without taxing the parse. */
+  const now=performance.now();
+  if(now-lastYield>80){lastYield=now;await new Promise(r=>setTimeout(r,0))}
+ }
+ const rest=dec.decode();
+ tail=(tail+rest).slice(-128);
+ if(!headerOk)throw Error('That file does not look like an Apple Health export, so nothing was changed. Pick the export.xml from the Health app export.');
+ if(!tail.includes('</HealthData>'))throw Error('That file appears to be cut off before the end, so nothing was changed. Export again from the Health app and import the complete export.xml.');
+ const hrMin=[...hrO.values()];
+ for(const [m,b] of hrW){const i=hrMin.findIndex(r=>r[0]===m);if(i>=0)hrMin[i]=b;else hrMin.push(b)}
+ hrMin.sort((a,b)=>a[0]-b[0]);
+ return {workouts,hrMin,energy,keptHr,keptEnergy,discarded,totalRecords};
+}
+let _xmlCancel=null;
+async function healthImportXml(file){
+ const t0=Date.now(),cancel={hit:false};_xmlCancel=cancel;
+ modal={type:'health-import-progress',pct:0,done:0,total:file.size*2};renderModal();
+ const upd=pass=>bytes=>{
+  const done=(pass===1?bytes:file.size+bytes);
+  if(modal&&modal.type==='health-import-progress'){modal={...modal,pct:Math.min(100,Math.round(done/(2*file.size)*100)),done,total:file.size*2};renderModal()}
+ };
+ try{
+  const p1=await healthXmlScan(file,1,null,upd(1),cancel);
+  const workouts=_healthCleanWorkouts(p1.workouts);
+  const sessWins=(state.sessions||[]).map(s=>healthSessionWindow(s)).filter(Boolean).map(w=>({start:w[0],end:w[1]}));
+  const windows=workouts.filter(w=>!w.flag).map(w=>({start:w.start,end:w.end})).concat(sessWins);
+  const p2=await healthXmlScan(file,2,windows,upd(2),cancel);
+  if(!workouts.length&&!p2.hrMin.length&&!p2.energy.length)throw Error('No usable workouts or watch samples were found in that export, so nothing was changed.');
+  const result={days:{},rejected:0,format:'apple-xml',workouts,xmlWindows:windows,
+   ...(p2.hrMin.length?{hrMin:p2.hrMin}:{}),...(p2.energy.length?{energySamples:p2.energy}:{}),
+   xmlStats:{workoutsFound:p1.workouts.length,keptHr:p2.keptHr,keptEnergy:p2.keptEnergy,discarded:p2.discarded,totalRecords:p2.totalRecords,bytes:file.size,ms:Date.now()-t0}};
+  const s=healthApplyImport(result);
+  modal={type:'health-import-done',summary:s,source:'file'};render();renderModal();
+ }catch(err){
+  modal=null;renderModal();
+  if(err&&err.cancelled)showToast('Import cancelled — nothing was changed.');
+  else showToast(err&&err.message?err.message:'That health file could not be read. Nothing was changed.');
+ }
+ _xmlCancel=null;
+}
+function healthXmlGuideHtml(){
+ return `<details class="health-guide"><summary><span>Backfill everything from a full Apple Health export</span>${ic('chevdown')}</summary><div class="hg-body">
+ <p>Your Shortcut covers recent days. For the whole history at once — every past workout, with its heart rate — the Health app itself can export everything, free. It is a backfill and an occasional top-up, not a replacement: the Shortcut stays the daily driver.</p>
+ <ol>
+ <li>In the <strong>Health</strong> app, tap your <strong>profile picture</strong>, then <strong>Export All Health Data</strong>, and save the zip to Files. A long history makes a big file — about a gigabyte is normal — and the export can take a while.</li>
+ <li>In <strong>Files</strong>, long-press the zip and tap <strong>Uncompress</strong>. Inside the folder, the file you want is <strong>export.xml</strong>.</li>
+ <li>Come back here and tap <strong>Import health file</strong>, then pick <strong>export.xml</strong>. The import shows its progress and can be cancelled — a cancel changes nothing. A file this size can take a few minutes to read.</li>
+ </ol>
+ <p>Only the workouts, and the heart rate and active energy recorded during a workout or one of your logged sessions, are kept. Everything else in the export is counted and left out during the read — it never enters this app. Workouts that match a logged session show on that session's page in History; the rest are listed under Watch workouts on this page, and they never create a session.</p>
+ </div></details>`;
 }
 
 /* ----- bodyweight: trend, not daily noise ----- */
@@ -7894,17 +8218,31 @@ function healthApplyImport(result){
     untouched, and the daily merge above is not affected. */
  let samplesIn=0;
  const hs=healthState();
- if(Array.isArray(result.hrMin)&&result.hrMin.length&&result.hrSpan){
+ if(Array.isArray(result.hrMin)&&result.hrMin.length&&result.xmlWindows){
+  const kept=(hs.hrMin||[]).filter(r=>!result.xmlWindows.some(w=>r[0]>=w.start&&r[0]<w.end));
+  hs.hrMin=_healthCleanHrMin(kept.concat(result.hrMin));
+  samplesIn+=result.hrMin.length;
+ }
+ else if(Array.isArray(result.hrMin)&&result.hrMin.length&&result.hrSpan){
   const kept=(hs.hrMin||[]).filter(r=>r[0]+60000<=result.hrSpan[0]||r[0]>=result.hrSpan[1]);
   hs.hrMin=_healthCleanHrMin(kept.concat(result.hrMin));
   samplesIn+=result.hrMin.length;
  }
- if(Array.isArray(result.energySamples)&&result.energySamples.length&&result.energySpan){
+ if(Array.isArray(result.energySamples)&&result.energySamples.length&&result.xmlWindows){
+  const kept=(hs.energy||[]).filter(r=>!result.xmlWindows.some(w=>r[0]>=w.start&&r[0]<w.end));
+  hs.energy=_healthCleanEnergy(kept.concat(result.energySamples));
+  samplesIn+=result.energySamples.length;
+ }
+ else if(Array.isArray(result.energySamples)&&result.energySamples.length&&result.energySpan){
   const kept=(hs.energy||[]).filter(r=>r[1]<=result.energySpan[0]||r[0]>=result.energySpan[1]);
   hs.energy=_healthCleanEnergy(kept.concat(result.energySamples));
   samplesIn+=result.energySamples.length;
  }
- if(summary.added||summary.updated||summary.unchanged||summary.keptManual||samplesIn){
+ if(Array.isArray(result.workouts)&&result.workouts.length){
+  hs.workouts=_healthCleanWorkouts((hs.workouts||[]).concat(result.workouts));
+ }
+ if(result.xmlStats)summary.xml={...result.xmlStats,matched:Object.keys(healthWorkoutMatches()).length,stored:(hs.workouts||[]).length};
+ if(summary.added||summary.updated||summary.unchanged||summary.keptManual||samplesIn||(result.workouts&&result.workouts.length)){
   const now=Date.now();healthState().lastImportAt=now;
   const clocks=healthState().lastImportByMetric||(healthState().lastImportByMetric={});
   for(const k of summary.seen)clocks[k]=now;
@@ -7915,6 +8253,7 @@ function healthApplyImport(result){
 }
 async function healthImportFile(file){
  if(!file)return;
+ if(/\.xml$/i.test(file.name||'')||file.type==='text/xml'||file.type==='application/xml'){healthImportXml(file);return}
  try{
   if(file.size>10*1024*1024)throw Error('That file is far too large to be a health export, so nothing was changed.');
   const result=healthParseImportText(await file.text());
@@ -8387,7 +8726,7 @@ active_calories  → the calories variable</span>
  </div></details>`;
 }
 function healthGuidesHtml(){
- return `${healthWatchGuideHtml()}${healthReadyShortcutHtml()}${healthStarterGuideHtml()}${healthHaeGuideHtml()}
+ return `${healthWatchGuideHtml()}${healthXmlGuideHtml()}${healthReadyShortcutHtml()}${healthStarterGuideHtml()}${healthHaeGuideHtml()}
  <p class="hint" style="margin-top:18px"><strong style="color:var(--text)">Already built the original file version?</strong> Keep using it — it works exactly as before, and its file imports with \u201CImport health file\u201D.</p>
  ${healthGuideHtml()}`;
 }
@@ -8472,7 +8811,7 @@ function healthImportCardHtml(){
  </section>`;
 }
 function healthPrivacyCardHtml(){
- const n=healthDates().length,hasSamples=Boolean((healthState().hrMin||[]).length||(healthState().energy||[]).length); /* v90: watch samples are health data too — the delete path must be reachable when they are all someone has */
+ const n=healthDates().length,hasSamples=Boolean((healthState().hrMin||[]).length||(healthState().energy||[]).length||(healthState().workouts||[]).length); /* v90: watch samples are health data too — the delete path must be reachable when they are all someone has */
  return `<section class="card health-card"><div class="cardhead"><h3>${ic('shield')} Private by design</h3><span class="tag gray">${n?n+' DAY'+(n===1?'':'S'):'LOCAL'}</span></div>
  <p class="sub"><strong style="color:var(--text)">Your health information is yours alone.</strong> On this device only — no server, no analytics, never in a share or CSV.</p>
  <details class="info-more"><summary>What it is used for, and backups</summary>
@@ -8489,6 +8828,7 @@ function renderHealth(){
  <p class="hint" style="margin-top:12px">Optional, always. A rough day earns a heads-up — it never lowers your weights.</p>
  <div class="quiet-row"><button class="btn quiet" data-action="health-manual-jump">Enter steps, heart rate or HRV by hand</button></div></section>
  ${healthVitalsHtml()}
+ ${healthWorkoutsHtml()}
  ${healthImportCardHtml()}
  ${healthWeightCardHtml()}
  ${healthManualCardHtml()}
@@ -8522,6 +8862,7 @@ function healthImportDoneHtml(m){
  ${s.keptManual?`<p class="hint" style="margin-top:10px">${s.keptManual} value${s.keptManual===1?'':'s'} you entered by hand ${s.keptManual===1?'was':'were'} kept — an import never overwrites your own entries.</p>`:''}
  ${s.unchanged?`<p class="hint" style="margin-top:10px">${s.unchanged} value${s.unchanged===1?'':'s'} already matched, so ${s.unchanged===1?'it was':'they were'} left alone.</p>`:''}
  ${s.rejected?`<p class="hint" style="margin-top:10px">${s.rejected} sample${s.rejected===1?'':'s'} could not be used (unreadable, out of range, or in the future) and ${s.rejected===1?'was':'were'} skipped. Everything else came in.</p>`:''}
+ ${s.format==='apple-xml'&&s.xml?`<p class="hint" style="margin-top:10px">Apple Health export read in full: ${s.xml.workoutsFound} workout${s.xml.workoutsFound===1?'':'s'} found, ${s.xml.matched} session${s.xml.matched===1?'':'s'} now matched. ${(s.xml.keptHr+s.xml.keptEnergy).toLocaleString()} heart rate and energy samples inside workouts and sessions were kept; ${s.xml.discarded.toLocaleString()} outside them were counted and left out. File size ${s.xml.bytes>=1073741824?(s.xml.bytes/1073741824).toFixed(2)+' GB':(s.xml.bytes/1048576).toFixed(0)+' MB'}, read in ${s.xml.ms>=60000?Math.round(s.xml.ms/60000)+' min':Math.max(1,Math.round(s.xml.ms/1000))+' sec'}.</p>`:''}
  ${s.format==='health-auto-export'?`<p class="hint" style="margin-top:10px">Read as a Health Auto Export file — sleep counted as time actually asleep, never time in bed.</p>`:''}
  <p class="hint" style="margin-top:10px">Stored only on this device. Nothing was uploaded.${m.source==='paste'?(m.clipboardCleared?' The clipboard copy has been cleared.':' The export is still on your clipboard until you copy something else — clearing it is one tap, though the browser gets the final say.'):''}</p>
  <div class="modal-buttons">${m.source==='paste'&&!m.clipboardCleared?`<button class="btn secondary smallbtn" data-action="health-clear-clipboard">${ic('clipboard')} Clear clipboard</button>`:''}<button class="btn smallbtn" data-action="cancel-modal">Done</button></div></div></div>`;
@@ -8533,6 +8874,13 @@ function healthInputDate(id){
 function healthAction(action,target){
  const date=(target&&target.dataset&&target.dataset.date)||todayLocal();
  if(action==='health-stats-on'||action==='health-stats-off'){if(action==='health-stats-off')state.healthStatsOff=true;else delete state.healthStatsOff;save();render();return true}
+ if(action==='health-xml-cancel'){if(_xmlCancel)_xmlCancel.hit=true;return true}
+ if(action==='health-wmore'){healthWorkoutsShowAll=!healthWorkoutsShowAll;render();return true}
+ if(action==='health-wdetach'){const sid=target&&target.dataset?target.dataset.sid:'',wid=target&&target.dataset?target.dataset.wid:'';const hs=healthState();if(hs.links&&hs.links[sid]===wid)delete hs.links[sid];const det=hs.detached||(hs.detached=[]);const key=sid+'|'+wid;if(sid&&wid&&!det.includes(key))det.push(key);save();render();showToast('Detached. That workout will not attach itself to this session again.');return true}
+ if(action==='health-wattach'){modal={type:'health-attach',wid:target&&target.dataset?target.dataset.wid:''};renderModal();return true}
+ if(action==='health-wattach-pick'){const sid=target&&target.dataset?target.dataset.sid:'',wid=target&&target.dataset?target.dataset.wid:'';const hs=healthState();hs.links=hs.links||{};for(const k of Object.keys(hs.links))if(hs.links[k]===wid)delete hs.links[k];if(sid&&wid)hs.links[sid]=wid;if(hs.detached)hs.detached=hs.detached.filter(p=>p!==sid+'|'+wid);modal=null;save();render();renderModal();showToast('Attached — marked as attached by you.');return true}
+ if(action==='health-wkeep'){const w=(healthState().workouts||[]).find(x=>x.id===(target&&target.dataset?target.dataset.wid:''));if(w){delete w.flag;w.ok=true;save();render()}return true}
+ if(action==='health-wremove'){modal={type:'health-workout-remove',wid:target&&target.dataset?target.dataset.wid:''};renderModal();return true}
  if(action.startsWith('health-feel-')){healthSetFeeling(date,action.slice(12));render();return true}
  if(action.startsWith('health-band-')){healthSetSleepBand(date,action.slice(12));render();return true}
  if(action==='health-sleep-open'){
@@ -9603,7 +9951,7 @@ function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find
 let _foodUndo=null; /* v59 QA BUG-27: one stray tap is undoable */
 let _historyLimit=40; /* v59 QA BUG-34: 540 sessions rendered every row (~1s). Recent first, more on tap. */
 function renderHistory(){const items=sortedSessions();if(historyDetail){const s=state.sessions.find(x=>x.id===historyDetail);if(s)return renderHistoryDetail(s);historyDetail=null}return `<div class="eyebrow">TRAINING LOG</div><h1 class="page-title" style="margin-top:7px">Your history.</h1><p class="sub">Every finished session, every set. Select a workout to review or edit it.</p><div class="history-list" style="margin-top:24px">${items.length?items.slice(0,_historyLimit).map(s=>{const d=dateObj(s.date);return `<div class="history-row" data-action="history-${esc(s.id)}"><div class="date-bubble"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div><div class="history-main"><h3>${esc(s.dayName||dayName(s.dayId))} <span class="muted small">on ${esc(d.toLocaleDateString(undefined,{weekday:'long'}))}</span></h3><p>${allCompletedSets(s)} sets${saneDurationMin(s)!=null?' in '+saneDurationMin(s)+' min':', duration not recorded'}, ${num(s.cardioMin)} min cardio</p></div><button class="btn ghost smallbtn history-chev" data-action="history-${esc(s.id)}" aria-label="Details for ${esc(s.dayName||dayName(s.dayId))}">${ic('chevright')}</button></div>`}).join(''):`<div class="empty"><div class="empty-icon">${ic('clock')}</div><h3>No workouts logged yet</h3><p>Finish a session to start building your history and charts.</p>${button('Choose a workout','nav-plan')}</div>`}</div>${items.length>_historyLimit?`<div class="actions" style="margin-top:16px"><button class="btn secondary" data-action="history-more">Show more — ${items.length-_historyLimit} older sessions</button></div><p class="hint" style="margin-top:8px">Showing the ${_historyLimit} most recent of ${items.length}.</p>`:''}`}
-function renderHistoryDetail(s){return `<button class="btn ghost smallbtn" data-action="history-back">${ic('chevleft')} All sessions</button><div class="eyebrow" style="margin-top:24px">${fmtLong(s.date)}</div><h1 style="margin-top:7px">${esc(s.dayName||dayName(s.dayId))}</h1><div class="statrow statrow--3" style="margin-top:16px">${statTile('Sets',allCompletedSets(s),'Completed')}${statTile('Session',saneDurationMin(s)!=null?saneDurationMin(s)+' min':'—',saneDurationMin(s)!=null?'Duration':'Not recorded')}${statTile('Cardio',num(s.cardioMin)+' min','Logged')}</div>${healthWatchCardHtml(s)}${_finishSummaryHtml(s)}<div class="actions">${button('See your progress','nav-progress','secondary smallbtn')}${sortedSessions()[0]&&sortedSessions()[0].id===s.id?button('Share workout','pstory-card-latest','secondary smallbtn'):''}${button('Edit workout','edit-history','secondary smallbtn')}</div><div class="quiet-row">${button('Delete workout','delete-history','quiet quiet-danger')}</div><div class="card">${s.exercises.map(x=>{const e=exFor(x.id);return `<div class="mini-row" style="align-items:flex-start">${imgFor(e)?`<img src="${imgFor(e)}" style="width:72px;height:64px;object-fit:cover;border-radius:8px" alt="" decoding="async">`:`<div${_phWait(e.images&&e.images[0],'','','width:72px;height:64px;object-fit:cover;border-radius:8px')} style="width:72px;height:64px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;justify-content:center">${ic('camera')}</div>`}<div class="mini-text"><strong>${esc(e.name)}</strong><span>${(x.sets.filter(t=>t.done).map(t=>`${t.type==='warmup'?'Warm-up ':t.type==='drop'?'Drop set ':t.type==='failure'?'To failure, ':''}${Number(t.weightLb)>0?fromLb(t.weightLb)+' '+unit():'Bodyweight'} × ${t.reps}`).join(', ')||'No sets logged')+(_effortLabel(x.rir)?', '+_effortLabel(x.rir):'')+((x.sets||[]).some(t=>_isDrop(t)&&t.done)?'. Drop sets count in volume, not records':'')+_v54HistoryPairLabel(s,x.id)}</span></div></div>`}).join('')}<div class="divider"></div><div class="statrow">${statTile('Cardio effort',s.cardioRpe?s.cardioRpe+' / 10':'—',s.cardioRpe?'How hard it felt':'Not logged')}${statTile('Energy',s.energy||'—',s.energy?'How you felt':'Not logged')}${s.checkIn&&!state.healthStatsOff?`${statTile('Check-in',(s.checkIn.feeling?HEALTH_FEELING_LABELS[s.checkIn.feeling]:'—'),s.checkIn.sleepBand?'Sleep '+HEALTH_BAND_LABELS[s.checkIn.sleepBand]:'Before the session')}`:''}</div>${rescueAdjustmentHtml(s)}${s.notes?`<p style="margin-top:10px">${esc(s.notes)}</p>`:''}</div>`}
+function renderHistoryDetail(s){return `<button class="btn ghost smallbtn" data-action="history-back">${ic('chevleft')} All sessions</button><div class="eyebrow" style="margin-top:24px">${fmtLong(s.date)}</div><h1 style="margin-top:7px">${esc(s.dayName||dayName(s.dayId))}</h1><div class="statrow statrow--3" style="margin-top:16px">${statTile('Sets',allCompletedSets(s),'Completed')}${statTile('Session',saneDurationMin(s)!=null?saneDurationMin(s)+' min':'—',saneDurationMin(s)!=null?'Duration':'Not recorded')}${statTile('Cardio',num(s.cardioMin)+' min','Logged')}</div>${healthWatchCardHtml(s)}${healthWatchFallbackHtml(s)}${_finishSummaryHtml(s)}<div class="actions">${button('See your progress','nav-progress','secondary smallbtn')}${sortedSessions()[0]&&sortedSessions()[0].id===s.id?button('Share workout','pstory-card-latest','secondary smallbtn'):''}${button('Edit workout','edit-history','secondary smallbtn')}</div><div class="quiet-row">${button('Delete workout','delete-history','quiet quiet-danger')}</div><div class="card">${s.exercises.map(x=>{const e=exFor(x.id);return `<div class="mini-row" style="align-items:flex-start">${imgFor(e)?`<img src="${imgFor(e)}" style="width:72px;height:64px;object-fit:cover;border-radius:8px" alt="" decoding="async">`:`<div${_phWait(e.images&&e.images[0],'','','width:72px;height:64px;object-fit:cover;border-radius:8px')} style="width:72px;height:64px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;justify-content:center">${ic('camera')}</div>`}<div class="mini-text"><strong>${esc(e.name)}</strong><span>${(x.sets.filter(t=>t.done).map(t=>`${t.type==='warmup'?'Warm-up ':t.type==='drop'?'Drop set ':t.type==='failure'?'To failure, ':''}${Number(t.weightLb)>0?fromLb(t.weightLb)+' '+unit():'Bodyweight'} × ${t.reps}`).join(', ')||'No sets logged')+(_effortLabel(x.rir)?', '+_effortLabel(x.rir):'')+((x.sets||[]).some(t=>_isDrop(t)&&t.done)?'. Drop sets count in volume, not records':'')+_v54HistoryPairLabel(s,x.id)}</span></div></div>`}).join('')}<div class="divider"></div><div class="statrow">${statTile('Cardio effort',s.cardioRpe?s.cardioRpe+' / 10':'—',s.cardioRpe?'How hard it felt':'Not logged')}${statTile('Energy',s.energy||'—',s.energy?'How you felt':'Not logged')}${s.checkIn&&!state.healthStatsOff?`${statTile('Check-in',(s.checkIn.feeling?HEALTH_FEELING_LABELS[s.checkIn.feeling]:'—'),s.checkIn.sleepBand?'Sleep '+HEALTH_BAND_LABELS[s.checkIn.sleepBand]:'Before the session')}`:''}</div>${rescueAdjustmentHtml(s)}${s.notes?`<p style="margin-top:10px">${esc(s.notes)}</p>`:''}</div>`}
 /* v57 chart presentation (data untouched): padded domain, never a zero
    baseline for a line -- 182->220 lb used to hug the top of a 0-220 plot
    with 60% empty below. viewBox is phone-sized (360, not 700), so a 13px
@@ -11732,12 +12080,12 @@ function renderModal(){
  if(!(before&&before.open)&&!hadFocusInSheet){try{sheet.focus({preventScroll:true})}catch(e){}}
  _sheetMemo={key:_sheetKey(),scrollTop:_sheetScroller(sheet).scrollTop,open:true};
 }
-function _renderModalBody(){const host=$('#modal-host');if(!host)return;syncSheetScrollLock();if(!modal){host.innerHTML='';return}const type=modal.type;if(type==='file-fallback'){host.innerHTML=_fileFallbackHtml();return}if(type.startsWith('pphoto-')||type.startsWith('pmeas-')){host.innerHTML=(typeof ProofPhotos!=='undefined'&&ProofPhotos.modalHtml(modal))||'';return}if(type.startsWith('pstory-')){host.innerHTML=(typeof ProofStory!=='undefined'&&ProofStory.modalHtml(modal))||'';return}if(type.startsWith('switch-')){host.innerHTML=(typeof Switcher!=='undefined'&&Switcher.modalHtml(modal))||'';return}if(type.startsWith('diet2-')){host.innerHTML=diet2SheetHtml(modal);return}if(type==='muscle'){host.innerHTML=heatMuscleSheetHtml(modal.key);return}if(type==='coach-plates'){host.innerHTML=coachPlatesHtml(modal);return}if(type==='coach-trim'){host.innerHTML=coachTrimHtml();return}if(type==='coach-note'){host.innerHTML=coachNoteHtml(modal);return}if(type==='coach-tm'){host.innerHTML=coachTMHtml(modal);return}if(type==='coach-plateau'){host.innerHTML=coachPlateauHtml(modal);return}if(type==='coach-deload'){host.innerHTML=coachDeloadHtml(modal);return}if(type==='rescue'){host.innerHTML=rescueSheetHtml(modal);return}if(type==='v62-hint'){host.innerHTML=_v62HintHtml(modal);return}if(type==='exercise-options'){host.innerHTML=_v62ExerciseOptionsHtml(modal);return}if(type==='glossary'){host.innerHTML=_v62GlossaryHtml();return}if(type==='v70-info'){host.innerHTML=_v70SheetHtml(modal);return}if(type==='health-paste'){host.innerHTML=healthPasteHtml(modal);return}if(type==='health-sleep'){host.innerHTML=healthSleepSheetHtml(modal);return}if(type==='health-import-done'){host.innerHTML=healthImportDoneHtml(modal);return}if(type==='abs-preset-save'||type==='abs-preset-rename'){const isRename=type==='abs-preset-rename';const p=isRename?absPresetById(modal.id):null;const defName=isRename?(p?p.name:''):('My ab circuit '+(absPresets().length+1));host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="${isRename?'Rename ab combo':'Save ab combo'}" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${isRename?'Rename combo':'Save ab combo'}</h2><p>${isRename?'Give this combo a new name.':'Save the ab exercises currently in this workout as a combo you can load in one tap in any workout.'}</p><p class="hint" style="margin-top:14px">NAME</p><input id="abs-preset-name" class="settings-input" type="text" maxlength="40" value="${esc(defName)}" style="width:100%;margin-top:6px" autocomplete="off"><div class="modal-buttons"><button class="btn ghost smallbtn" data-action="cancel-modal">Cancel</button><button class="btn smallbtn" data-action="${isRename?'abs-preset-rename-confirm':'abs-preset-save-confirm'}">Save combo</button></div></div></div>`;setTimeout(()=>{const inp=document.getElementById('abs-preset-name');if(inp){inp.focus();inp.select()}},60);return}if(type==='swap'){const cur=exFor(modal.exerciseId);const inDay=modal.context==='workout'?(state.draft?.exercises||[]).map(x=>x.id):modal.context==='builder'?(builderDraft?.days?.[modal.dayIdx]?.exercises||[]).map(x=>x.id):applyPlanSwaps(modal.dayId,anyDayById(modal.dayId)?.exercises||[]).map(x=>x.id);const exactAlts=swapAlternatives(modal.exerciseId,inDay);const showAll=Boolean(modal.showAll);const alts=showAll?APP.exercises.filter(e=>e.id!==modal.exerciseId&&!inDay.includes(e.id)):exactAlts;const partLabel=muscleLabel(modal.exerciseId);host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Swap ${esc(cur.name)}" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${ic('repeat')} Swap ${esc(cur.name)}</h2><div class="swap-filter v63-filterbar" style="margin-top:10px"><span class="swap-filter-text v63-filter-main" style="cursor:default">${ic('sliders')}<span>${showAll?'Showing all exercises':`Showing ${esc(partLabel)} only`}</span></span>${showAll?button('Show '+esc(partLabel)+' only','swap-show-exact','secondary smallbtn'):button('Show all','swap-show-all','secondary smallbtn')}</div><p>The slot keeps its sets, rep range and rest. The new exercise loads from its own history.</p>${showAll?`<input class="searchbar" id="swap-search" type="search" placeholder="Search all exercises" aria-label="Search exercises" autocomplete="off" style="margin:10px 0">`:''}${modal.context==='plan'&&modal.exerciseId!==modal.originalId?`<button class="swap-row" data-action="swap-plan-reset"><span style="flex:1"><b>Back to ${esc(exFor(modal.originalId).name)}</b><span>Undo the plan swap for this slot</span></span><span class="row-chev">${ic('chevright')}</span></button>`:''}${coachSwapListHtml(modal,alts,inDay)??(alts.length?swapAllRowsHtml(alts):(showAll?`<p class="hint">No other exercises are available for this slot.</p>`:`<p class="hint">No other ${esc(partLabel)} exercise is available for this slot — the other ${esc(partLabel)} exercises in the library are already in this workout. Tap “Show all” to pick from the whole library instead.</p>`))}<div class="modal-buttons">${button('Cancel','cancel-modal','ghost smallbtn')}</div></div></div>`;return}
+function _renderModalBody(){const host=$('#modal-host');if(!host)return;syncSheetScrollLock();if(!modal){host.innerHTML='';return}const type=modal.type;if(type==='file-fallback'){host.innerHTML=_fileFallbackHtml();return}if(type.startsWith('pphoto-')||type.startsWith('pmeas-')){host.innerHTML=(typeof ProofPhotos!=='undefined'&&ProofPhotos.modalHtml(modal))||'';return}if(type.startsWith('pstory-')){host.innerHTML=(typeof ProofStory!=='undefined'&&ProofStory.modalHtml(modal))||'';return}if(type.startsWith('switch-')){host.innerHTML=(typeof Switcher!=='undefined'&&Switcher.modalHtml(modal))||'';return}if(type.startsWith('diet2-')){host.innerHTML=diet2SheetHtml(modal);return}if(type==='muscle'){host.innerHTML=heatMuscleSheetHtml(modal.key);return}if(type==='coach-plates'){host.innerHTML=coachPlatesHtml(modal);return}if(type==='coach-trim'){host.innerHTML=coachTrimHtml();return}if(type==='coach-note'){host.innerHTML=coachNoteHtml(modal);return}if(type==='coach-tm'){host.innerHTML=coachTMHtml(modal);return}if(type==='coach-plateau'){host.innerHTML=coachPlateauHtml(modal);return}if(type==='coach-deload'){host.innerHTML=coachDeloadHtml(modal);return}if(type==='rescue'){host.innerHTML=rescueSheetHtml(modal);return}if(type==='v62-hint'){host.innerHTML=_v62HintHtml(modal);return}if(type==='exercise-options'){host.innerHTML=_v62ExerciseOptionsHtml(modal);return}if(type==='glossary'){host.innerHTML=_v62GlossaryHtml();return}if(type==='v70-info'){host.innerHTML=_v70SheetHtml(modal);return}if(type==='health-paste'){host.innerHTML=healthPasteHtml(modal);return}if(type==='health-sleep'){host.innerHTML=healthSleepSheetHtml(modal);return}if(type==='health-import-progress'){host.innerHTML=healthImportProgressHtml(modal);return}if(type==='health-attach'){host.innerHTML=healthAttachHtml(modal);return}if(type==='health-import-done'){host.innerHTML=healthImportDoneHtml(modal);return}if(type==='abs-preset-save'||type==='abs-preset-rename'){const isRename=type==='abs-preset-rename';const p=isRename?absPresetById(modal.id):null;const defName=isRename?(p?p.name:''):('My ab circuit '+(absPresets().length+1));host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="${isRename?'Rename ab combo':'Save ab combo'}" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${isRename?'Rename combo':'Save ab combo'}</h2><p>${isRename?'Give this combo a new name.':'Save the ab exercises currently in this workout as a combo you can load in one tap in any workout.'}</p><p class="hint" style="margin-top:14px">NAME</p><input id="abs-preset-name" class="settings-input" type="text" maxlength="40" value="${esc(defName)}" style="width:100%;margin-top:6px" autocomplete="off"><div class="modal-buttons"><button class="btn ghost smallbtn" data-action="cancel-modal">Cancel</button><button class="btn smallbtn" data-action="${isRename?'abs-preset-rename-confirm':'abs-preset-save-confirm'}">Save combo</button></div></div></div>`;setTimeout(()=>{const inp=document.getElementById('abs-preset-name');if(inp){inp.focus();inp.select()}},60);return}if(type==='swap'){const cur=exFor(modal.exerciseId);const inDay=modal.context==='workout'?(state.draft?.exercises||[]).map(x=>x.id):modal.context==='builder'?(builderDraft?.days?.[modal.dayIdx]?.exercises||[]).map(x=>x.id):applyPlanSwaps(modal.dayId,anyDayById(modal.dayId)?.exercises||[]).map(x=>x.id);const exactAlts=swapAlternatives(modal.exerciseId,inDay);const showAll=Boolean(modal.showAll);const alts=showAll?APP.exercises.filter(e=>e.id!==modal.exerciseId&&!inDay.includes(e.id)):exactAlts;const partLabel=muscleLabel(modal.exerciseId);host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Swap ${esc(cur.name)}" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${ic('repeat')} Swap ${esc(cur.name)}</h2><div class="swap-filter v63-filterbar" style="margin-top:10px"><span class="swap-filter-text v63-filter-main" style="cursor:default">${ic('sliders')}<span>${showAll?'Showing all exercises':`Showing ${esc(partLabel)} only`}</span></span>${showAll?button('Show '+esc(partLabel)+' only','swap-show-exact','secondary smallbtn'):button('Show all','swap-show-all','secondary smallbtn')}</div><p>The slot keeps its sets, rep range and rest. The new exercise loads from its own history.</p>${showAll?`<input class="searchbar" id="swap-search" type="search" placeholder="Search all exercises" aria-label="Search exercises" autocomplete="off" style="margin:10px 0">`:''}${modal.context==='plan'&&modal.exerciseId!==modal.originalId?`<button class="swap-row" data-action="swap-plan-reset"><span style="flex:1"><b>Back to ${esc(exFor(modal.originalId).name)}</b><span>Undo the plan swap for this slot</span></span><span class="row-chev">${ic('chevright')}</span></button>`:''}${coachSwapListHtml(modal,alts,inDay)??(alts.length?swapAllRowsHtml(alts):(showAll?`<p class="hint">No other exercises are available for this slot.</p>`:`<p class="hint">No other ${esc(partLabel)} exercise is available for this slot — the other ${esc(partLabel)} exercises in the library are already in this workout. Tap “Show all” to pick from the whole library instead.</p>`))}<div class="modal-buttons">${button('Cancel','cancel-modal','ghost smallbtn')}</div></div></div>`;return}
 if(type==='abs-picker'){const s=state.draft;if(!s){host.innerHTML='';return}const recs=absRecommendations(s);const addedIds=new Set((s.absExercises||[]).map(x=>x.id));const mainIds=new Set((s.dayExercises||[]).map(x=>x.id));const row=tpl=>{const e=exFor(tpl.id);if(mainIds.has(tpl.id))return `<div class="swap-row" style="cursor:default"><span style="flex:1"><b>${esc(e.name)}</b><span>${esc(muscleLabel(tpl.id))}, ${esc(tpl.reps)}</span></span><span class="tag gray">IN TODAY'S WORKOUT</span></div>`;return `<div class="swap-row" style="cursor:default"><span style="flex:1"><b>${esc(e.name)}</b><span>${esc(muscleLabel(tpl.id))}, ${esc(tpl.reps)}</span></span>${addedIds.has(tpl.id)?'<span class="tag">ADDED</span>':`<button class="btn secondary smallbtn" data-action="abs-add-${esc(tpl.id)}">${ic('plus')} Add</button>`}</div>`};
 host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Add ab workout" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${ic('plus')} Add ab workout</h2><p>Three moves, three core areas, rotated each session. About ${absEstMin(recs)} minutes at the end of the workout.</p>${recs.map(row).join('')}${recs.some(t=>!addedIds.has(t.id))?`<div class="actions"><button class="btn actions-wide" data-action="abs-add-rec">Add all recommended</button></div>`:''}${(s.absExercises||[]).length?`<div style="margin-top:10px"><button class="btn secondary" data-action="abs-preset-save-open">Save this combo</button></div>`:''}<h3 style="margin-top:22px">Your presets</h3>${absPresets().length?absPresets().map(p=>{const v=absPresetValidItems(p);const isDef=state.defaultAbsPresetId===p.id;return `<div class="preset-row"><div class="preset-main"><div class="preset-name-row"><span class="preset-name">${esc(p.name)}</span>${isDef?'<span class="tag">DEFAULT</span>':''}</div><div class="preset-meta">${esc(absPresetSummary(p)||'No available moves')}<br>About ${absEstMin(v)} min</div></div><div class="preset-actions"><button class="btn smallbtn" data-action="abs-preset-add-${esc(p.id)}">Add</button><button class="btn ghost smallbtn" data-action="abs-preset-default-${esc(p.id)}">${isDef?'Not my usual':'Make my usual'}</button><button class="btn ghost smallbtn" data-action="abs-preset-rename-${esc(p.id)}">Rename</button><button class="btn danger smallbtn" data-action="abs-preset-delete-${esc(p.id)}">Delete</button></div></div>`}).join(''):`<p class="hint" style="margin-top:8px">No saved combos yet \u2014 add some ab exercises, then save the selection as a combo to reuse it in one tap.</p>`}<h3 style="margin-top:22px">All ab &amp; core exercises</h3>${CORE_PARTS.map(part=>`<p class="hint" style="margin-top:12px">${esc(PART_LABELS[part]||part)}</p>${corePool().filter(e=>muscleOf(e.id)===part).map(e=>row(absTemplateFor(e.id))).join('')}`).join('')}<div class="modal-buttons"><button class="btn" data-action="cancel-modal">Done</button></div></div></div>`;return}
 if(type==='finish-duration'){host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="How long was this workout?" data-action="noop"><div class="modal-title-row"><h2>How long was this workout?</h2><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><p>This session has been open about ${esc(modal.hours)} hours, so the clock is not your workout. Type roughly how long you trained, or save it with no duration.</p><div class="field" style="margin-top:12px"><label for="finish-duration-min">Minutes trained</label><input id="finish-duration-min" class="settings-input" type="text" inputmode="numeric" placeholder="e.g. 55"></div><div class="modal-buttons"><button class="btn ghost smallbtn" data-action="finish-duration-skip">Save without a time</button><button class="btn smallbtn" data-action="finish-duration-use">Save with this time</button></div></div></div>`;return}
 let title='',body='',confirm='Yes, do it';if(type==='switch'){title='Switch workouts?';body='Your current in-progress workout will be discarded and a new session will start. Completed workouts in your history are safe.';confirm='Discard & switch'}if(type==='discard'){title='Discard this workout?';body='This will permanently remove the in-progress session. Your finished workouts are unaffected.';confirm='Discard workout'}if(type==='finish'){title='Finish with incomplete sets?';body=`You have ${modal.incomplete} set${modal.incomplete===1?'':'s'} not marked complete. You can still save the session; unfinished sets will remain uncounted.`;confirm='Save workout'}if(type==='finish-empty'){title='Nothing logged yet';body='No sets are marked done and no cardio is logged in this session. Save it anyway, or go back and log your work first?';confirm='Save anyway'}if(type==='repeat-last'){title='Replace your current workout?';body='You have a workout in progress. Repeating your last workout will discard the in-progress session \u2014 completed workouts in your history are safe.';confirm='Discard & repeat'}if(type==='abs-preset-load'){title='Replace current abs?';body='Loading this preset replaces the ab exercises currently in this session \u2014 any sets logged for them will be removed. Finished workouts in your history are unaffected.';confirm='Replace abs'}if(type==='abs-preset-delete'){title='Delete this preset?';body='This permanently deletes the saved ab combo. Workouts you have already logged are unaffected.';confirm='Delete combo'}if(type==='delete-custom'){title='Delete this program?';body='This permanently deletes your custom program. Finished workouts in your history are unaffected.';confirm='Delete program'}if(type==='abs-clear'){title='Remove all abs?';body='This removes all '+(state.draft?(state.draft.absExercises||[]).length:0)+' ab moves from this workout, including the sets you have logged. Your saved combos and finished workouts are unaffected.';confirm='Remove all abs'}
-if(type==='heat-remove'){title='Remove this exercise?';body='Sets you have already logged for it in this session will be removed too. Finished workouts in your history are unaffected.';confirm='Remove exercise'}if(type==='abs-remove'){title='Remove this ab exercise?';body='Sets you have already logged for it in this session will be removed too. Finished workouts in your history are unaffected.';confirm='Remove exercise'}if(type==='fast-delete'){title='Delete this fast?';body='This permanently removes the selected fast from your fasting history.';confirm='Delete fast'}if(type==='delete'){title='Delete this workout?';body='This permanently deletes the selected workout from your history and progress charts.';confirm='Delete workout'}if(type==='swap-logged'){title='Swap and clear logged sets?';body='You have already marked '+modal.logged+' set'+(modal.logged===1?'':'s')+' done for '+exFor(modal.fromId).name+' in this workout. Swapping to '+exFor(modal.toId).name+' clears those sets (warm-ups included) and loads '+exFor(modal.toId).name+' from its own history instead — logged work is never counted as a different exercise. Finished workouts in your history are unaffected.';confirm='Clear sets and swap'}if(type==='health-weight-delete'){title='Delete this weigh-in?';body='This removes the weigh-in on '+fmtDate(modal.date)+' and the trend recalculates without it. Your other health days and workouts are unaffected.';confirm='Delete weigh-in'}if(type==='health-delete-all'){title='Delete health data?';body='This permanently deletes every check-in, sleep night, heart-rate and HRV reading, step day, weigh-in and body measurement on this device, including the check-in copies on your workouts. Progress photos stay — delete those from Milestones if you want them gone. Your workouts, programs and diet are unaffected. There is no copy anywhere else, so it cannot be undone.';confirm='Delete health data'}if(type==='delete-all'){title='Delete all data?';body='This permanently deletes everything on this device: workout history, the in-progress workout, custom programs, ab presets, diet, fasting, body details, measurements, progress photos, settings and all health data (check-ins, sleep, heart rate, HRV, steps and weigh-ins). There is no account and no copy anywhere else, so it cannot be undone. Back up first if you might ever want it back.';confirm='Delete everything'}if(type==='import'){title='Restore from backup?';body=(modal.summary?modal.summary+' ':'')+'Restoring replaces everything in the app on this device with what is in the backup file: workouts, diet, settings, all of it. If you might want what is here now, back up first.';confirm='Replace my data'}if(type==='program-switch'){const _cur=programById(state.programRun?.programId),_new=programById(modal.pid);title='Switch programs?';body='You are in Week '+runWeek(state.programRun)+(_cur&&_cur.weeks?' of '+_cur.weeks:'')+' of '+(_cur?_cur.name:'your current program')+'. Starting '+(_new?_new.name:'another program')+' ends that run where it stands — it is saved as ended, and every workout in your history stays exactly as logged.';confirm='Switch programs'}if(type==='program-restart'){const _cur=programById(state.programRun?.programId);const _fin=Boolean(_cur&&_cur.weeks&&runWeekRaw(state.programRun)>_cur.weeks);title='Restart this program?';body=_fin?'The weeks are up, so this starts a fresh run from Week 1 with your weights carried forward. The finished run is saved as completed.':'You are in Week '+runWeek(state.programRun)+(_cur&&_cur.weeks?' of '+_cur.weeks:'')+'. Restarting goes back to Week 1 today — the current run is saved as ended, and your workout history is untouched.';confirm='Restart from Week 1'}if(type==='dietplan-restart'){const _ap=activeDietPlan();title='Restart this diet plan?';body='This resets '+(_ap?_ap.plan.name:'the plan')+' to day one today'+(_ap?' (started '+_ap.startDate+')':'')+' and recalculates its targets from your details. Food you have already logged stays logged.';confirm='Restart plan'}if(type==='dietplan-end'){const _ap=activeDietPlan();title='End this diet plan?';body='This ends '+(_ap?_ap.plan.name:'the plan')+' and puts your targets back to the plain calculator. Food you have already logged stays logged, and you can start any plan again later.';confirm='End plan'}if(type==='builder-discard'){title='Discard this program draft?';body='The unsaved program you were building will be thrown away. Saved programs and workout history are unaffected.';confirm='Discard draft'}host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-action="noop"><div class="modal-title-row"><h2>${esc(title)}</h2><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><p>${esc(body)}</p>${type==='delete-all'?`<div class="actions">${button(ic('download')+' Back up first','export','secondary smallbtn')}</div>`:''}<div class="modal-buttons">${button('Cancel','cancel-modal','ghost smallbtn')}${button(confirm,'confirm-modal',['discard','delete','abs-clear','delete-all','delete-custom','fast-delete','abs-preset-delete','abs-remove','heat-remove','health-weight-delete','health-delete-all'].includes(type)?'danger smallbtn':'smallbtn')}</div></div></div>`}
+if(type==='heat-remove'){title='Remove this exercise?';body='Sets you have already logged for it in this session will be removed too. Finished workouts in your history are unaffected.';confirm='Remove exercise'}if(type==='abs-remove'){title='Remove this ab exercise?';body='Sets you have already logged for it in this session will be removed too. Finished workouts in your history are unaffected.';confirm='Remove exercise'}if(type==='fast-delete'){title='Delete this fast?';body='This permanently removes the selected fast from your fasting history.';confirm='Delete fast'}if(type==='delete'){title='Delete this workout?';body='This permanently deletes the selected workout from your history and progress charts.';confirm='Delete workout'}if(type==='swap-logged'){title='Swap and clear logged sets?';body='You have already marked '+modal.logged+' set'+(modal.logged===1?'':'s')+' done for '+exFor(modal.fromId).name+' in this workout. Swapping to '+exFor(modal.toId).name+' clears those sets (warm-ups included) and loads '+exFor(modal.toId).name+' from its own history instead — logged work is never counted as a different exercise. Finished workouts in your history are unaffected.';confirm='Clear sets and swap'}if(type==='health-weight-delete'){title='Delete this weigh-in?';body='This removes the weigh-in on '+fmtDate(modal.date)+' and the trend recalculates without it. Your other health days and workouts are unaffected.';confirm='Delete weigh-in'}if(type==='health-workout-remove'){title='Remove this workout?';body='This removes only this app\u2019s copy of the workout. Your Apple Health data and your logged sessions are unaffected.';confirm='Remove workout'}if(type==='health-delete-all'){title='Delete health data?';body='This permanently deletes every check-in, sleep night, heart-rate and HRV reading, step day, weigh-in and body measurement on this device, including the check-in copies on your workouts. Progress photos stay — delete those from Milestones if you want them gone. Your workouts, programs and diet are unaffected. There is no copy anywhere else, so it cannot be undone.';confirm='Delete health data'}if(type==='delete-all'){title='Delete all data?';body='This permanently deletes everything on this device: workout history, the in-progress workout, custom programs, ab presets, diet, fasting, body details, measurements, progress photos, settings and all health data (check-ins, sleep, heart rate, HRV, steps and weigh-ins). There is no account and no copy anywhere else, so it cannot be undone. Back up first if you might ever want it back.';confirm='Delete everything'}if(type==='import'){title='Restore from backup?';body=(modal.summary?modal.summary+' ':'')+'Restoring replaces everything in the app on this device with what is in the backup file: workouts, diet, settings, all of it. If you might want what is here now, back up first.';confirm='Replace my data'}if(type==='program-switch'){const _cur=programById(state.programRun?.programId),_new=programById(modal.pid);title='Switch programs?';body='You are in Week '+runWeek(state.programRun)+(_cur&&_cur.weeks?' of '+_cur.weeks:'')+' of '+(_cur?_cur.name:'your current program')+'. Starting '+(_new?_new.name:'another program')+' ends that run where it stands — it is saved as ended, and every workout in your history stays exactly as logged.';confirm='Switch programs'}if(type==='program-restart'){const _cur=programById(state.programRun?.programId);const _fin=Boolean(_cur&&_cur.weeks&&runWeekRaw(state.programRun)>_cur.weeks);title='Restart this program?';body=_fin?'The weeks are up, so this starts a fresh run from Week 1 with your weights carried forward. The finished run is saved as completed.':'You are in Week '+runWeek(state.programRun)+(_cur&&_cur.weeks?' of '+_cur.weeks:'')+'. Restarting goes back to Week 1 today — the current run is saved as ended, and your workout history is untouched.';confirm='Restart from Week 1'}if(type==='dietplan-restart'){const _ap=activeDietPlan();title='Restart this diet plan?';body='This resets '+(_ap?_ap.plan.name:'the plan')+' to day one today'+(_ap?' (started '+_ap.startDate+')':'')+' and recalculates its targets from your details. Food you have already logged stays logged.';confirm='Restart plan'}if(type==='dietplan-end'){const _ap=activeDietPlan();title='End this diet plan?';body='This ends '+(_ap?_ap.plan.name:'the plan')+' and puts your targets back to the plain calculator. Food you have already logged stays logged, and you can start any plan again later.';confirm='End plan'}if(type==='builder-discard'){title='Discard this program draft?';body='The unsaved program you were building will be thrown away. Saved programs and workout history are unaffected.';confirm='Discard draft'}host.innerHTML=`<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-action="noop"><div class="modal-title-row"><h2>${esc(title)}</h2><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><p>${esc(body)}</p>${type==='delete-all'?`<div class="actions">${button(ic('download')+' Back up first','export','secondary smallbtn')}</div>`:''}<div class="modal-buttons">${button('Cancel','cancel-modal','ghost smallbtn')}${button(confirm,'confirm-modal',['discard','delete','abs-clear','delete-all','delete-custom','fast-delete','abs-preset-delete','abs-remove','heat-remove','health-weight-delete','health-delete-all','health-workout-remove'].includes(type)?'danger smallbtn':'smallbtn')}</div></div></div>`}
 /* ===== v60: getting a file out of the app, on a real iPhone =====
    Real phone, installed PWA: tapping Download did nothing. Root
    cause, in order: (1) the share card's Download button synthetic-clicked
@@ -11904,7 +12252,7 @@ function _doProgramStart(pid){const p=programById(pid);if(!p)return;if(state.dra
 function _doProgramRestart(){if(!state.programRun)return;if(state.draft){showToast('Finish or discard your workout in progress first, then restart the program.');return}const old=state.programRun;if(old.programId==='531'){modal={type:'coach-tm',mode:'restart'};renderModal();return} /* v53: proposals + confirm, never a silent bump */const p=programById(old.programId);const _weeks=p?p.weeks:old.weeks;const _finished=Boolean(_weeks&&runWeekRaw(old)>_weeks); /* v53: finished means the weeks are up, not the first day of the last one */state.programRuns.push({...old,status:_finished?'completed':'ended',endedAt:todayLocal()});const _baseTms=(old.tms&&Object.keys(old.tms).length)?old.tms:(p&&p.id==='531'?estimateTMs():{});const tms=_baseTms;state.programRun={id:uniqueId(),programId:old.programId,weeks:_weeks??null,startDate:todayLocal(),status:'active',createdAt:Date.now(),tms};save();showToast(_finished?'Program restarted — weights carried forward, not reset.':'Program restarted from Week 1 — the old run was saved as ended, not completed.');navigate('programs');}
 function _doDietPlanRestart(){const ap=activeDietPlan();if(!ap)return;nutrition.dietPlan={planId:ap.planId,startDate:todayLocal(),weeks:dietPlanDetail===ap.planId?dietPlanWeeksSel:ap.weeks};const t=dietPlanTargets(ap.plan);if(t)applyDietPlanTargets(ap.plan,t);saveNutrition();dietPlanDetail=null;render();showToast('Diet plan restarted: '+ap.plan.name);}
 function _doDietPlanEnd(){nutrition.dietPlan=null;nutrition.carbTargetG=null;nutrition.fatTargetG=null;saveNutrition();const c=applyCalculatedTargets();if(!c){nutrition.proteinTargetG=null;nutrition.calorieTarget='';nutrition.calcKey='';nutrition.manualTargets=false;saveNutrition()}dietPlanDetail=null;render();showToast(c?'Plan ended — targets are back to the plain calculator.':'Plan ended — set targets by hand or add your details to calculate.');}
-function confirmModal(){const m=modal;modal=null;if(m.type==='program-switch'){_doProgramStart(m.pid);return}if(m.type==='program-restart'){_doProgramRestart();return}if(m.type==='dietplan-restart'){_doDietPlanRestart();return}if(m.type==='dietplan-end'){_doDietPlanEnd();return}if(m.type==='builder-discard'){_builderDiscard();return}if(m.type==='switch'){state.draft=null;save();startWorkout(m.id)}else if(m.type==='discard'){state.draft=null;save();navigate('dashboard')}else if(m.type==='finish'||m.type==='finish-empty')finishNow();else if(m.type==='repeat-last'){state.draft=null;save();repeatLastWorkout()}else if(m.type==='delete-custom'){const _gone=(state.customPrograms||[]).find(p=>p.id===m.id);const _goneDays=new Set((_gone?.days||[]).map(d=>d.id));if(state.programRun&&state.programRun.programId===m.id){state.programRuns.push({...state.programRun,status:'abandoned',reason:'deleted',endedAt:todayLocal()});state.programRun=null}if(state.draft&&(state.draft.programId===m.id||_goneDays.has(state.draft.dayId)))state.draft=null;state.customPrograms=(state.customPrograms||[]).filter(p=>p.id!==m.id);save();programDetail=null;navigate('programs')}else if(m.type==='delete'){if(state.draft&&state.draft.id===historyDetail){showToast('Finish or discard your edit first \u2014 this workout is open for editing.');render()}else{state.sessions=state.sessions.filter(s=>s.id!==historyDetail);historyDetail=null;save();navigate('history')}}else if(m.type==='abs-clear'){clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}else if(m.type==='heat-remove'){removeDraftExercise(m.id);render()}else if(m.type==='abs-remove'){removeAbsExercise(m.id);render()}else if(m.type==='abs-preset-load'){const p=absPresetById(m.id);if(p){const r=applyAbsPreset(p);render();showToast(r.added?('Loaded combo \u201c'+p.name+'\u201d \u2014 '+r.added+' move'+(r.added>1?'s':'')+(r.skipped?', '+r.skipped+' skipped':'')+'.'):'Nothing from that combo could be added to this workout.')}else render()}else if(m.type==='abs-preset-delete'){state.absPresets=absPresets().filter(p=>p.id!==m.id);if(state.defaultAbsPresetId===m.id)state.defaultAbsPresetId=null;save();render();showToast('Preset deleted.')}else if(m.type==='fast-delete'){const f=fastingState();f.history=f.history.filter(h=>h.id!==m.id);saveNutrition();render()}else if(m.type==='swap-logged'){performWorkoutSwap(m.fromId,m.toId,{back:m.back})}else if(m.type==='import'){state=m.data;nutrition=m.nutrition||defaultNutrition();saveNutrition();dietProfile=m.dietProfile||defaultProfile();saveProfile();if(['men','women'].includes(m.standardsSet)){try{localStorage.setItem('forge-proof-standards-v1',m.standardsSet)}catch(e){}}save();historyDetail=null;programDetail=null;expanded=state.draft?state.draft.exercises.find(e=>_workingSets(e).some(t=>!t.done))?.id||state.draft.exercises[0]?.id:null;navigate('dashboard');showToast('Backup imported — '+state.sessions.length+' workout'+(state.sessions.length===1?'':'s')+' restored'+(m.format&&m.format!=='current'?' and converted to the current format':'')+'.')}else if(m.type==='health-weight-delete'){healthDeleteMetric(m.date,'weightLb');healthSyncProfileWeight(m.date);if(healthEditDate===m.date)healthEditDate=null;save();render();showToast('Weigh-in deleted — trend recalculated.')}else if(m.type==='health-delete-all'){state.health=_healthDefault();state.measurements={unit:null,entries:[]};try{localStorage.removeItem('forge-proof-standards-v1')}catch(e){} /* v58: measurements are body data; photos are only in delete-all + their own controls */for(const s of [...(state.sessions||[]),state.draft])_stripHealthSession(s);healthEditDate=null;save();render();showToast('Health data deleted from this device. Workouts and diet are untouched.')}else if(m.type==='delete-all'){/* v46: every key this app has ever written, including the quarantined corrupt copy (a full copy of history) and legacy filter keys. Keys are left absent — the true fresh-install state — rather than re-saved empty. The service-worker cache holds only app files, no user data, so offline keeps working. */Object.keys(localStorage).filter(k=>k.startsWith('forge-')).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});/* every key this app writes, including any future health data */state=defaultState();if(typeof ProofPhotos!=='undefined')ProofPhotos.wipe(); /* v58: IDB photos too; wipe() never save()s, keys stay absent */nutrition=defaultNutrition();dietProfile=defaultProfile();historyDetail=null;programDetail=null;expanded=null;builderDraft=null;builderPickerDay=null;moreOpen=false;navStack=[];navigate('dashboard');showToast('All your data on this device has been deleted.')}else render()}
+function confirmModal(){const m=modal;modal=null;if(m.type==='program-switch'){_doProgramStart(m.pid);return}if(m.type==='program-restart'){_doProgramRestart();return}if(m.type==='dietplan-restart'){_doDietPlanRestart();return}if(m.type==='dietplan-end'){_doDietPlanEnd();return}if(m.type==='builder-discard'){_builderDiscard();return}if(m.type==='switch'){state.draft=null;save();startWorkout(m.id)}else if(m.type==='discard'){state.draft=null;save();navigate('dashboard')}else if(m.type==='finish'||m.type==='finish-empty')finishNow();else if(m.type==='repeat-last'){state.draft=null;save();repeatLastWorkout()}else if(m.type==='delete-custom'){const _gone=(state.customPrograms||[]).find(p=>p.id===m.id);const _goneDays=new Set((_gone?.days||[]).map(d=>d.id));if(state.programRun&&state.programRun.programId===m.id){state.programRuns.push({...state.programRun,status:'abandoned',reason:'deleted',endedAt:todayLocal()});state.programRun=null}if(state.draft&&(state.draft.programId===m.id||_goneDays.has(state.draft.dayId)))state.draft=null;state.customPrograms=(state.customPrograms||[]).filter(p=>p.id!==m.id);save();programDetail=null;navigate('programs')}else if(m.type==='delete'){if(state.draft&&state.draft.id===historyDetail){showToast('Finish or discard your edit first \u2014 this workout is open for editing.');render()}else{state.sessions=state.sessions.filter(s=>s.id!==historyDetail);historyDetail=null;save();navigate('history')}}else if(m.type==='abs-clear'){clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}else if(m.type==='heat-remove'){removeDraftExercise(m.id);render()}else if(m.type==='abs-remove'){removeAbsExercise(m.id);render()}else if(m.type==='abs-preset-load'){const p=absPresetById(m.id);if(p){const r=applyAbsPreset(p);render();showToast(r.added?('Loaded combo \u201c'+p.name+'\u201d \u2014 '+r.added+' move'+(r.added>1?'s':'')+(r.skipped?', '+r.skipped+' skipped':'')+'.'):'Nothing from that combo could be added to this workout.')}else render()}else if(m.type==='abs-preset-delete'){state.absPresets=absPresets().filter(p=>p.id!==m.id);if(state.defaultAbsPresetId===m.id)state.defaultAbsPresetId=null;save();render();showToast('Preset deleted.')}else if(m.type==='fast-delete'){const f=fastingState();f.history=f.history.filter(h=>h.id!==m.id);saveNutrition();render()}else if(m.type==='swap-logged'){performWorkoutSwap(m.fromId,m.toId,{back:m.back})}else if(m.type==='import'){state=m.data;nutrition=m.nutrition||defaultNutrition();saveNutrition();dietProfile=m.dietProfile||defaultProfile();saveProfile();if(['men','women'].includes(m.standardsSet)){try{localStorage.setItem('forge-proof-standards-v1',m.standardsSet)}catch(e){}}save();historyDetail=null;programDetail=null;expanded=state.draft?state.draft.exercises.find(e=>_workingSets(e).some(t=>!t.done))?.id||state.draft.exercises[0]?.id:null;navigate('dashboard');showToast('Backup imported — '+state.sessions.length+' workout'+(state.sessions.length===1?'':'s')+' restored'+(m.format&&m.format!=='current'?' and converted to the current format':'')+'.')}else if(m.type==='health-weight-delete'){healthDeleteMetric(m.date,'weightLb');healthSyncProfileWeight(m.date);if(healthEditDate===m.date)healthEditDate=null;save();render();showToast('Weigh-in deleted — trend recalculated.')}else if(m.type==='health-delete-all'){state.health=_healthDefault();state.measurements={unit:null,entries:[]};try{localStorage.removeItem('forge-proof-standards-v1')}catch(e){} /* v58: measurements are body data; photos are only in delete-all + their own controls */for(const s of [...(state.sessions||[]),state.draft])_stripHealthSession(s);healthEditDate=null;save();render();showToast('Health data deleted from this device. Workouts and diet are untouched.')}else if(m.type==='health-workout-remove'){const hs=healthState();hs.workouts=(hs.workouts||[]).filter(w=>w.id!==m.wid);if(hs.links)for(const k of Object.keys(hs.links))if(hs.links[k]===m.wid)delete hs.links[k];if(hs.detached)hs.detached=hs.detached.filter(p=>p.split('|')[1]!==m.wid);if(hs.links)hs.links=_healthCleanLinks(hs.links,new Set(hs.workouts.map(w=>w.id)));save();render();showToast('Workout removed from this app. Your Apple Health data is untouched.')}else if(m.type==='delete-all'){/* v46: every key this app has ever written, including the quarantined corrupt copy (a full copy of history) and legacy filter keys. Keys are left absent — the true fresh-install state — rather than re-saved empty. The service-worker cache holds only app files, no user data, so offline keeps working. */Object.keys(localStorage).filter(k=>k.startsWith('forge-')).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});/* every key this app writes, including any future health data */state=defaultState();if(typeof ProofPhotos!=='undefined')ProofPhotos.wipe(); /* v58: IDB photos too; wipe() never save()s, keys stay absent */nutrition=defaultNutrition();dietProfile=defaultProfile();historyDetail=null;programDetail=null;expanded=null;builderDraft=null;builderPickerDay=null;moreOpen=false;navStack=[];navigate('dashboard');showToast('All your data on this device has been deleted.')}else render()}
 /* One delegated listener for almost every tap in the app. Routing order
    is deliberate: info sheets and help, the first-use hint gate (which
    may intercept an action once and replay the pending target), prefix
@@ -12426,6 +12774,7 @@ const _V64_DISC_META={
  'Set up the free Apple Health Shortcut — step by step':'The full version, saved as a file on your phone',
  'How importing works':'Paste it in or import the file, overlapping days are safe',
  'Add your watch to the Shortcut — calories and heart rate on every session':'Two more blocks on your Shortcut, then sessions show watch numbers',
+ 'Backfill everything from a full Apple Health export':'One export carries your whole workout history',
  'What it is used for, and backups':'Heads-ups and your own trends, and what a backup holds',
  'The full rules':'Warm-up, reps in reserve, and how the weights go up',
  'Logging tips':'Dumbbells, bodyweight, and filling in from last time',

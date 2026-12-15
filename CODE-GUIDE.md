@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v90. This guide explains the systems, the
+*Written against app version v91. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v90-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v91-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1290,3 +1290,23 @@ end; `_v67Apply()` (a post-render layer and its bug history); the file
 delivery block and §12 together (why real devices matter); and
 `service-worker.js` last, because it is short enough to hold in your head
 and every line earns its place.
+
+**v91 — Apple Health export (export.xml) import.** The Health app's own
+export is the free backfill route: one `export.xml` (about a gigabyte for a
+long history) carries every Workout element and every Record. The parser
+streams the file in 256 KB chunks with a small sliding tail — never a
+whole-file string, never a DOM — in two passes: workouts first, then only
+the heart-rate and active-energy records whose start falls inside a
+workout window or a logged-session window; everything else is counted and
+discarded during the scan. A progress sheet reports bytes read and can
+cancel, and nothing is applied until the whole file parses, so a cancel
+or a truncated file changes nothing. Kept samples fold into the v90
+`hrMin`/`energy` stores with per-window replacement (a re-import is a
+no-op); workout summaries live in `state.health` only, deduped and
+duplicate-collapsed, and matching to sessions is derived on read
+(overlap over the shorter window, 0.6 and ten minutes to qualify,
+global best-first, a near-tie under 0.15 attaches nothing) with manual
+attach/detach overrides stored beside them, marked manual. Unmatched
+workouts are listed on Health only and never create a session. Sample
+stores stay bounded to the newest 92 days as in v90; the workout
+summaries (newest 1,000) carry the older history.
