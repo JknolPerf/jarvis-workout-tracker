@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v87. This guide explains the systems, the
+*Written against app version v88. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -803,6 +803,22 @@ bar clearance) and M25 (rings honesty and density) guard the new
 geometry. No data shapes changed; the v77 backup is a named donor
 in the data audit.
 
+**v88 — every numeric field is a text field.** The v87 caret round converted the set
+fields in the markup and disclosed the rest (diet, health, settings, cardio) as a
+deliberate follow-up; the owner approved converting them too. The census: every
+remaining `type=number` input in index.html (diet profile and targets, quick add and
+the food form, coach budget and bar, training max, rescue minutes, health sleep,
+weight and manual entry, cardio and session duration, the finish-duration sheet) plus
+the measurement value in proof-photos.js is now `type=text` with its `inputmode`
+kept, on the v87 pattern — the inert min/max/step attributes are dropped, because no
+code reads them and every range lives in a v63 spec enforced at commit with an inline
+error. The honest footnote the round surfaced: since v63 a runtime enhancer
+(`_v63Textify`) was already converting these fields in the live DOM, so the caret
+mostly worked; what the markup conversion removes is the race — a field focused
+before the enhancer ran was a true number input for that focus. The textifier stays
+as the safety net. Date inputs stay native: the picker is the feature. Exhibit M41
+now covers a field from each converted area in Chromium and WebKit.
+
 **v87 — fields behave like fields.** Four fixes from the owner, 2026-12-14 evening. The
 swapped-from note and its Swap back button are siblings in a `.swapback-row` flex row
 (the note flexes, the button keeps its own box; text never wraps around a button again).
@@ -996,7 +1012,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v87-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v88-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one

@@ -659,7 +659,7 @@ function measEditHtml(m){
       `<option value="${s.id}" ${s.id===siteId?'selected':''}>${s.label}</option>`).join('')}</select></div>
   <div class="pp-fields">
     <div class="field"><label for="pp-meas-value">Reading (${unit==='in'?'inches':'cm'})</label>
-      <input id="pp-meas-value" type="number" inputmode="decimal" step="0.1" min="0"
+      <input id="pp-meas-value" type="text" inputmode="decimal"
         value="${e ? cmToDisplay(e.cm, unit).toFixed(1) : ''}" placeholder="${unit==='in' ? 'e.g. 33.5' : 'e.g. 85.0'}"></div>
     <div class="field field--wide pp-meas-date"><label for="pp-meas-date">Date</label>
       <input id="pp-meas-date" type="date" max="${_today()}" value="${_esc(e ? e.date : _today())}"></div>
