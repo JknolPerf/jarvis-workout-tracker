@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v91. This guide explains the systems, the
+*Written against app version v92. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v91-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v92-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1310,3 +1310,34 @@ attach/detach overrides stored beside them, marked manual. Unmatched
 workouts are listed on Health only and never create a session. Sample
 stores stay bounded to the newest 92 days as in v90; the workout
 summaries (newest 1,000) carry the older history.
+
+
+**v92 — desktop composition, hover, and device wording.** From 1200px
+up, Home, Diet, Health and Progress flow their sections in a
+two-column grid with dense packing, so the Edit page order and hiding
+still decide what sits where, and Edit mode itself drops back to one
+column; Home's hero and rings pair in a `.home-top` wrapper that is
+`display:contents` below the breakpoint, so phone flow is unchanged.
+Wide pieces with their own internal columns (stat grids, the muscle
+map, chart cards, already-paired rows) span both columns on purpose,
+Settings pairs its groups from 1280px, and Milestones pairs its cards
+under a spanning story card. Every `:hover` rule in the stylesheet —
+the new hover layer and all 31 pre-existing rules — lives behind
+`@media(hover:hover) and (pointer:fine)`, so a tap can never leave a
+hover state stuck on a touch screen; button, card and row controls
+brighten, and plain text actions keep the v84 fade-only rule with no
+fill in any state. Copy that means the device running the app says
+"device", never "phone"; only the genuinely iPhone-specific
+procedures (the Health Shortcut and export steps, "On My iPhone")
+stay specific, and a gate census keeps it that way. Museum exhibits
+M46 (desktop composition) and M47 (hover system) guard the round.
+Three owner reports landed in the same round: sheet action rows
+carry bordered quiet buttons and the close button's border is
+--line, not the divider hairline (M48, scoped to sheets so page
+text actions stay bare); expansion anchoring — the global smooth
+scroll is gone, corrective scrolls are instant, and the exercise
+expand handler corrects by the exact layout delta so the tapped
+card stays where the tap landed (M49); and toast settle — expiry
+is a wall-clock timestamp, so a toast shown before the phone
+locks finishes on return instead of resurrecting, and anything
+queued before the hide is dropped (M50).
