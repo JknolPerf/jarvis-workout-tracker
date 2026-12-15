@@ -2861,7 +2861,7 @@ html[data-theme] .more-sheet button.v72-more-arrange{color:var(--menu-accent)}
    focus-visible; the generic .btn:active scale is off for this
    class, because it shifted the label 3.2px. Guarded by M33. */
 :root{--textact-press:rgba(0,0,0,.45)}
-html[data-theme] .cardhead .btn.ghost:active,html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.ghost:active,html[data-theme] .main>.btn.ghost:focus-visible{background:var(--textact-press);transform:none}@media(hover:hover) and (pointer:fine){html[data-theme] .cardhead .btn.ghost:hover,html[data-theme] .main>.btn.ghost:hover{background:var(--textact-press);transform:none}}
+html[data-theme] .cardhead .btn.ghost:active,html[data-theme] .cardhead .btn.ghost:focus-visible,html[data-theme] .main>.btn.ghost:active,html[data-theme] .main>.btn.ghost:focus-visible{background:var(--textact-press);transform:none}
 /* v84: text actions carry no fill in any state. The v83 pill
    fill is gone from hover and active; feedback is opacity on
    press only, the treatment the sibling text actions already
@@ -2914,7 +2914,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
  body[data-view="dashboard"] .main,body[data-view="diet"] .main,
  body[data-view="health"] .main,body[data-view="progress"] .main{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  column-gap:16px;row-gap:16px;align-items:start;grid-auto-flow:dense}
+  column-gap:16px;row-gap:16px;align-items:stretch;grid-auto-flow:dense}
  body[data-view="dashboard"] .main>*,body[data-view="diet"] .main>*,
  body[data-view="health"] .main>*,body[data-view="progress"] .main>*{
   margin-top:0!important;min-width:0}
@@ -2929,6 +2929,16 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
  .main>.eyebrow,.main>.page-title{margin-bottom:-12px}
  .home-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:16px;align-items:stretch}
+ /* v93: one grid, matched heights (owner, 2026-12-15:
+    paired cards end together, no dead gap under the short
+    one; nested pair grids use the page's own tracks, so
+    column edges line up; content stays top-aligned). M52. */
+ body[data-view="dashboard"] .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* v93: no footer pin inside a stretched card — the gate's
+    card-void rule (no more than 38px of air between a card's
+    stacked children) forbids the gap a pin would open. The
+    matched height is the panel's; content flows naturally
+    from the top. */
  .home-top>.hero,.home-top>.rings-card,.home-top>section{margin:0;height:100%}
  .home-top .hero-actions{max-width:none}
  .metric-cards{gap:16px}
@@ -2939,7 +2949,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
  body[data-view="dashboard"] .coach-rec-top span{text-align:left}
  body[data-view="progress"] .main>section.card:has(.health-chart){grid-column:1/-1}
  .ps-stack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:16px;align-items:start;grid-auto-flow:dense}
+  gap:16px;align-items:stretch;grid-auto-flow:dense}
  .ps-stack>*{margin-top:0!important;min-width:0}
  .ps-stack>:first-child{grid-column:1/-1}
  .finishbar>div{flex:1 1 auto;min-width:0}
@@ -2947,7 +2957,13 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 }
 @media(min-width:1280px){
  .settings-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  column-gap:16px;align-items:start;max-width:none}
+  column-gap:16px;row-gap:var(--sp-6);align-items:stretch;max-width:none}
+ /* v93: a Settings group fills its row through the card
+    inside it — page children are flex columns, groups
+    grow, cards grow last (M52). */
+ .settings-page>*{display:flex;flex-direction:column}
+ .settings-page .set-group{display:flex;flex-direction:column;flex:1 0 auto}
+ .settings-page .set-card{flex:1 0 auto}
 }
 /* Hover: pointer devices only. Controls brighten; text
    actions keep the v84 rule (fade only). All :hover rules
@@ -3003,7 +3019,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v92';
+const APP_VERSION='v93';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -4295,8 +4311,9 @@ function normalizeState(data){
   lastImport:(typeof Switcher!=='undefined'&&Switcher.cleanLastImport)?(Switcher.cleanLastImport(data.lastImport)||undefined):undefined,
   onboarded:data.onboarded===true?true:undefined,
   programSeedOff:data.programSeedOff===true?true:undefined,
-  healthStatsOff:data.healthStatsOff===true?true:undefined}; /* v90: the Show health stats switch — a display preference, not health data, so it lives outside state.health and a without-health backup keeps it */
- return {state:_v71UnknownBudget(state,[...Object.keys(defaultState()),'lastImport','onboarded','programSeedOff','healthStatsOff']),draftDropped:Boolean(data.draft&&!draft)};
+  healthStatsOff:(data.healthStatsMode==='off'||(data.healthStatsMode!=='on'&&data.healthStatsOff===true))?true:undefined,
+  healthStatsMode:(data.healthStatsMode==='on'||data.healthStatsMode==='off')?data.healthStatsMode:((data.healthStatsMode!=='on'&&data.healthStatsOff===true)?'off':undefined)}; /* v93: the Show health stats switch is three-state (auto/on/off) — a display preference, not health data, so it lives outside state.health and a without-health backup keeps it. v92 and older wrote the boolean healthStatsOff; true was an explicit off and migrates to mode 'off', anything else to auto. healthStatsOff is still written, in step with the mode, so either shape stays readable. */
+ return {state:_v71UnknownBudget(state,[...Object.keys(defaultState()),'lastImport','onboarded','programSeedOff','healthStatsOff','healthStatsMode']),draftDropped:Boolean(data.draft&&!draft)};
 }
 function normalizeNutrition(n){
  if(!_isObj(n))return defaultNutrition();
@@ -7281,6 +7298,22 @@ const HEALTH_FEELING_LABELS={great:'Great',normal:'Good',flat:'Tired',rough:'Rou
 const HEALTH_BAND_LABELS={'lt6':'Under 6 h','6-7':'6–7 h','7-8':'7–8 h','8plus':'8+ h'};
 const HEALTH_BAND_SHORT={'lt6':'Under 6','6-7':'6–7','7-8':'7–8','8plus':'8+'};
 function healthState(){if(!_isObj(state.health)||!_isObj(state.health.days))state.health=_healthDefault();return state.health}
+/* v93: the Show health stats switch is three-state. 'auto' (the
+   stored field absent) follows the data — the stat layer reads on
+   when health data exists and off when it does not; 'on' and 'off'
+   are the user's own word and are never overridden by an import.
+   Surfaces keep their own per-surface data gates; healthStatsHidden
+   is only the master gate they already shared, so a manual Off is
+   the one state that hides a surface its data would have shown.
+   Check-ins never count as data: a feeling tapped in the app is an
+   input, and it must not switch the stat layer on by itself. */
+function healthStatsMode(){return state.healthStatsMode==='off'?'off':(state.healthStatsMode==='on'?'on':'auto')}
+function healthStatsHidden(){return healthStatsMode()==='off'}
+function healthHasData(){
+ const h=healthState();
+ for(const d of healthDates()){const day=h.days[d];if(day&&(day.sleepHours!=null||day.restingHR!=null||day.hrv!=null||day.steps!=null||day.weightLb!=null))return true}
+ return Boolean((h.hrMin||[]).length||(h.energy||[]).length||(h.workouts||[]).length);
+}
 function healthDay(date){return healthState().days[date]||null}
 function healthEnsureDay(date){const h=healthState();if(!_isObj(h.days[date]))h.days[date]={};return h.days[date]}
 function healthPruneDay(date){const h=healthState(),d=h.days[date];if(d&&d.src&&!Object.keys(d.src).length)delete d.src;if(d&&!Object.keys(d).length)delete h.days[date]}
@@ -7372,7 +7405,7 @@ function healthContextByDate(){
 }
 function healthHeadsUp(date){
  const d=healthDay(date);if(!d||d.nudgeOff)return null;
- const ss=state.healthStatsOff?null:healthShortSleep(date),rough=d.feeling==='rough',short=Boolean(ss&&ss.short); /* v90: the short-night half is an imported stat, so the Show health stats switch hides it; the rough half is the check-in itself and stays */
+ const ss=healthStatsHidden()?null:healthShortSleep(date),rough=d.feeling==='rough',short=Boolean(ss&&ss.short); /* v90: the short-night half is an imported stat, so the Show health stats switch hides it; the rough half is the check-in itself and stays */
  if(!rough&&!short)return null;
  const bits=[];
  if(rough)bits.push('you checked in Rough');
@@ -7443,25 +7476,61 @@ function healthEnergyInWindow(samples,w0,w1){
  }
  return any?total:null;
 }
-function healthSessionWatchStats(s){
- const w=healthSessionWindow(s);if(!w)return null;
+function _healthStatsInWindow(w0,w1){
+ /* One window, one derivation: the energy samples and heart-rate
+    buckets inside [w0,w1) — Watch-first pro-rating for energy (the
+    healthEnergyInWindow rule), sample-weighted heart rate. Used
+    for the session window (v90) and, since v93, for an attached
+    workout's own window, so the numbers always describe the frame
+    they are shown in. hrSum/hrN ride along so weekly roll-ups can
+    weight by samples instead of averaging averages. */
  const h=healthState();
- const kcal=healthEnergyInWindow(h.energy,w[0],w[1]);
- let hrAvg=null,hrMax=null;const series=[];
+ const kcal=healthEnergyInWindow(h.energy,w0,w1);
+ let hrAvg=null,hrMax=null,hrSum=0,hrN=0;const series=[];
  for(const b of h.hrMin||[]){
-  if(!Array.isArray(b)||b[0]+60000<=w[0]||b[0]>=w[1])continue;
+  if(!Array.isArray(b)||b[0]+60000<=w0||b[0]>=w1)continue;
   series.push({m:b[0],avg:b[1]/b[2],max:b[3],sum:b[1],n:b[2]});
  }
  if(series.length){
-  let sum=0,n=0;hrMax=0;
-  for(const p of series){sum+=p.sum;n+=p.n;if(p.max>hrMax)hrMax=p.max}
-  hrAvg=sum/n;
+  hrMax=0;
+  for(const p of series){hrSum+=p.sum;hrN+=p.n;if(p.max>hrMax)hrMax=p.max}
+  hrAvg=hrSum/hrN;
  }
  if(kcal==null&&hrAvg==null)return null;
  /* Sanity, stated not hidden: past these bounds the numbers are
     shown with a plain note, never silently trusted or dropped. */
  const flagged=(kcal!=null&&kcal>2500)||(hrMax!=null&&hrMax>230)||(hrAvg!=null&&hrAvg>200);
- return {kcal,hrAvg,hrMax,series,minutes:Math.round((w[1]-w[0])/60000),flagged};
+ return {kcal,hrAvg,hrMax,hrSum,hrN,series,minutes:Math.round((w1-w0)/60000),flagged,w0,w1};
+}
+function healthSessionWatchStats(s){
+ const w=healthSessionWindow(s);if(!w)return null;
+ return _healthStatsInWindow(w[0],w[1]);
+}
+function healthCardStats(s,matches){
+ /* What the watch card shows for a session — and the one
+    derivation the History line, the Home line and the Training
+    effort block read too, so every surface agrees. v93 (the
+    owner's screenshot: his session ran 5:08–6:58 PM, the workout
+    he attached ran 5:51–7:01 PM, and the card framed the
+    session): when a watch workout is attached, the stats follow
+    the WORKOUT's window, and the workout's own active calories
+    win when the export carried them. No workout attached — or
+    an attached workout whose window holds nothing and carries
+    no calories — the v90 session-window derivation stands,
+    untouched. Detaching reverts to it, because the frame is
+    derived on read, never stored. */
+ const match=(matches||healthWorkoutMatches())[s.id]||null;
+ if(match){
+  let st=_healthStatsInWindow(match.w.start,match.w.end);
+  if(st||match.w.kcal!=null){
+   if(!st)st={kcal:null,hrAvg:null,hrMax:null,hrSum:0,hrN:0,series:[],minutes:Math.round((match.w.end-match.w.start)/60000),flagged:false,w0:match.w.start,w1:match.w.end};
+   if(match.w.kcal!=null)st.kcal=match.w.kcal;
+   st.flagged=Boolean(st.flagged)||(st.kcal!=null&&st.kcal>2500);
+   return {st,match,workoutWindow:true};
+  }
+ }
+ const st=healthSessionWatchStats(s);
+ return st?{st,match,workoutWindow:false}:null;
 }
 function healthWatchChartHtml(st){
  const pts=st.series;if(pts.length<2)return '';
@@ -7469,7 +7538,7 @@ function healthWatchChartHtml(st){
  const vals=pts.map(p=>p.avg);
  let lo=Math.min(...vals),hi=Math.max(...vals);
  const pad=Math.max(4,(hi-lo)*0.2);lo-=pad;hi+=pad; /* padded, never a zero baseline */
- const t0=pts[0].m,t1=pts[pts.length-1].m;
+ const t0=st.w0!=null?st.w0:pts[0].m,t1=st.w1!=null?st.w1:pts[pts.length-1].m; /* v93: the frame states the window the stats were derived in — the workout's own times when one is attached, the session's corrected edges otherwise — never just the data's extent */
  const X=m=>padX+(t1===t0?0.5:(m-t0)/(t1-t0))*(W-padX-10);
  const Y=v=>padY+(1-(v-lo)/(hi-lo))*(H-padY-24);
  let d='',pen=false,prev=null;
@@ -7483,17 +7552,14 @@ function healthWatchChartHtml(st){
  return `<div class="health-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Heart rate during this session, averaging ${Math.round(st.hrAvg)} beats per minute">${grid}<path d="${d.trim()}" fill="none" stroke="var(--pink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><text x="${padX}" y="${H-4}" font-size="12" fill="var(--muted)">${esc(fT(t0))}</text><text x="${W-10}" y="${H-4}" text-anchor="end" font-size="12" fill="var(--muted)">${esc(fT(t1))}</text></svg></div>`;
 }
 function healthWatchCardHtml(s){
- if(state.healthStatsOff)return '';
- const match=(healthWorkoutMatches()[s.id])||null;
- let st=healthSessionWatchStats(s);
- if(!st&&match&&match.w.kcal!=null)st={kcal:match.w.kcal,hrAvg:null,hrMax:null,series:[],minutes:Math.round((match.w.end-match.w.start)/60000),flagged:false};
- if(!st)return '';
+ if(healthStatsHidden())return '';
+ const cs=healthCardStats(s);if(!cs)return '';
+ const st=cs.st,match=cs.match;
  const tiles=[];
- if(st.kcal!=null)tiles.push(statTile('Active calories',Math.round(st.kcal).toLocaleString(),'During this session'));
- if(st.hrAvg!=null)tiles.push(statTile('Average heart rate',Math.round(st.hrAvg)+' bpm','Across the session'));
+ if(st.kcal!=null)tiles.push(statTile('Active calories',Math.round(st.kcal).toLocaleString(),cs.workoutWindow?'During this workout':'During this session'));
+ if(st.hrAvg!=null)tiles.push(statTile('Average heart rate',Math.round(st.hrAvg)+' bpm',cs.workoutWindow?'Across the workout':'Across the session'));
  if(st.hrMax!=null)tiles.push(statTile('Highest heart rate',Math.round(st.hrMax)+' bpm','Highest reading'));
- tiles.push(statTile('Session time',st.minutes+' min','Start to finish'));
- return `<section class="card watch-card" style="margin-top:16px"><div class="cardhead"><h3>${ic('watch')} Apple Watch</h3></div>
+ tiles.push(cs.workoutWindow?statTile('Watch time',st.minutes+' min','Start to finish'):statTile('Session time',st.minutes+' min','Start to finish')); return `<section class="card watch-card" style="margin-top:16px"><div class="cardhead"><h3>${ic('watch')} Apple Watch</h3></div>
  <div class="statrow" style="margin-top:12px">${tiles.join('')}</div>
  ${healthWatchChartHtml(st)}
  ${match?`<p class="hint" style="margin-top:10px">${esc(healthWorkoutTypeLabel(match.w.type))}<br>${esc(fmtDate(healthLocalKey(match.w.start)))}, ${esc(new Date(match.w.start).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))} to ${esc(new Date(match.w.end).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))}<br>${match.manual?'Attached by you':'Matched by time'} — from your Apple Health export.</p><div class="quiet-row"><button class="btn quiet" data-action="health-wdetach" data-sid="${esc(s.id)}" data-wid="${match.w.id}">Not this workout — detach</button></div>`:`<p class="hint" style="margin-top:10px">Counted from the heart rate and active energy samples in your health import, between this session's start and finish. Calories are all the active energy in that window — warm-up and walking between stations included.</p>`}
@@ -7611,7 +7677,7 @@ function healthWorkoutMatches(){
  return map;
 }
 function healthWatchFallbackHtml(s){
- if(state.healthStatsOff)return '';
+ if(healthStatsHidden())return '';
  const hs=healthState();if(!(hs.workouts||[]).length)return '';
  if(healthSessionWatchStats(s))return '';
  const matches=healthWorkoutMatches();if(matches[s.id])return '';
@@ -7624,7 +7690,7 @@ function healthWatchFallbackHtml(s){
 }
 let healthWorkoutsShowAll=false;
 function healthWorkoutsHtml(){
- if(state.healthStatsOff)return '';
+ if(healthStatsHidden())return '';
  const hs=healthState(),ws=[...(hs.workouts||[])].sort((a,b)=>b.start-a.start);
  if(!ws.length)return '';
  const matches=healthWorkoutMatches(),matchedIds=new Set(Object.values(matches).map(m=>m.w.id));
@@ -8528,6 +8594,27 @@ function healthHeadsUpHtml(date,opts={}){
  }
  return `<div class="health-headsup">${ic('info')}<div class="hh-main"><span>${esc(text)}</span><div class="hh-act">${trim}<button class="dismiss-text" data-action="health-nudge-off" data-date="${esc(date)}">Got it</button></div></div></div>`;
 }
+function healthHomeWatchLineHtml(){
+ /* v93 P5: the most recent covered session's effort, one line in
+    the morning glance. Only within the last two days — older
+    than that it is history, and History carries the same numbers
+    on its rows. */
+ if(healthStatsHidden())return '';
+ const t=todayLocal();let best=null;
+ for(const s of state.sessions||[]){
+  const diff=Math.round((dateObj(t)-dateObj(s.date))/86400000);
+  if(diff<0||diff>2)continue;
+  const cs=healthCardStats(s);if(!cs)continue;
+  if(!best||s.date>best.s.date||(s.date===best.s.date&&(s.finishedAt||0)>(best.s.finishedAt||0)))best={s,st:cs.st,diff};
+ }
+ if(!best)return '';
+ const parts=[];
+ if(best.st.kcal!=null)parts.push(Math.round(best.st.kcal).toLocaleString()+' active calories');
+ if(best.st.hrAvg!=null)parts.push('average heart rate '+Math.round(best.st.hrAvg)+' bpm');
+ if(!parts.length)return '';
+ const when=best.diff===0?'Today’s session':best.diff===1?'Yesterday’s session':dateObj(best.s.date).toLocaleDateString(undefined,{weekday:'long'})+'’s session';
+ return `<p class="hint hwatch-line" style="margin-top:10px">${when}: ${parts.join(', ')}.</p>`;
+}
 function healthHomeCardHtml(){
  const t=todayLocal(),w=healthWeightTrend(),sw=healthSleepWeek(),st=healthStepsWeek(),sleep=healthLatest('sleepHours');
  const stats=[];const gone=[]; /* v78: sleep and steps render as metric cards under the rings, not as strip tiles */
@@ -8559,11 +8646,12 @@ function healthHomeCardHtml(){
     dd!=null&&Math.abs(dd)>=250?(dd>0?'▲ '+dd.toLocaleString()+' more':'▼ '+Math.abs(dd).toLocaleString()+' less'):'No steps for today yet'));
   }
  }
+ const watchLine=healthHomeWatchLineHtml();
  return `<section class="card health-card"><div class="cardhead"><h3>${ic('heart')} Health today</h3><button class="btn ghost smallbtn" data-action="nav-health">Open Health ${ic('chevright')}</button></div>
- ${healthCheckInHtml(t,{tiles:!state.healthStatsOff&&(stats.length>0||gone.length>0)})}
- ${state.healthStatsOff?'':healthHeadsUpHtml(t)}
- ${!state.healthStatsOff&&stats.length?`<div class="health-strip" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.join('')}</div>`
- :state.healthStatsOff?'':`<p class="hint" style="margin-top:12px">One tap is enough. Bodyweight and Apple Health can come later — it all stays on this device.</p>`}
+ ${healthCheckInHtml(t,{tiles:!healthStatsHidden()&&(stats.length>0||gone.length>0)})}
+ ${healthStatsHidden()?'':healthHeadsUpHtml(t)}${watchLine}
+ ${!healthStatsHidden()&&stats.length?`<div class="health-strip" style="grid-template-columns:repeat(${stats.length},minmax(0,1fr))">${stats.join('')}</div>`
+ :healthStatsHidden()||watchLine?'':`<p class="hint" style="margin-top:12px">One tap is enough. Bodyweight and Apple Health can come later — it all stays on this device.</p>`}
  </section>`;
 }
 function healthWorkoutHtml(s){
@@ -8603,7 +8691,7 @@ function healthBaselineText(b,fmtDiff,unitLabel){
  return fmtDate(b.latest.date)+'. Your usual is '+fmtDiff(b.median)+unitLabel+' ('+rel+')';
 }
 function healthVitalsHtml(){
- if(state.healthStatsOff)return ''; /* v90: vitals are stats — the Show health stats switch hides the whole section */
+ if(healthStatsHidden())return ''; /* v90: vitals are stats — the Show health stats switch hides the whole section */
  const sleep=healthLatest('sleepHours'),sw=healthSleepWeek(),st=healthStepsWeek();
  const rhr=healthBaseline('restingHR',7),hrv=healthBaseline('hrv',10);
  const EMPTY='<span class="hv-empty">No data yet</span>';
@@ -8633,7 +8721,7 @@ function healthWeightCardHtml(){
  const profileLb=profileWeightLb();
  const rows=[...w.entries].reverse().slice(0,8).map(e=>`<div class="health-row"><div class="hr-date">${esc(fmtDate(e.date))}<small>${e.src==='manual'?'Entered by hand':'Imported'}, trend ${esc(healthFmtWeight(e.trend))}</small></div><div class="hr-val">${esc(healthFmtWeight(e.lb))}</div><div class="hr-act"><button class="btn ghost smallbtn" data-action="health-weight-edit" data-date="${esc(e.date)}" aria-label="Edit weigh-in on ${esc(fmtDate(e.date))}">${ic('edit')}</button><button class="btn ghost smallbtn" data-action="health-weight-delete" data-date="${esc(e.date)}" aria-label="Delete weigh-in on ${esc(fmtDate(e.date))}">${ic('trash')}</button></div></div>`).join('');
  return `<section class="card health-card"><div class="cardhead"><h3>${ic('scale')} Bodyweight</h3></div>
- ${w.entries.length&&!state.healthStatsOff?`<div class="health-strip" style="margin-top:12px"><div class="hstat"><span>Trend</span><strong>${esc(healthFmtWeight(w.trendLb))}</strong><small>Smoothed daily</small></div><div class="hstat"><span>Latest</span><strong>${esc(healthFmtWeight(w.latest.lb))}</strong><small>${esc(fmtDate(w.latest.date))}</small></div><div class="hstat"><span>Per week</span><strong>${w.rateLbWeek!=null?esc(healthRateText(w).replace(' a week','')):'<span class="stat-empty">Not yet</span>'}</strong><small>${w.rateLbWeek!=null?(healthRateText(w)==='Holding steady'?'Trend is flat':'Trend'):'Needs 2+ weeks'}</small></div></div>
+ ${w.entries.length&&!healthStatsHidden()?`<div class="health-strip" style="margin-top:12px"><div class="hstat"><span>Trend</span><strong>${esc(healthFmtWeight(w.trendLb))}</strong><small>Smoothed daily</small></div><div class="hstat"><span>Latest</span><strong>${esc(healthFmtWeight(w.latest.lb))}</strong><small>${esc(fmtDate(w.latest.date))}</small></div><div class="hstat"><span>Per week</span><strong>${w.rateLbWeek!=null?esc(healthRateText(w).replace(' a week','')):'<span class="stat-empty">Not yet</span>'}</strong><small>${w.rateLbWeek!=null?(healthRateText(w)==='Holding steady'?'Trend is flat':'Trend'):'Needs 2+ weeks'}</small></div></div>
  <p class="hint" style="margin-top:10px">Judge the line, not this morning.</p>${healthWeightChart(w)}`
  :w.entries.length?'':`<p class="sub">A few mornings a week is enough — the trend matters, not any one day.</p><details class="info-more"><summary>Why weigh in</summary><p>The trend underneath the daily noise is the single most useful number for building muscle or losing fat. Your latest entry also keeps your Diet details up to date.</p></details>`}
  <div class="health-form health-form-2">
@@ -8641,7 +8729,7 @@ function healthWeightCardHtml(){
   <div class="field"><label for="h-weight-value">Weight (${esc(unit())})</label><input id="h-weight-value" type="text" inputmode="decimal" value="${editing?esc(fromLb(editing.lb)):''}" placeholder="${unit()==='kg'?'e.g. 79.5':'e.g. 175.5'}"></div>
  </div>
  <div class="actions actions--stack-sm"><button class="btn smallbtn" data-action="health-weight-save">${editing?'Save changes':'Log weigh-in'}</button>${editing?`<button class="btn ghost smallbtn" data-action="health-weight-cancel">Cancel</button>`:''}${!w.entries.length&&profileLb?`<button class="btn secondary smallbtn" data-action="health-weight-profile" aria-label="Use my Diet weight (${esc(healthFmtWeight(profileLb))}) for today">Use Diet weight (${esc(healthFmtWeight(profileLb))})</button>`:''}</div>
- ${rows&&!state.healthStatsOff?`<div class="health-label">Recent weigh-ins</div><div class="health-rows">${rows}</div>${w.entries.length>8?`<p class="hint" style="margin-top:8px">${w.entries.length} weigh-ins in total — the chart shows the last 60.</p>`:''}`:''}
+ ${rows&&!healthStatsHidden()?`<div class="health-label">Recent weigh-ins</div><div class="health-rows">${rows}</div>${w.entries.length>8?`<p class="hint" style="margin-top:8px">${w.entries.length} weigh-ins in total — the chart shows the last 60.</p>`:''}`:''}
  </section>`;
 }
 function healthManualCardHtml(){
@@ -8905,7 +8993,7 @@ function healthImportCardHtml(){
  return `<section class="card health-card"><div class="cardhead"><h3>${ic('upload')} Apple Health</h3><span class="tag gray">${at?'IMPORTED':'LOCAL'}</span></div>
  <p class="sub">Sleep, heart rate, HRV, steps and weight, from a free Shortcut. Nothing is uploaded.${at?' Last import '+esc(fmtDate(healthLocalKey(at)))+'.':''}</p><details class="info-more"><summary>How importing works</summary><p>Paste it straight in, or import the file if you prefer one. Re-importing overlapping days is always safe, and anything you entered by hand wins.</p></details>
  <div class="actions"><button class="btn smallbtn" data-action="health-paste-open">Paste health data</button><button class="btn secondary smallbtn" data-action="health-import">Import health file</button></div>
- ${state.healthStatsOff?'':healthGuidesHtml()}
+ ${healthStatsHidden()?'':healthGuidesHtml()}
  </section>`;
 }
 function healthPrivacyCardHtml(){
@@ -8932,16 +9020,79 @@ function renderHealth(){
  ${healthManualCardHtml()}
  ${healthPrivacyCardHtml()}`;
 }
+/* v93 P1 + P4: the weekly roll-up of watch-covered training,
+   inside Body & recovery. Descriptive totals only — sessions,
+   minutes, calories and a sample-weighted average heart rate,
+   all from the same derivation the session card uses. Never a
+   load, a score or an estimate: a session the watch did not
+   cover is counted as not covered, never filled in. The block
+   exists only once at least two sessions in the last 28 days
+   carry watch stats — one session is an anecdote, not a week.
+   The headline tiles describe the last 7 days, or the last 28
+   when the last 7 hold no covered session, and say which. */
+function healthEffortData(){
+ const matches=healthWorkoutMatches(),t=todayLocal();
+ const dayDiff=s=>Math.round((dateObj(t)-dateObj(s.date))/86400000);
+ const covered=[];
+ for(const s of state.sessions||[]){
+  const cs=healthCardStats(s,matches);
+  if(cs)covered.push({s,st:cs.st,diff:dayDiff(s)});
+ }
+ const recent=covered.filter(x=>x.diff>=0&&x.diff<28);
+ if(recent.length<2)return null;
+ let span=covered.filter(x=>x.diff>=0&&x.diff<7),spanDays=7;
+ if(!span.length){span=recent;spanDays=28}
+ const spanAll=(state.sessions||[]).filter(s=>{const d=dayDiff(s);return d>=0&&d<spanDays}).length;
+ let kcalTotal=0,kcalN=0,minTotal=0,hrSum=0,hrN=0;
+ for(const x of span){
+  if(x.st.kcal!=null){kcalTotal+=x.st.kcal;kcalN++}
+  minTotal+=x.st.minutes;
+  if(x.st.hrN){hrSum+=x.st.hrSum;hrN+=x.st.hrN}
+ }
+ const weekKcal=[0,0,0,0];
+ for(const x of recent){if(x.st.kcal!=null)weekKcal[Math.floor(x.diff/7)]+=x.st.kcal}
+ let biggest=null,hardest=null;
+ for(const x of recent){
+  if(x.st.kcal!=null&&(!biggest||x.st.kcal>biggest.st.kcal))biggest=x;
+  if(x.st.hrAvg!=null&&(!hardest||x.st.hrAvg>hardest.st.hrAvg))hardest=x;
+ }
+ return {span,spanDays,spanAll,kcalTotal,kcalN,minTotal,hrAvg:hrN?hrSum/hrN:null,weekKcal,anyKcal:recent.some(x=>x.st.kcal!=null),biggest,hardest};
+}
+function healthEffortHtml(){
+ if(healthStatsHidden())return '';
+ const d=healthEffortData();if(!d)return '';
+ const tiles=[statTile('Sessions',d.span.length+' of '+d.spanAll,'With watch data, last '+d.spanDays+' days')];
+ if(d.kcalN)tiles.push(statTile('Active calories',Math.round(d.kcalTotal).toLocaleString(),'About '+Math.round(d.kcalTotal/d.kcalN).toLocaleString()+' a session'));
+ tiles.push(statTile('Watch time',d.minTotal.toLocaleString()+' min','Across those sessions'));
+ if(d.hrAvg!=null)tiles.push(statTile('Average heart rate',Math.round(d.hrAvg)+' bpm','Across those sessions'));
+ const maxK=Math.max(...d.weekKcal,1);
+ const bars=[3,2,1,0].map(wi=>{const v=d.weekKcal[wi];return `<span class="mini-bar" style="height:${v?Math.max(8,Math.round(v/maxK*100)):0}%;background:var(--pink)"></span>`}).join('');
+ const labels=[3,2,1,0].map(wi=>`<span>${esc(dateObj(_shiftKey(todayLocal(),-(wi*7+6))).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span>`).join('');
+ const rec=(x,label,value)=>`<button class="swap-row" data-action="health-effort-open-${esc(x.s.id)}"><span style="flex:1"><b>${label}</b><span>${value}</span></span><span class="row-chev">${ic('chevright')}</span></button>`;
+ const recBig=d.biggest?rec(d.biggest,'Biggest session',Math.round(d.biggest.st.kcal).toLocaleString()+' active calories, '+esc(d.biggest.s.dayName||dayName(d.biggest.s.dayId))+', '+esc(fmtDate(d.biggest.s.date))):'';
+ const recHard=d.hardest?rec(d.hardest,'Highest average heart rate',Math.round(d.hardest.st.hrAvg)+' bpm, '+esc(d.hardest.s.dayName||dayName(d.hardest.s.dayId))+', '+esc(fmtDate(d.hardest.s.date))):'';
+ return `<div style="margin-top:18px;border-top:1px solid var(--line);padding-top:6px"><div class="health-label">Training effort</div><div class="statrow" style="margin-top:10px">${tiles.join('')}</div>${d.anyKcal?`<div class="progress-chart"><div class="progress-chart-label">Active calories — last 4 weeks</div><div class="mini-bars" aria-hidden="true">${bars}</div><div class="mini-axis" aria-hidden="true">${labels}</div></div>`:''}<p class="hint" style="margin-top:10px">Counted from your Apple Health import, over the sessions your watch covered. Sessions without watch data are never estimated.</p>${recBig}${recHard}</div>`;
+}
 function healthProgressCardHtml(){
- if(state.healthStatsOff)return ''; /* v90: same switch, same rule */
+ if(healthStatsHidden())return ''; /* v90: same switch, same rule */
  const w=healthWeightTrend(),sw=healthSleepWeek(),st=healthStepsWeek();
- if(!w.entries.length&&!sw&&st.avg==null&&st.today==null)return '';
+ /* v93: the recovery chart set is complete — resting heart rate
+    and HRV beside sleep and steps, each chart appearing only
+    when its own data does (the metricBarsHtml threshold) — and
+    the Training effort block sits at the foot. The card now
+    also renders when only a chart or the effort block has
+    something to say; the tiles row renders only when a tile
+    exists, so no state leaves an empty row behind. */
+ const charts=healthProgressChartHtml('sleepHours','var(--sky)','Sleep — last 7 days')+healthProgressChartHtml('steps','var(--violet)','Steps — last 7 days')+healthProgressChartHtml('restingHR','var(--pink)','Resting heart rate — last 7 days')+healthProgressChartHtml('hrv','var(--mint)','HRV — last 7 days');
+ const effort=healthEffortHtml();
+ const hasTiles=Boolean(w.trendLb||sw||st.avg!=null);
+ if(!hasTiles&&!w.entries.length&&!charts&&!effort)return '';
  return `<section class="card health-card"><div class="cardhead"><h3>${ic('heart')} Body &amp; recovery</h3><button class="btn ghost smallbtn" data-action="nav-health">Open Health ${ic('chevright')}</button></div>
- <div class="statrow" style="margin-top:12px">
+ ${hasTiles?`<div class="statrow" style="margin-top:12px">
  ${w.trendLb?statTile('Weight',healthFmtWeight(w.trendLb),w.rateLbWeek!=null?'Trend\n'+healthRateText(w):'Trend'):''}
  ${sw?statTile('Sleep',healthFmtHours(sw.avg),'A night, last 7 days'):''}
  ${st.avg!=null?statTile('Steps',st.avg.toLocaleString(),'A day, last '+st.n+' days'):''}
- </div>${healthWeightChart(w)}${healthProgressChartHtml('sleepHours','var(--sky)','Sleep — last 7 days')}${healthProgressChartHtml('steps','var(--violet)','Steps — last 7 days')}</section>`;
+ </div>`:''}${healthWeightChart(w)}${charts}${effort}</section>`;
 }
 function healthProgressChartHtml(key,color,label){
  const bars=metricBarsHtml(key,color);
@@ -8971,7 +9122,12 @@ function healthInputDate(id){
 }
 function healthAction(action,target){
  const date=(target&&target.dataset&&target.dataset.date)||todayLocal();
- if(action==='health-stats-on'||action==='health-stats-off'){if(action==='health-stats-off')state.healthStatsOff=true;else delete state.healthStatsOff;save();render();return true}
+ if(action==='health-stats-auto'||action==='health-stats-on'||action==='health-stats-off'){
+  if(action==='health-stats-off'){state.healthStatsMode='off';state.healthStatsOff=true}
+  else if(action==='health-stats-on'){state.healthStatsMode='on';delete state.healthStatsOff}
+  else{delete state.healthStatsMode;delete state.healthStatsOff}
+  save();render();return true}
+ if(action.startsWith('health-effort-open-')){const sid=action.slice(19);if((state.sessions||[]).some(x=>x.id===sid)){view='history';historyDetail=sid;moreOpen=false;render();window.scrollTo(0,0)}return true}
  if(action==='health-xml-cancel'){if(_xmlCancel)_xmlCancel.hit=true;return true}
  if(action==='health-wmore'){healthWorkoutsShowAll=!healthWorkoutsShowAll;render();return true}
  if(action==='health-wdetach'){const sid=target&&target.dataset?target.dataset.sid:'',wid=target&&target.dataset?target.dataset.wid:'';const hs=healthState();if(hs.links&&hs.links[sid]===wid)delete hs.links[sid];const det=hs.detached||(hs.detached=[]);const key=sid+'|'+wid;if(sid&&wid&&!det.includes(key))det.push(key);save();render();showToast('Detached. That workout will not attach itself to this session again.');return true}
@@ -9113,13 +9269,26 @@ document.addEventListener('change',e=>{
  else if(t.id==='h-sleep-date'&&_isRealDate(t.value)&&t.value<=todayLocal()&&modal&&modal.type==='health-sleep'){
   modal={type:'health-sleep',date:t.value};renderModal()}
 });
+function healthStatsSwitchHtml(){
+ /* v93: the switch is a three-way segmented control, because the
+    setting now has three honest states. The line under it names
+    the current situation in plain words — the position alone
+    cannot say "off because there is nothing yet" apart from
+    "off because you said so", and the difference matters. */
+ const mode=healthStatsMode(),has=healthHasData();
+ const status=mode==='off'?'You turned this off — imports still land, the numbers just stay hidden.'
+  :mode==='on'?(has?'On.':'On — nothing logged yet, so there is nothing to show.')
+  :(has?'On because you have health data.':'Off — no health data yet. It turns on by itself when data arrives.');
+ const seg=(m,label)=>`<button type="button" class="${mode===m?'selected':''}" data-action="health-stats-${m}" aria-pressed="${mode===m}">${label}</button>`;
+ return `<div style="padding:12px 0 4px">${setLabel('Show health stats','Sleep, steps, weight, heart rate and watch numbers on Home, Health, Progress and your session pages. Auto follows your data — on when there is some, off when there is none. Hiding numbers never deletes anything, and imports keep working.')}<div class="segmented" role="group" aria-label="Show health stats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%;margin-top:10px">${seg('auto','Auto')}${seg('on','On')}${seg('off','Off')}</div><span class="set-desc" style="margin-top:8px">${status}</span></div>`;
+}
 function healthSettingsHtml(){
  const n=healthDates().length,at=healthState().lastImportAt;
  const detail=n?n+' day'+(n===1?'':'s')+' logged'+(at?', last import '+fmtDate(healthLocalKey(at)):'')
   :'Nothing logged yet — the check-in on Home is the whole commitment.';
  return setGroup('Health',
   `<button type="button" class="set-navrow" data-action="nav-health">${setLabel('Check-ins, weight and Apple Health',detail)}<span class="chev" aria-hidden="true">${ic('chevright')}</span></button>`
-  +switchRow('Show health stats','Sleep, steps, weight, heart rate and watch numbers on Home, Health, Progress and your session pages. Off only hides them — imports keep working and nothing is deleted.',!state.healthStatsOff,'health-stats-on','health-stats-off')
+  +healthStatsSwitchHtml()
   +((n||(healthState().hrMin||[]).length||(healthState().energy||[]).length||((state.measurements||{}).entries||[]).length)
     ?`<div class="set-block"><div class="quiet-row" style="margin-top:0"><button class="btn quiet quiet-danger" data-action="health-delete-all">Delete health data</button></div></div>`:''),
   'Stored only on this device and never sent anywhere.');
@@ -10017,7 +10186,7 @@ function metricBarsHtml(key,color){
  return `<div class="mini-bars" aria-hidden="true">${bars}</div><div class="mini-axis" aria-hidden="true">${labels}</div>`;
 }
 function metricCardsHtml(){
- if(state.healthStatsOff)return ''; /* v90: same switch, same rule */
+ if(healthStatsHidden())return ''; /* v90: same switch, same rule */
  const st=healthStepsWeek(),sleep=healthLatest('sleepHours');
  const srcLine=s=>{const w=healthSourceWord(s);return w.charAt(0).toUpperCase()+w.slice(1)};
  const cards=[];
@@ -10048,8 +10217,23 @@ function renderWorkout(){const s=state.draft;if(!s)return renderPlan();const day
 function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder"${_phWait(e.images&&e.images[0],'thumb',esc(e.name)+' demonstration')}>${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">PAIR ${_pair[0].id===item.id?'A':'B'}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${_pair&&expanded!==item.id?'':e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img ${_phSrc(img)} alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} Photos coming soon — use the form cue${e.video?' and the form video':''} in this card.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}<span class="muted small ex-rest-note">${esc(item.rest)} rest</span><button class="btn ghost smallbtn" data-action="swap-${esc(item.id)}">${ic('repeat')} Swap exercise</button>${item.abs?`<button class="btn ghost smallbtn" data-action="abs-remove-${esc(item.id)}">${ic('x')} Remove</button>`:item.added===true?`<button class="btn ghost smallbtn" data-action="heat-remove-${esc(item.id)}">${ic('x')} Remove</button>`:''}${lastForExercise(item.id,s.id)?`<button class="btn ghost smallbtn" data-action="fill-prev-${esc(item.id)}">Fill from last time</button>`:''}</div>${record.swappedFrom?`<div class="swapback-row"><p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers.</p><button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></div>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are targets — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure.</p></details></div>`:''}</article>`}
 let _foodUndo=null; /* v59 QA BUG-27: one stray tap is undoable */
 let _historyLimit=40; /* v59 QA BUG-34: 540 sessions rendered every row (~1s). Recent first, more on tap. */
-function renderHistory(){const items=sortedSessions();if(historyDetail){const s=state.sessions.find(x=>x.id===historyDetail);if(s)return renderHistoryDetail(s);historyDetail=null}return `<div class="eyebrow">TRAINING LOG</div><h1 class="page-title" style="margin-top:7px">Your history.</h1><p class="sub">Every finished session, every set. Select a workout to review or edit it.</p><div class="history-list" style="margin-top:24px">${items.length?items.slice(0,_historyLimit).map(s=>{const d=dateObj(s.date);return `<div class="history-row" data-action="history-${esc(s.id)}"><div class="date-bubble"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div><div class="history-main"><h3>${esc(s.dayName||dayName(s.dayId))} <span class="muted small">on ${esc(d.toLocaleDateString(undefined,{weekday:'long'}))}</span></h3><p>${allCompletedSets(s)} sets${saneDurationMin(s)!=null?' in '+saneDurationMin(s)+' min':', duration not recorded'}, ${num(s.cardioMin)} min cardio</p></div><button class="btn ghost smallbtn history-chev" data-action="history-${esc(s.id)}" aria-label="Details for ${esc(s.dayName||dayName(s.dayId))}">${ic('chevright')}</button></div>`}).join(''):`<div class="empty"><div class="empty-icon">${ic('clock')}</div><h3>No workouts logged yet</h3><p>Finish a session to start building your history and charts.</p>${button('Choose a workout','nav-plan')}</div>`}</div>${items.length>_historyLimit?`<div class="actions" style="margin-top:16px"><button class="btn secondary" data-action="history-more">Show more — ${items.length-_historyLimit} older sessions</button></div><p class="hint" style="margin-top:8px">Showing the ${_historyLimit} most recent of ${items.length}.</p>`:''}`}
-function renderHistoryDetail(s){return `<button class="btn ghost smallbtn" data-action="history-back">${ic('chevleft')} All sessions</button><div class="eyebrow" style="margin-top:24px">${fmtLong(s.date)}</div><h1 style="margin-top:7px">${esc(s.dayName||dayName(s.dayId))}</h1><div class="statrow statrow--3" style="margin-top:16px">${statTile('Sets',allCompletedSets(s),'Completed')}${statTile('Session',saneDurationMin(s)!=null?saneDurationMin(s)+' min':'—',saneDurationMin(s)!=null?'Duration':'Not recorded')}${statTile('Cardio',num(s.cardioMin)+' min','Logged')}</div>${healthWatchCardHtml(s)}${healthWatchFallbackHtml(s)}${_finishSummaryHtml(s)}<div class="actions">${button('See your progress','nav-progress','secondary smallbtn')}${sortedSessions()[0]&&sortedSessions()[0].id===s.id?button('Share workout','pstory-card-latest','secondary smallbtn'):''}${button('Edit workout','edit-history','secondary smallbtn')}</div><div class="quiet-row">${button('Delete workout','delete-history','quiet quiet-danger')}</div><div class="card">${s.exercises.map(x=>{const e=exFor(x.id);return `<div class="mini-row" style="align-items:flex-start">${imgFor(e)?`<img src="${imgFor(e)}" style="width:72px;height:64px;object-fit:cover;border-radius:8px" alt="" decoding="async">`:`<div${_phWait(e.images&&e.images[0],'','','width:72px;height:64px;object-fit:cover;border-radius:8px')} style="width:72px;height:64px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;justify-content:center">${ic('camera')}</div>`}<div class="mini-text"><strong>${esc(e.name)}</strong><span>${(x.sets.filter(t=>t.done).map(t=>`${t.type==='warmup'?'Warm-up ':t.type==='drop'?'Drop set ':t.type==='failure'?'To failure, ':''}${Number(t.weightLb)>0?fromLb(t.weightLb)+' '+unit():'Bodyweight'} × ${t.reps}`).join(', ')||'No sets logged')+(_effortLabel(x.rir)?', '+_effortLabel(x.rir):'')+((x.sets||[]).some(t=>_isDrop(t)&&t.done)?'. Drop sets count in volume, not records':'')+_v54HistoryPairLabel(s,x.id)}</span></div></div>`}).join('')}<div class="divider"></div><div class="statrow">${statTile('Cardio effort',s.cardioRpe?s.cardioRpe+' / 10':'—',s.cardioRpe?'How hard it felt':'Not logged')}${statTile('Energy',s.energy||'—',s.energy?'How you felt':'Not logged')}${s.checkIn&&!state.healthStatsOff?`${statTile('Check-in',(s.checkIn.feeling?HEALTH_FEELING_LABELS[s.checkIn.feeling]:'—'),s.checkIn.sleepBand?'Sleep '+HEALTH_BAND_LABELS[s.checkIn.sleepBand]:'Before the session')}`:''}</div>${rescueAdjustmentHtml(s)}${s.notes?`<p style="margin-top:10px">${esc(s.notes)}</p>`:''}</div>`}
+function healthHistoryLineHtml(s){
+ /* v93 P2: one quiet line on a History row whose session carries
+    watch numbers — the same derivation as the session card, so
+    the list and the detail can never disagree. A row without
+    watch data renders exactly as it did before this line
+    existed; nothing is ever written on the session, so share
+    cards and the CSV stay clean by construction. */
+ if(healthStatsHidden())return '';
+ const cs=healthCardStats(s);if(!cs)return '';
+ const parts=[];
+ if(cs.st.kcal!=null)parts.push(Math.round(cs.st.kcal).toLocaleString()+' active calories');
+ if(cs.st.hrAvg!=null)parts.push('average heart rate '+Math.round(cs.st.hrAvg)+' bpm');
+ if(!parts.length)return '';
+ return `<p class="hwatch">${parts.join(', ')}</p>`;
+}
+function renderHistory(){const items=sortedSessions();if(historyDetail){const s=state.sessions.find(x=>x.id===historyDetail);if(s)return renderHistoryDetail(s);historyDetail=null}return `<div class="eyebrow">TRAINING LOG</div><h1 class="page-title" style="margin-top:7px">Your history.</h1><p class="sub">Every finished session, every set. Select a workout to review or edit it.</p><div class="history-list" style="margin-top:24px">${items.length?items.slice(0,_historyLimit).map(s=>{const d=dateObj(s.date);return `<div class="history-row" data-action="history-${esc(s.id)}"><div class="date-bubble"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div><div class="history-main"><h3>${esc(s.dayName||dayName(s.dayId))} <span class="muted small">on ${esc(d.toLocaleDateString(undefined,{weekday:'long'}))}</span></h3><p>${allCompletedSets(s)} sets${saneDurationMin(s)!=null?' in '+saneDurationMin(s)+' min':', duration not recorded'}, ${num(s.cardioMin)} min cardio</p>${healthHistoryLineHtml(s)}</div><button class="btn ghost smallbtn history-chev" data-action="history-${esc(s.id)}" aria-label="Details for ${esc(s.dayName||dayName(s.dayId))}">${ic('chevright')}</button></div>`}).join(''):`<div class="empty"><div class="empty-icon">${ic('clock')}</div><h3>No workouts logged yet</h3><p>Finish a session to start building your history and charts.</p>${button('Choose a workout','nav-plan')}</div>`}</div>${items.length>_historyLimit?`<div class="actions" style="margin-top:16px"><button class="btn secondary" data-action="history-more">Show more — ${items.length-_historyLimit} older sessions</button></div><p class="hint" style="margin-top:8px">Showing the ${_historyLimit} most recent of ${items.length}.</p>`:''}`}
+function renderHistoryDetail(s){return `<button class="btn ghost smallbtn" data-action="history-back">${ic('chevleft')} All sessions</button><div class="eyebrow" style="margin-top:24px">${fmtLong(s.date)}</div><h1 style="margin-top:7px">${esc(s.dayName||dayName(s.dayId))}</h1><div class="statrow statrow--3" style="margin-top:16px">${statTile('Sets',allCompletedSets(s),'Completed')}${statTile('Session',saneDurationMin(s)!=null?saneDurationMin(s)+' min':'—',saneDurationMin(s)!=null?'Duration':'Not recorded')}${statTile('Cardio',num(s.cardioMin)+' min','Logged')}</div>${healthWatchCardHtml(s)}${healthWatchFallbackHtml(s)}${_finishSummaryHtml(s)}<div class="actions">${button('See your progress','nav-progress','secondary smallbtn')}${sortedSessions()[0]&&sortedSessions()[0].id===s.id?button('Share workout','pstory-card-latest','secondary smallbtn'):''}${button('Edit workout','edit-history','secondary smallbtn')}</div><div class="quiet-row">${button('Delete workout','delete-history','quiet quiet-danger')}</div><div class="card">${s.exercises.map(x=>{const e=exFor(x.id);return `<div class="mini-row" style="align-items:flex-start">${imgFor(e)?`<img src="${imgFor(e)}" style="width:72px;height:64px;object-fit:cover;border-radius:8px" alt="" decoding="async">`:`<div${_phWait(e.images&&e.images[0],'','','width:72px;height:64px;object-fit:cover;border-radius:8px')} style="width:72px;height:64px;border-radius:8px;background:var(--panel2);display:flex;align-items:center;justify-content:center">${ic('camera')}</div>`}<div class="mini-text"><strong>${esc(e.name)}</strong><span>${(x.sets.filter(t=>t.done).map(t=>`${t.type==='warmup'?'Warm-up ':t.type==='drop'?'Drop set ':t.type==='failure'?'To failure, ':''}${Number(t.weightLb)>0?fromLb(t.weightLb)+' '+unit():'Bodyweight'} × ${t.reps}`).join(', ')||'No sets logged')+(_effortLabel(x.rir)?', '+_effortLabel(x.rir):'')+((x.sets||[]).some(t=>_isDrop(t)&&t.done)?'. Drop sets count in volume, not records':'')+_v54HistoryPairLabel(s,x.id)}</span></div></div>`}).join('')}<div class="divider"></div><div class="statrow">${statTile('Cardio effort',s.cardioRpe?s.cardioRpe+' / 10':'—',s.cardioRpe?'How hard it felt':'Not logged')}${statTile('Energy',s.energy||'—',s.energy?'How you felt':'Not logged')}${s.checkIn&&!healthStatsHidden()?`${statTile('Check-in',(s.checkIn.feeling?HEALTH_FEELING_LABELS[s.checkIn.feeling]:'—'),s.checkIn.sleepBand?'Sleep '+HEALTH_BAND_LABELS[s.checkIn.sleepBand]:'Before the session')}`:''}</div>${rescueAdjustmentHtml(s)}${s.notes?`<p style="margin-top:10px">${esc(s.notes)}</p>`:''}</div>`}
 /* v57 chart presentation (data untouched): padded domain, never a zero
    baseline for a line -- 182->220 lb used to hug the top of a 0-220 plot
    with 60% empty below. viewBox is phone-sized (360, not 700), so a 13px

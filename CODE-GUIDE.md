@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v92. This guide explains the systems, the
+*Written against app version v93. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v92-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v93-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,3 +1341,44 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v93 — health information in useful spots.** The watch card now
+follows the attached workout: when a session has a watch workout
+attached (auto-matched or by hand), its calories, heart rate,
+chart and time tile are derived over the workout's own window —
+the workout's own active calories win when the export carried
+them — and the fourth tile reads "Watch time". With no workout
+attached, the v90 session-window derivation is untouched, and
+detaching reverts to it, because the frame is derived on read
+(`healthCardStats`), never stored. The same derivation feeds
+three new surfaces: a Training effort block at the foot of
+Progress's Body & recovery card (sessions with watch data,
+active calories, watch time and a sample-weighted average heart
+rate for the last 7 days, a 4-week calorie strip, and the
+biggest and hardest covered sessions of the last 28 days as
+tap-through records; the block exists only with at least two
+covered sessions in 28 days), one quiet watch line on History
+rows that carry watch numbers, and a one-line glance in Home's
+Health today card for the most recent covered session within
+two days. Progress's recovery charts are complete: resting
+heart rate and HRV beside sleep and steps, each chart gated on
+its own data. The Show health stats switch is three-state —
+Auto (the default; reads on when health data exists, off when
+it does not), On, Off — stored as `healthStatsMode` outside
+`state.health`, with the v92 boolean migrated (an explicit off
+stays off; everyone else lands in Auto) and a plain-words line
+under the control naming the current state. The setup guides
+follow the stored state, so they stay visible in Auto and hide
+only on a manual Off. Health numbers still never reach a share
+card or the CSV: every new surface derives from `state.health`
+on read, exactly like the card they extend. The same round also
+matched the desktop heights (owner's photo of v92 Home): the
+four page grids and the Settings page stretch, so paired cards
+end together, the dashboard's nested pair grids use the page's
+own column tracks so edges line up down the page, and Settings
+groups fill their row through the card inside them — all inside
+the desktop media queries, phone geometry untouched, guarded
+by exhibit M52. A stretched card's content flows naturally from
+the top; a closing action row is deliberately not pinned to the
+foot, because the gate's card-void rule forbids the gap a pin
+would open (a pin layer was built and cut by that exhibit
+inside this round).
