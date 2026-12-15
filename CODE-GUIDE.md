@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v89. This guide explains the systems, the
+*Written against app version v90. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -819,6 +819,31 @@ before the enhancer ran was a true number input for that focus. The textifier st
 as the safety net. Date inputs stay native: the picker is the feature. Exhibit M41
 now covers a field from each converted area in Chromium and WebKit.
 
+**v90 — Apple Watch session stats, anchored to the session.** The Shortcut cannot
+read workout records (proven on the owner's phone: the Find Health Samples type
+list has no Workouts entry), so there is nothing to match. The Shortcut exports
+two more sample blocks in the same pipe-line format — Heart Rate and Active
+Energy, Dictionary keys `heart_rate` and `active_calories` — and each logged
+session's own window is the anchor: calories are the Active Energy samples
+inside the corrected window (the steps source-priority coverage rule, pro-rated
+at the edges), heart rate is the per-minute buckets clipped to the same window.
+The window is corrected before use: far longer than the recorded duration means
+the timer was left running (the session is its last durationMin), far shorter
+means the session was edited later and its stamps are the edit's (no card,
+rather than wrong numbers). Stats are derived on read from the samples in
+`state.health` (`hrMin` buckets, `energy` samples) and never written onto the
+session, so they cannot reach a share card or a CSV. Imports merge samples by
+range replacement — re-importing the same file changes nothing — and both
+stores are bounded to the newest 92 days of samples. The card sits in History
+detail under the top stat row, in Apple Fitness's order, and every health
+surface now answers to one Settings → Health switch, "Show health stats"
+(`state.healthStatsOff`, deliberately outside `state.health`: display only,
+imports and data untouched, kept by a without-health backup). Exhibit M43
+guards the card's presence, order and honesty lines, and its absence with no
+samples and with the switch off. (The same round's fix pass: Delete health
+data is reachable when watch samples are the only health data on the device —
+its render condition counted days only.)
+
 **v89 — one card border system.** The owner liked the bordered finisher section
 (v86: the parent card outlined, its abs rows raised sub-cards with the `--line`
 border) and asked for that parent-div border on all drop-downs and anywhere else
@@ -1032,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v89-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v90-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
