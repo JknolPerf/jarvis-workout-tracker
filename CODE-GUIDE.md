@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v93. This guide explains the systems, the
+*Written against app version v94. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v93-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v94-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,26 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v94 — assisted-exercise records tell the truth.** On "Pull-up /
+assisted / pulldown" the logged number is help, not load, and the
+record engine was the one surface still reading it as load — so
+taking less help (a heavier real lift) could never set a record,
+and the records page crowned the most help ever taken. The Coach
+engine now scores that one exercise on effective load — the
+profile bodyweight minus the help — whenever a bodyweight is on
+file: heaviest set, estimated 1-rep max, best set and the rep
+table all read in bodyweight pulled, each entry carrying its
+assistanceLb so surfaces can name the help beside the load. The
+profile weight is the app's own canonical value (profileWeightLb;
+the latest weigh-in syncs into it), passed in as opts.bodyweightLb
+by every record consumer — live PRs, the records page, personal
+bests, the strength series, the plateau line and the muscle
+sheet. With no bodyweight on file the records invert instead:
+least help at each rep count, least help ever — and no load number
+is shown anywhere. Assisted work still builds no session tonnage,
+progression still never moves its number, and every other
+exercise's records and PRs are byte-for-byte what they were.
+Museum exhibit M53 guards the defect class.
 **v93 — health information in useful spots.** The watch card now
 follows the attached workout: when a session has a watch workout
 attached (auto-matched or by hand), its calories, heart rate,

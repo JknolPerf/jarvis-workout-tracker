@@ -73,7 +73,7 @@
            opts.skipExempt skips deload/coachExempt sessions and
            exposures whose template item was TM-driven.
 
-   Coach.exerciseRecords(sessions, exerciseId)
+   Coach.exerciseRecords(sessions, exerciseId, opts?)
         -> {exerciseId, exposures, firstDate, lastDate,
             heaviest:{weightLb,reps,date}|null,
             bestE1rm:{e1rmLb,weightLb,reps,date}|null,       (1-10 reps)
@@ -83,7 +83,8 @@
             bodyweight:{bestSetReps:{reps,date}|null,
                         bestSessionReps:{reps,sets,date}|null}}
            Warm-ups never count. Ties keep the EARLIEST date.
-   Coach.detectPRs(priorSessions, exerciseId, set, currentSessionSets?)
+   Coach.detectPRs(priorSessions, exerciseId, set, currentSessionSets?,
+                   opts?)
         -> [{type, live, valueLb?|value?, previousLb?|previous?, reps?,
              weightLb?}]  types: 'heaviest' 'e1rm' 'set-volume'
              'session-volume' 'rep-record' (live:false — table only, no
@@ -97,9 +98,15 @@
            no prior value (e.g. first weighted set after bodyweight
            history, or a rep count never done before) is a new baseline,
            not a beaten PR, so it is not reported.
-   Coach.strengthSeries(sessions, exerciseId)
+   Coach.strengthSeries(sessions, exerciseId, opts?)
         -> [{date, e1rmLb|null, heaviestLb|null, sets}] chronological,
            best headline-valid e1RM per session.
+           ASSISTED exercises (ASSISTED_IDS): the logged number is
+           help, not load. With opts.bodyweightLb the records, PRs,
+           series and plateau line are judged on effective load
+           (bodyweight - help) and carry assistanceLb; without one
+           they invert (least help wins) and no load is invented.
+           Session-volume records never count assisted work.
 
    Coach.incrementFor(meta, currentLb, unit, settings, exerciseId)
         -> increment in LB (number). Spec table, computed in the display
@@ -314,6 +321,16 @@
      to tell which direction it means. Never move that number for the
      lifter — reps only, and say why. Callers can also pass assisted:true. */
   var ASSISTED_IDS = ['pull-up-assisted-pulldown'];
+
+  /* v94: the bodyweight an assisted set is scored against. Callers
+     pass the app's own profile weight (the value the latest weigh-in
+     keeps current); anything else — unset, zero, junk — means no
+     bodyweight, and assisted records fall back to least-help rather
+     than inventing a load. */
+  function assistedBw(opts) {
+    var bw = isObj(opts) ? num(opts.bodyweightLb) : null;
+    return bw != null && bw > 0 ? bw : null;
+  }
 
   /* ---------- tiny defensive helpers ---------- */
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -609,8 +626,12 @@
   }
 
   /* ---------- records & PRs (spec 3.2) ---------- */
-  function exerciseRecords(sessions, exerciseId) {
+  function exerciseRecords(sessions, exerciseId, opts) {
     var exps = exposuresFor(sessions, exerciseId);
+    /* v94: assisted work is scored on effective load when a
+       bodyweight is known, on least help when it is not. */
+    var assisted = ASSISTED_IDS.indexOf(exerciseId) >= 0;
+    var abw = assisted ? assistedBw(opts) : null;
     var rec = {
       exerciseId: exerciseId || null,
       exposures: exps.length,
@@ -620,6 +641,7 @@
       bestSessionVolume: null, repRecords: {},
       bodyweight: { bestSetReps: null, bestSessionReps: null }
     };
+    if (assisted) rec.assisted = { bodyweightLb: abw, leastHelp: null, repHelp: {} };
     exps.forEach(function (ex) {
       var sessVol = 0, sessWeighted = 0, sessReps = 0, sessBwSets = 0;
       /* Records read the gating view: a drop set sets no record of
@@ -627,6 +649,49 @@
          counts in volumeBands, which is a week, not a record). */
       (ex.gatingSets || ex.sets).forEach(function (s) {
         var w = s.weightLb, r = s.reps;
+        if (assisted) {
+          /* v94: the logged number is help. A blank weight stays a
+             reps-only set, exactly as before; a scored set never
+             builds session tonnage (help is not load). */
+          if (w == null || (abw == null && w === 0)) {
+            if (!rec.bodyweight.bestSetReps || r > rec.bodyweight.bestSetReps.reps)
+              rec.bodyweight.bestSetReps = { reps: r, date: ex.date };
+            sessReps += r; sessBwSets++;
+            return;
+          }
+          if (abw != null) {
+            var eff = abw - w;
+            if (eff > 0) {
+              if (!rec.heaviest || eff > rec.heaviest.weightLb)
+                rec.heaviest = { weightLb: eff, reps: r, date: ex.date, assistanceLb: w };
+              if (e1rmValid(eff, r)) {
+                var ae = e1rm(eff, r);
+                if (!rec.bestE1rm || ae > rec.bestE1rm.e1rmLb)
+                  rec.bestE1rm = { e1rmLb: ae, weightLb: eff, reps: r, date: ex.date, assistanceLb: w };
+              }
+              var av = eff * r;
+              if (!rec.bestSetVolume || av > rec.bestSetVolume.volumeLb)
+                rec.bestSetVolume = { volumeLb: av, weightLb: eff, reps: r, date: ex.date, assistanceLb: w };
+              if (r >= 1 && r <= 12) {
+                var acur = rec.repRecords[r];
+                if (!acur || eff > acur.weightLb)
+                  rec.repRecords[r] = { weightLb: eff, reps: r, date: ex.date, assistanceLb: w };
+              }
+              return;
+            }
+          }
+          if (w > 0) {
+            var lh = rec.assisted.leastHelp;
+            if (!lh || w < lh.assistanceLb || (w === lh.assistanceLb && r > lh.reps))
+              rec.assisted.leastHelp = { assistanceLb: w, reps: r, date: ex.date };
+            if (r >= 1 && r <= 12) {
+              var rh = rec.assisted.repHelp[r];
+              if (!rh || w < rh.assistanceLb)
+                rec.assisted.repHelp[r] = { assistanceLb: w, reps: r, date: ex.date };
+            }
+          }
+          return;
+        }
         if (w != null && w > 0) {
           if (!rec.heaviest || w > rec.heaviest.weightLb)
             rec.heaviest = { weightLb: w, reps: r, date: ex.date };
@@ -659,16 +724,49 @@
     return rec;
   }
 
-  function detectPRs(priorSessions, exerciseId, set, currentSessionSets) {
+  function detectPRs(priorSessions, exerciseId, set, currentSessionSets, opts) {
     if (!isObj(set) || setType(set) === 'warmup' || setType(set) === 'drop' || !set.done) return []; // drops never PR; failure sets can
     var r = repsOf(set); if (r == null) return [];
     var w = weightOf(set);
-    var rec = exerciseRecords(priorSessions, exerciseId);
+    var rec = exerciseRecords(priorSessions, exerciseId, opts);
     if (!rec.exposures) return []; // first-ever exposure: baselines, silently
     var current = doneGatingSets(
       Array.isArray(currentSessionSets) && currentSessionSets.length
         ? currentSessionSets : [set]).map(cleanSetView);
     var prs = [];
+    if (ASSISTED_IDS.indexOf(exerciseId) >= 0) {
+      /* v94: an assisted set PRs on the load actually pulled, or —
+         with no bodyweight on file — on taking less help. More help
+         is never a record. Blank and zero-help sets fall through to
+         the reps path below, as they always have. */
+      var abw2 = assistedBw(opts);
+      if (w != null && abw2 != null) {
+        var eff2 = abw2 - w;
+        if (eff2 > 0) {
+          if (rec.heaviest && eff2 > rec.heaviest.weightLb)
+            prs.push({ type: 'heaviest', live: true, assisted: true, valueLb: eff2, previousLb: rec.heaviest.weightLb, weightLb: eff2, reps: r, assistanceLb: w });
+          if (e1rmValid(eff2, r) && rec.bestE1rm) {
+            var e2 = e1rm(eff2, r);
+            if (e2 > rec.bestE1rm.e1rmLb)
+              prs.push({ type: 'e1rm', live: true, assisted: true, valueLb: e2, previousLb: rec.bestE1rm.e1rmLb, weightLb: eff2, reps: r, assistanceLb: w });
+          }
+          var v2 = eff2 * r;
+          if (rec.bestSetVolume && v2 > rec.bestSetVolume.volumeLb)
+            prs.push({ type: 'set-volume', live: true, assisted: true, valueLb: v2, previousLb: rec.bestSetVolume.volumeLb, weightLb: eff2, reps: r, assistanceLb: w });
+          if (r >= 1 && r <= 12 && rec.repRecords[r] && eff2 > rec.repRecords[r].weightLb)
+            prs.push({ type: 'rep-record', live: false, assisted: true, valueLb: eff2, previousLb: rec.repRecords[r].weightLb, weightLb: eff2, reps: r, assistanceLb: w });
+        }
+        return prs;
+      }
+      if (w != null && w > 0 && rec.assisted) {
+        var lh2 = rec.assisted.leastHelp;
+        if (lh2 && (w < lh2.assistanceLb || (w === lh2.assistanceLb && r > lh2.reps)))
+          prs.push({ type: 'least-help', live: true, assisted: true, valueLb: w, previousLb: lh2.assistanceLb, weightLb: w, reps: r, assistanceLb: w });
+        else if (r >= 1 && r <= 12 && rec.assisted.repHelp[r] && w < rec.assisted.repHelp[r].assistanceLb)
+          prs.push({ type: 'rep-record', live: true, assisted: true, valueLb: w, previousLb: rec.assisted.repHelp[r].assistanceLb, weightLb: w, reps: r, assistanceLb: w });
+        return prs;
+      }
+    }
     if (w != null && w > 0) {
       if (rec.heaviest && w > rec.heaviest.weightLb)
         prs.push({ type: 'heaviest', live: true, valueLb: w, previousLb: rec.heaviest.weightLb, weightLb: w, reps: r });
@@ -700,11 +798,27 @@
     return prs;
   }
 
-  function strengthSeries(sessions, exerciseId) {
+  function strengthSeries(sessions, exerciseId, opts) {
+    /* v94: the assisted line is effective load, or nothing — a line
+       that rises with the help taken would say the opposite of the
+       truth. */
+    var assistedS = ASSISTED_IDS.indexOf(exerciseId) >= 0;
+    var sbw = assistedS ? assistedBw(opts) : null;
     return exposuresFor(sessions, exerciseId).map(function (ex) {
       var best = null, heavy = null;
       var gating = ex.gatingSets || ex.sets; // drops move no strength line
       gating.forEach(function (s) {
+        if (assistedS) {
+          if (sbw == null || s.weightLb == null) return;
+          var seff = sbw - s.weightLb;
+          if (seff <= 0) return;
+          if (heavy == null || seff > heavy) heavy = seff;
+          if (e1rmValid(seff, s.reps)) {
+            var se = e1rm(seff, s.reps);
+            if (best == null || se > best) best = se;
+          }
+          return;
+        }
         if (s.weightLb > 0) {
           if (heavy == null || s.weightLb > heavy) heavy = s.weightLb;
           if (e1rmValid(s.weightLb, s.reps)) {
@@ -1914,16 +2028,23 @@
       autoApply: false
     };
     if (!exerciseId) return out;
+    /* v94: an assisted lift's strength line is its effective load;
+       without a bodyweight there is no line to judge. */
+    var pAssisted = ASSISTED_IDS.indexOf(exerciseId) >= 0;
+    var pBw = pAssisted ? assistedBw(opts) : null;
     var exps = exposuresFor(sessions, exerciseId, { skipExempt: true })
       .filter(function (h) { return h.date <= todayKey; });
     var valid = [];
     exps.forEach(function (ex) {
       var best = null, heavy = null;
       (ex.gatingSets || []).forEach(function (st) {
-        if (st.weightLb > 0) {
-          if (heavy == null || st.weightLb > heavy) heavy = st.weightLb;
-          if (e1rmValid(st.weightLb, st.reps)) {
-            var e = e1rm(st.weightLb, st.reps);
+        var load = pAssisted
+          ? (pBw != null && st.weightLb != null ? pBw - st.weightLb : null)
+          : st.weightLb;
+        if (load != null && load > 0) {
+          if (heavy == null || load > heavy) heavy = load;
+          if (e1rmValid(load, st.reps)) {
+            var e = e1rm(load, st.reps);
             if (best == null || e > best) best = e;
           }
         }
@@ -1939,6 +2060,10 @@
     }
     if (exerciseId === 'plank' || exerciseId === 'side-plank') {
       out.reason = 'Timed holds are judged in seconds, not estimated 1-rep maxes.';
+      return out;
+    }
+    if (pAssisted && pBw == null) {
+      out.reason = 'This move is scored on the help taken, and with no body weight on file there is no strength line to judge it against.';
       return out;
     }
     if (valid.length < 6) return out;

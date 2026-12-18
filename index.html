@@ -3019,7 +3019,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v93';
+const APP_VERSION='v94';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3340,6 +3340,7 @@ function v63ProfileCommit(el){
  render();
 }
 const profileWeightLb=()=>{const w=Number(dietProfile.weight);if(!Number.isFinite(w)||w<=0)return 0;const lb=dietProfile.weightUnit==='kg'?w*2.20462:w;return lb>=30&&lb<=1100?lb:0}; /* v63: an absurd legacy weight is unknown, never fed to standards or water */
+const coachBodyweightLb=()=>{const lb=profileWeightLb();return lb>0?lb:null}; /* v94: the one bodyweight the coach may score assisted work against — the profile weight, which the latest weigh-in keeps current (healthSyncProfileWeight). Unset stays unset: assisted records then fall back to least-help and no load is invented. */
 const profileHeightCm=()=>{if(dietProfile.heightUnit==='cm'){const c=Number(dietProfile.heightCm);return Number.isFinite(c)&&c>0?c:0}const ft=Number(dietProfile.heightFt)||0,inch=Number(dietProfile.heightIn)||0;const cm=Math.round((ft*12+inch)*2.54);return cm>0?cm:0};
 function calcDietTargets(){if(dietProfileError())return null;const lb=profileWeightLb();if(!lb)return null;const perLb={build:0.9,lose:1,maintain:0.8,healthier:0.7}[dietProfile.goal]||0.9;const _cm0=profileHeightCm();let _plb=lb;
  if(_cm0>0){const _kg=lb/2.20462,_h=_cm0/100,_ideal=25*_h*_h;
@@ -5853,11 +5854,20 @@ function coachExerciseToolsHtml(item,record,s){
 function coachPRsFor(id,set,record,s,uptoIndex){
  if(!coachOn()||!set||_isWarmup(set)||_isDrop(set)||!set.done||coachSettings().prs===false||coachIsEditing(s))return [];
  const sets=(record.sets||[]).slice(0,uptoIndex==null?undefined:uptoIndex+1).filter(t=>t&&t.done&&!_isWarmup(t)&&!_isDrop(t)); /* v53: drops never enter a PR, even session volume */
- try{return Coach.detectPRs(coachHistory(s&&s.id),id,set,sets.length?sets:[set]).filter(p=>p.live)}catch(e){return []}
+ try{return Coach.detectPRs(coachHistory(s&&s.id),id,set,sets.length?sets:[set],{bodyweightLb:coachBodyweightLb()}).filter(p=>p.live)}catch(e){return []}
 }
 function coachPRText(prs){
  if(!prs||!prs.length)return '';
  const pick=prs.find(p=>p.type==='e1rm')||prs.find(p=>p.type==='heaviest')||prs[0];
+ if(pick.assisted){ /* v94: an assisted record names the help as well as the load, so the number can never be misread */
+  const more=prs.length>1?' (+'+(prs.length-1)+' more)':'';
+  const help=pick.assistanceLb>0?', with '+coachFmtLb(pick.assistanceLb)+' of help':'';
+  if(pick.type==='least-help')return pick.valueLb<pick.previousLb?'New record — least help yet, '+coachFmtLb(pick.assistanceLb)+' of help'+more+'.':'New record — most reps yet at your least help, '+coachFmtLb(pick.assistanceLb)+' of help'+more+'.';
+  if(pick.type==='rep-record')return 'New record — least help for '+pick.reps+' reps, '+coachFmtLb(pick.assistanceLb)+' of help'+more+'.';
+  if(pick.type==='heaviest')return 'New record — heaviest set yet, pulling '+coachFmtLb(pick.weightLb)+' of your bodyweight'+help+more+'.';
+  if(pick.type==='e1rm')return 'New record — estimated 1-rep max '+coachFmtLb(Math.round(pick.valueLb))+', from pulling '+coachFmtLb(pick.weightLb)+' of your bodyweight'+help+more+'.';
+  if(pick.type==='set-volume')return 'New record — best set yet, pulling '+coachFmtLb(pick.weightLb)+' of your bodyweight × '+pick.reps+help+more+'.';
+ }
  const labels={'e1rm':'estimated 1-rep max record','heaviest':'heaviest-set record','set-volume':'best-set record','session-volume':'workout-volume record','best-set-reps':'rep record','session-reps':'workout rep record'};
  const val=pick.valueLb!=null?coachFmtLb(Math.round(pick.valueLb)):(pick.value!=null?pick.value+' reps':'');
  const more=prs.length>1?' (+'+(prs.length-1)+' more)':'';
@@ -6144,7 +6154,8 @@ function heatMuscleSheetHtml(key){
  const volSub=heatZoneWord(row.zone,row.softened)+'\nRange '+row.band.growth[0]+'–'+row.band.growth[1]+' sets'+
   (row.tonnageLb>0?'\n'+fmtVolume(row.tonnageLb)+' lifted'+(row.bodyweightReps?', '+row.bodyweightReps+' bodyweight reps':''):(row.bodyweightReps?'\n'+row.bodyweightReps+' bodyweight reps':''));
  const exRows=heatTopExercises(key).map(({e,r,exposures})=>{
-  const pr=r&&r.bestE1rm?'estimated 1-rep max '+coachFmtLb(Math.round(r.bestE1rm.e1rmLb))
+  const pr=r&&r.assisted?(r.assisted.bodyweightLb!=null&&r.heaviest?'pulling '+coachFmtLb(r.heaviest.weightLb)+' of bodyweight':r.assisted.leastHelp?'least help '+coachFmtLb(r.assisted.leastHelp.assistanceLb):'')
+   :r&&r.bestE1rm?'estimated 1-rep max '+coachFmtLb(Math.round(r.bestE1rm.e1rmLb))
    :r&&r.heaviest?'heaviest '+coachFmtLb(r.heaviest.weightLb)
    :r&&r.bodyweight?.bestSetReps?'best set '+r.bodyweight.bestSetReps.reps+' reps':'';
   const mins=draft&&!inDraft.has(e.id)?heatAddMinutes(e.id):null;
@@ -6203,26 +6214,54 @@ function heatAction(action,target){
 /* ----- progress: e1RM, records, volume bands ----- */
 function coachChartVals(id){
  const hist=coachHistory();
- if(coachOn()){try{return Coach.strengthSeries(hist,id).map(p=>({date:p.date,y:coachChartMode==='heaviest'?(p.heaviestLb?Math.round(Number(fromLb(p.heaviestLb))*10)/10:0):(p.e1rmLb?Math.round(Number(fromLb(p.e1rmLb))):0)})).filter(x=>x.y>0).slice(-12)}catch(e){}}
- return hist.filter(s=>s.exercises?.some(e=>e.id===id)).sort((a,b)=>a.date.localeCompare(b.date)).map(s=>({date:s.date,y:Math.max(0,..._doneSets(s.exercises.find(e=>e.id===id)).map(x=>Number(fromLb(x.weightLb||0))))})).filter(x=>x.y>0).slice(-12);
+ if(coachOn()){try{return Coach.strengthSeries(hist,id,{bodyweightLb:coachBodyweightLb()}).map(p=>({date:p.date,y:coachChartMode==='heaviest'?(p.heaviestLb?Math.round(Number(fromLb(p.heaviestLb))*10)/10:0):(p.e1rmLb?Math.round(Number(fromLb(p.e1rmLb))):0)})).filter(x=>x.y>0).slice(-12)}catch(e){}}
+ const _abw=id==='pull-up-assisted-pulldown'?coachBodyweightLb():null; /* v94: coach off, the assisted line is still bodyweight pulled, never help taken */
+ return hist.filter(s=>s.exercises?.some(e=>e.id===id)).sort((a,b)=>a.date.localeCompare(b.date)).map(s=>({date:s.date,y:Math.max(0,..._doneSets(s.exercises.find(e=>e.id===id)).map(x=>_abw!=null?(x.weightLb!=null?Math.max(0,Number(fromLb(_abw))-Number(fromLb(x.weightLb))):0):Number(fromLb(x.weightLb||0))))})).filter(x=>x.y>0).slice(-12);
 }
-function coachRecords(id){if(!coachOn())return null;try{return Coach.exerciseRecords(coachHistory(),id)}catch(e){return null}}
+function coachRecords(id){if(!coachOn())return null;try{return Coach.exerciseRecords(coachHistory(),id,{bodyweightLb:coachBodyweightLb()})}catch(e){return null}}
 function coachRecordsHtml(id){
  const r=coachRecords(id);if(!r||!r.exposures)return '';
- const repRows=Object.keys(r.repRecords||{}).map(Number).sort((a,b)=>a-b);
  const stat=(label,value,sub)=>value?`<div class="statitem"><span>${label}</span><strong>${esc(value)}</strong>${sub?`<span class="coach-stat-sub">${escLines(sub)}</span>`:''}</div>`:'';
+ if(r.assisted){
+  /* v94: on this exercise the logged number is help, so every tile
+     names what its number is. With a bodyweight on file the records
+     are the bodyweight actually pulled (weight on file minus the
+     help); without one they are least-help records and no load is
+     shown at all. */
+  const bwMode=r.assisted.bodyweightLb!=null;
+  const tiles=bwMode
+   ?stat('Est. 1-rep max',r.bestE1rm?coachFmtLb(Math.round(r.bestE1rm.e1rmLb)):'',r.bestE1rm?'Pulling '+coachFmtLb(r.bestE1rm.weightLb)+' × '+r.bestE1rm.reps+'\n'+fmtDate(r.bestE1rm.date):'')
+    +stat('Most bodyweight pulled',r.heaviest?coachFmtLb(r.heaviest.weightLb):'',r.heaviest?(r.heaviest.assistanceLb>0?coachFmtLb(r.heaviest.assistanceLb)+' of help':'No help')+' × '+r.heaviest.reps+'\n'+fmtDate(r.heaviest.date):'')
+    +stat('Best set',r.bestSetVolume?coachFmtLb(r.bestSetVolume.weightLb)+' × '+r.bestSetVolume.reps:'',r.bestSetVolume?(r.bestSetVolume.assistanceLb>0?coachFmtLb(r.bestSetVolume.assistanceLb)+' of help':'No help')+'\n'+fmtDate(r.bestSetVolume.date):'')
+    +stat('Best session',r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.reps+' reps':'',r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.sets+' set'+(r.bodyweight.bestSessionReps.sets===1?'':'s')+'\n'+fmtDate(r.bodyweight.bestSessionReps.date):'')
+   :stat('Least help',r.assisted.leastHelp?coachFmtLb(r.assisted.leastHelp.assistanceLb):'',r.assisted.leastHelp?r.assisted.leastHelp.reps+' rep'+(r.assisted.leastHelp.reps===1?'':'s')+'\n'+fmtDate(r.assisted.leastHelp.date):'')
+    +stat('Best set',r.bodyweight?.bestSetReps?r.bodyweight.bestSetReps.reps+' reps':'',r.bodyweight?.bestSetReps?fmtDate(r.bodyweight.bestSetReps.date):'')
+    +stat('Best session',r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.reps+' reps':'',r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.sets+' set'+(r.bodyweight.bestSessionReps.sets===1?'':'s')+'\n'+fmtDate(r.bodyweight.bestSessionReps.date):'');
+  const rows=bwMode?Object.keys(r.repRecords||{}).map(Number).sort((a,b)=>a-b):Object.keys(r.assisted.repHelp||{}).map(Number).sort((a,b)=>a-b);
+  const grid=rows.length?`<p class="hint" style="margin-top:14px">${bwMode?'Most bodyweight pulled at each rep count':'Least help at each rep count'}</p><div class="coach-repgrid">${rows.map(n=>`<div class="coach-repcell"><span>${n} rep${n>1?'s':''}</span><strong>${esc(coachFmtLb(bwMode?r.repRecords[n].weightLb:r.assisted.repHelp[n].assistanceLb))}</strong></div>`).join('')}</div>`:'';
+  return `<div class="divider"></div><h3 style="margin-top:16px">Records — ${esc(exFor(id).name)}</h3><div class="statrow statrow--stack-sm" style="margin-top:12px">${tiles}</div>${grid}<details class="info-more"><summary>What counts as a record</summary><p>Main sets only — warm-ups and drop sets never set a record. On this exercise the number you log is the help the machine gives you, so records are worked out from the bodyweight you actually pull${bwMode?' — your weight on file minus the help':' — least help wins, because no body weight is on file to work from'}.</p></details>`;
+ }
+ const repRows=Object.keys(r.repRecords||{}).map(Number).sort((a,b)=>a-b);
  return `<div class="divider"></div><h3 style="margin-top:16px">Records — ${esc(exFor(id).name)}</h3><div class="statrow statrow--stack-sm" style="margin-top:12px">${stat('Est. 1-rep max',r.bestE1rm?coachFmtLb(Math.round(r.bestE1rm.e1rmLb)):'',r.bestE1rm?'From '+coachFmtLb(r.bestE1rm.weightLb)+' × '+r.bestE1rm.reps+'\n'+fmtDate(r.bestE1rm.date):'')}${stat('Heaviest set',r.heaviest?coachFmtLb(r.heaviest.weightLb):'',r.heaviest?r.heaviest.reps+' rep'+(r.heaviest.reps===1?'':'s')+'\n'+fmtDate(r.heaviest.date):'')}${stat('Set volume',r.bestSetVolume?fmtVolume(r.bestSetVolume.volumeLb):'',r.bestSetVolume?'From '+coachFmtLb(r.bestSetVolume.weightLb)+' × '+r.bestSetVolume.reps+'\n'+fmtDate(r.bestSetVolume.date):'')}${stat('Best session',r.bestSessionVolume?fmtVolume(r.bestSessionVolume.volumeLb):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.reps+' reps':''),r.bestSessionVolume?r.bestSessionVolume.sets+' set'+(r.bestSessionVolume.sets===1?'':'s')+'\n'+fmtDate(r.bestSessionVolume.date):(r.bodyweight?.bestSessionReps?r.bodyweight.bestSessionReps.sets+' set'+(r.bodyweight.bestSessionReps.sets===1?'':'s')+'\n'+fmtDate(r.bodyweight.bestSessionReps.date):''))}${stat('Bodyweight set',!r.heaviest&&r.bodyweight?.bestSetReps?r.bodyweight.bestSetReps.reps+' reps':'',r.bodyweight?.bestSetReps?fmtDate(r.bodyweight.bestSetReps.date):'')}</div>${repRows.length?`<p class="hint" style="margin-top:14px">Heaviest at each rep count</p><div class="coach-repgrid">${repRows.map(n=>`<div class="coach-repcell"><span>${n} rep${n>1?'s':''}</span><strong>${esc(coachFmtLb(r.repRecords[n].weightLb))}</strong></div>`).join('')}</div>`:''}<details class="info-more"><summary>What counts as a record</summary><p>Main sets only — warm-ups and drop sets never set a record. Est. 1-rep max uses sets of 1–10 reps, where the standard equations are most reliable.</p></details>`;
 }
+
 function coachPersonalBestsHtml(){
  const hist=coachHistory();const ids=[...new Set(hist.flatMap(s=>(s.exercises||[]).map(e=>e.id)))];
  let rows=[];
- if(coachOn())rows=ids.map(id=>({id,r:coachRecords(id)})).filter(x=>x.r&&(x.r.heaviest||x.r.bodyweight?.bestSetReps))
+ if(coachOn())rows=ids.map(id=>({id,r:coachRecords(id)})).filter(x=>x.r&&(x.r.heaviest||x.r.bodyweight?.bestSetReps||x.r.assisted?.leastHelp))
   .sort((a,b)=>((b.r.heaviest?.weightLb||0)-(a.r.heaviest?.weightLb||0))||((b.r.bestE1rm?.e1rmLb||0)-(a.r.bestE1rm?.e1rmLb||0))).slice(0,8);
- else{const m={};for(const s of hist)for(const e of s.exercises||[])for(const t of _doneSets(e))if(t.weightLb!=null)m[e.id]=Math.max(m[e.id]||0,t.weightLb);
+ else{const m={};for(const s of hist)for(const e of s.exercises||[])for(const t of _doneSets(e))if(t.weightLb!=null&&e.id!=='pull-up-assisted-pulldown')m[e.id]=Math.max(m[e.id]||0,t.weightLb); /* v94: with the coach off there is no honest raw ranking for the assisted move — its number is help, so it leaves this list rather than posing as a heaviest lift */
   rows=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([id,w])=>({id,r:{heaviest:{weightLb:w,reps:null,date:null}}}));}
  if(!rows.length)return `<div class="empty"><p>Complete a workout to start collecting your best lifts.</p></div>`;
- return rows.map((x,i)=>{const r=x.r;return `<div class="mini-row"><div class="mini-icon">${i===0?ic('star'):ic('trending')}</div><div class="mini-text"><strong>${esc(EX[x.id]?.name||x.id)}</strong><span>${r.heaviest?('Heaviest '+esc(coachFmtLb(r.heaviest.weightLb))+(r.heaviest.reps?' × '+r.heaviest.reps:'')):('Best set '+r.bodyweight.bestSetReps.reps+' reps')}</span>${(r.heaviest?r.heaviest.date:r.bodyweight.bestSetReps.date)?`<span>${esc(fmtDate(r.heaviest?r.heaviest.date:r.bodyweight.bestSetReps.date))}</span>`:''}</div><div class="mini-right pb-right" style="color:var(--mint)">${r.bestE1rm?esc(coachFmtLb(Math.round(r.bestE1rm.e1rmLb)))+'<small>estimated 1-rep max</small>':r.heaviest?esc(coachFmtLb(r.heaviest.weightLb))+'<small>heaviest set</small>':r.bodyweight.bestSetReps.reps+' reps'}</div></div>`}).join('');
+ return rows.map((x,i)=>{const r=x.r;const as=r.assisted||null;
+  const main=as?(as.bodyweightLb!=null&&r.heaviest?'Most bodyweight pulled '+esc(coachFmtLb(r.heaviest.weightLb))+(r.heaviest.reps?' × '+r.heaviest.reps:''):as.leastHelp?'Least help '+esc(coachFmtLb(as.leastHelp.assistanceLb)):'')
+   :(r.heaviest?('Heaviest '+esc(coachFmtLb(r.heaviest.weightLb))+(r.heaviest.reps?' × '+r.heaviest.reps:'')):('Best set '+r.bodyweight.bestSetReps.reps+' reps'));
+  const dateOf=as?((r.heaviest||as.leastHelp||r.bodyweight?.bestSetReps)?.date||null):(r.heaviest?r.heaviest.date:r.bodyweight.bestSetReps.date);
+  const right=as?(as.bodyweightLb!=null&&r.bestE1rm?esc(coachFmtLb(Math.round(r.bestE1rm.e1rmLb)))+'<small>estimated 1-rep max</small>':as.leastHelp?esc(coachFmtLb(as.leastHelp.assistanceLb))+'<small>least help</small>':'')
+   :(r.bestE1rm?esc(coachFmtLb(Math.round(r.bestE1rm.e1rmLb)))+'<small>estimated 1-rep max</small>':r.heaviest?esc(coachFmtLb(r.heaviest.weightLb))+'<small>heaviest set</small>':r.bodyweight.bestSetReps.reps+' reps');
+  return `<div class="mini-row"><div class="mini-icon">${i===0?ic('star'):ic('trending')}</div><div class="mini-text"><strong>${esc(EX[x.id]?.name||x.id)}</strong><span>${main}</span>${dateOf?`<span>${esc(fmtDate(dateOf))}</span>`:''}</div><div class="mini-right pb-right" style="color:var(--mint)">${right}</div></div>`}).join('');
 }
+
 function coachVolumeHtml(){
  /* v48: sets against the growth zone as a bar, not a sentence. One shared
     scale so muscles compare honestly; the shaded band is that muscle's
@@ -6710,7 +6749,7 @@ function coachInsights(){
   state.draft?state.draft.id+'|'+Boolean(state.draft.deload):''].join('~');
  if(_coachInsightsCache.k===key&&_coachInsightsCache.v)return _coachInsightsCache.v;
  let raw=[];
- try{raw=Coach.plateauScan(hist,SWAP_INFO,{today:todayLocal(),unit:unit(),
+ try{raw=Coach.plateauScan(hist,SWAP_INFO,{today:todayLocal(),unit:unit(),bodyweightLb:coachBodyweightLb(),
   adherencePct:ctx.adherencePct,settings:cfg,onlyFlagged:true})||[]}catch(e){raw=[]}
  /* Never a training-max lift (its wave is the plan) and never an
     exercise the user told the coach not to progress. */
@@ -6779,7 +6818,7 @@ function _v54VolumeLine(id){
 function coachPlateauHtml(m){
  const r=coachInsights().plateaus.find(x=>x.exerciseId===m.exerciseId)||
   (coachOn()?(()=>{try{return Coach.plateauFor(coachHistory(),m.exerciseId,
-   {today:todayLocal(),unit:unit(),meta:SWAP_INFO[m.exerciseId]||{},settings:coachSettings(),
+   {today:todayLocal(),unit:unit(),bodyweightLb:coachBodyweightLb(),meta:SWAP_INFO[m.exerciseId]||{},settings:coachSettings(),
     adherencePct:_v54ProgramContext().adherencePct})}catch(e){return null}})():null);
  if(!r||!r.flagged)return rescueSheetWrap('Coach insight',
   `<h2>${ic('trending')} Nothing to flag</h2><p>On the current history this exercise is not plateaued — or there is not enough comparable data to say. Either way, train as planned.</p><div class="modal-buttons">${button('Done','cancel-modal','smallbtn')}</div>`);
@@ -11871,7 +11910,7 @@ function estimateTMs(){
  const from=_shiftKey(todayLocal(),-55);
  for(const id of Object.keys(defaults)){
   let e1=null;
-  if(coachOn()){try{e1=Math.max(0,...Coach.strengthSeries(coachHistory().filter(s=>s.date>=from),id).map(p=>p.e1rmLb||0))||null}catch(e){}}
+  if(coachOn()){try{e1=Math.max(0,...Coach.strengthSeries(coachHistory().filter(s=>s.date>=from),id,{bodyweightLb:coachBodyweightLb()}).map(p=>p.e1rmLb||0))||null}catch(e){}}
   const b=bestLift(id);
   t[id]=e1?Math.max(unit()==='kg'?2.5*2.20462262:5,_v53LoadableLb(e1*0.875)):(b?_v53LoadableLb(b*0.9):_v53LoadableLb(defaults[id]));
   if(!e1&&!b)t._defaulted=(t._defaulted||[]).concat(id);
@@ -11884,7 +11923,7 @@ function estimateTMs(){
     for a press estimated off a bench. Defaults only survive with no
     evidence at all. */
  const _def=t._defaulted||[];delete t._defaulted;
- const _e1of=id=>{let e=null;if(coachOn()){try{e=Math.max(0,...Coach.strengthSeries(coachHistory().filter(s=>s.date>=from),id).map(p=>p.e1rmLb||0))||null}catch(x){}}return e||(bestLift(id)?bestLift(id)/0.9:null)};
+ const _e1of=id=>{let e=null;if(coachOn()){try{e=Math.max(0,...Coach.strengthSeries(coachHistory().filter(s=>s.date>=from),id,{bodyweightLb:coachBodyweightLb()}).map(p=>p.e1rmLb||0))||null}catch(x){}}return e||(bestLift(id)?bestLift(id)/0.9:null)};
  if(_def.includes('barbell-deadlift')){
   const rdl=_e1of('romanian-deadlift'),sq=_def.includes('barbell-back-squat')?null:t['barbell-back-squat']/0.875;
   const proxy=Math.max(rdl?rdl*1.12:0,sq?sq*1.15:0);
