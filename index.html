@@ -3011,6 +3011,27 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
  background:var(--panel2);border:1px solid var(--line);color:var(--text);
  border-radius:12px;text-decoration:none}
 .modal .modal-buttons .dismiss-text{font-weight:650}
+/* v95: swipe left on a set row reveals Remove — the owner's
+   interaction pick, the pattern Strong and iOS Mail use. The
+   swipe only reveals; the tap removes. The fill is one deep
+   red in both themes, defined once here: white on the theme
+   reds (#FF453A, #FF7A70) fails the 4.5 text ratio, and
+   #D70015 stays in Apple's red family while passing at
+   5.39:1 — the pair is measured in the contrast gate. The
+   row's cells slide; the button waits at left:100% inside
+   the done cell, which carries the position:relative (a
+   table row cannot be trusted with it). Its max-width:none
+   is load-bearing: the sheet's blanket button{max-width:
+   100%} would otherwise clamp the 84px button to the 56px
+   done cell — measured in the v95 round, exhibit M55. */
+:root{--v95-remove:#D70015}
+.sets-table tr.v95-removable,.sets-table tr.v95-removable td,.sets-table tr.v95-removable input{touch-action:pan-y}
+.sets-table tr.v95-removable td{transition:transform .18s ease-out}
+.sets-table tr.v95-revealed td{transform:translateX(-84px)}
+.sets-table tr.v95-revealed td:last-child{position:relative}
+.v95-set-remove{position:absolute;left:100%;top:0;bottom:0;width:84px;max-width:none;border:0;border-radius:10px;background:var(--v95-remove);color:#fff;font:inherit;font-size:var(--fs-small);font-weight:700;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+@media(hover:hover) and (pointer:fine){.v95-set-remove:hover{filter:brightness(1.12)}}
+@media(prefers-reduced-motion:reduce){.sets-table tr.v95-removable td{transition:none}}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,.xml,application/json,text/plain,text/xml,application/xml">
 <script src="./coach.js"></script>
@@ -3019,7 +3040,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v94';
+const APP_VERSION='v95';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -4879,6 +4900,121 @@ window.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;dy=e.clien
 const end=e=>{if(e.pointerId!==pid)return;pid=null;if(!drag)return;drag=false;el.style.transition='';el.style.transform='';if(dy>=40){swiped=true;if(_toastFinish)_toastFinish()}};
 window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
 el.addEventListener('click',e=>{if(swiped){e.stopPropagation();e.preventDefault();swiped=false}},true)})();
+/* ----- v95: swipe left on a set row reveals Remove -----
+   The owner's interaction pick (2026-12-17), the pattern Strong
+   and iOS Mail use: a left swipe on a working set you have not
+   done slides the row's cells and uncovers a Remove button at
+   the trailing edge. The swipe only ever REVEALS — removal
+   happens on the tap, through the ordinary coach-set-remove
+   action — so a stray swipe cannot eat a set, and a set that
+   is done is never offered the button at all: the renderer
+   marks only un-done working sets, and only in the live draft
+   (editing a saved session is not the live workout). Removal
+   is session-only — the template is never touched, so the
+   plan shows the full sets again next time. One row is
+   revealed at a time, app-wide. On a mouse the same reveal
+   answers hover (after a short intent delay, so travelling
+   down the table does not strobe it): the desktop's version
+   of the gesture. The state lives outside the render —
+   _v95Apply re-validates and re-paints it after every render
+   and quietly drops it when the set stops being removable. */
+let _v95Revealed=null;
+function _v95Key(r){return r?r.id+':'+r.j:null}
+function _v95RowEl(key){const rows=document.querySelectorAll('tr[data-v95row]');for(const tr of rows)if(tr.dataset.v95row===key)return tr;return null}
+function _v95Sync(){
+ const key=_v95Key(_v95Revealed);
+ const rows=document.querySelectorAll('tr[data-v95row]');
+ for(const tr of rows){
+  const on=tr.dataset.v95row===key;
+  tr.classList.toggle('v95-revealed',on);
+  const td=tr.lastElementChild;if(!td)continue;
+  let btn=td.querySelector('.v95-set-remove');
+  if(on&&!btn){
+   btn=document.createElement('button');
+   btn.type='button';btn.className='v95-set-remove';btn.textContent='Remove';
+   btn.dataset.action='coach-set-remove';btn.dataset.id=_v95Revealed.id;btn.dataset.index=String(_v95Revealed.j);
+   btn.setAttribute('aria-label','Remove this set');
+   td.appendChild(btn);
+  }else if(!on&&btn)btn.remove();
+ }
+}
+function _v95Reveal(r){_v95Revealed=r;_v95Sync()}
+function _v95Apply(){
+ if(_v95Revealed){
+  const s=state.draft,rec=s?(s.exercises||[]).find(x=>x.id===_v95Revealed.id):null;
+  const t=rec?rec.sets[_v95Revealed.j]:null;
+  if(!rec||!t||t!==_v95Revealed.set||t.done||_isWarmup(t)||_isDrop(t)||_workingSets(rec).length<=1)_v95Revealed=null;
+ }
+ _v95Sync();
+ if(_v95Revealed&&!_v95RowEl(_v95Key(_v95Revealed)))_v95Revealed=null;
+}
+(function(){
+ let g=null,swallowKey=null,hoverT=null;
+ document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;
+  const tr=e.target&&e.target.closest?e.target.closest('tr[data-v95row]'):null;
+  const key=tr?tr.dataset.v95row:null;
+  if(_v95Revealed&&key!==_v95Key(_v95Revealed))_v95Reveal(null);
+  if(e.pointerType==='mouse'||!tr)return;
+  const cut=key.lastIndexOf(':');const id=key.slice(0,cut),j=Number(key.slice(cut+1));
+  const rec=(state.draft&&state.draft.exercises||[]).find(x=>x.id===id);
+  const set=rec?rec.sets[j]:null;if(!set)return;
+  g={pid:e.pointerId,id,j,set,x0:e.clientX,y0:e.clientY};
+ },{passive:true});
+ window.addEventListener('pointerup',e=>{
+  if(!g||e.pointerId!==g.pid)return;
+  const was=g;g=null;
+  const dx=e.clientX-was.x0,dy=e.clientY-was.y0;
+  const horiz=Math.abs(dx)>=1.6*Math.abs(dy);
+  if(dx<=-48&&horiz){
+   /* a decisive swipe: reveal, and swallow the click the
+      gesture ends with, so a swipe that started on the done
+      button can never also mark the set done (the toast's
+      v86 idiom, scoped to the swiped row) */
+   swallowKey=was.id+':'+was.j;
+   if(_v95Key(_v95Revealed)!==swallowKey){
+    _v95Reveal({id:was.id,j:was.j,set:was.set});
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+   }
+  }else if(dx>=48&&horiz){
+   if(_v95Key(_v95Revealed)===was.id+':'+was.j)_v95Reveal(null);
+  }else if(Math.abs(dx)<10&&Math.abs(dy)<10&&_v95Key(_v95Revealed)===was.id+':'+was.j){
+   if(!(e.target&&e.target.closest&&e.target.closest('.v95-set-remove')))_v95Reveal(null);
+  }
+ },{passive:true});
+ window.addEventListener('pointercancel',e=>{if(g&&e.pointerId===g.pid)g=null},{passive:true});
+ document.addEventListener('click',e=>{
+  if(!swallowKey)return;
+  const k=swallowKey;swallowKey=null;
+  /* The Remove button itself is exempt: the browser's
+     compatibility click lands where the finger lifted
+     (mid-row), never on a button that only appears at
+     reveal — but a fast deliberate tap on it must land. */
+  if(e.target&&e.target.closest&&e.target.closest('.v95-set-remove'))return;
+  const tr=e.target&&e.target.closest?e.target.closest('tr[data-v95row]'):null;
+  if(tr&&tr.dataset.v95row===k){e.preventDefault();e.stopPropagation()}
+ },true);
+ if(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches){
+  document.addEventListener('pointerover',e=>{
+   if(e.pointerType!=='mouse')return;
+   const tr=e.target&&e.target.closest?e.target.closest('tr[data-v95row]'):null;
+   if(!tr||tr.dataset.v95row===_v95Key(_v95Revealed))return;
+   const key=tr.dataset.v95row,cut=key.lastIndexOf(':');
+   const id=key.slice(0,cut),j=Number(key.slice(cut+1));
+   const rec=(state.draft&&state.draft.exercises||[]).find(x=>x.id===id);
+   const set=rec?rec.sets[j]:null;if(!set)return;
+   clearTimeout(hoverT);hoverT=setTimeout(()=>_v95Reveal({id,j,set}),150);
+  });
+  document.addEventListener('pointerout',e=>{
+   if(e.pointerType!=='mouse')return;
+   const tr=e.target&&e.target.closest?e.target.closest('tr[data-v95row]'):null;
+   if(!tr)return;
+   if(e.relatedTarget&&tr.contains(e.relatedTarget))return;
+   clearTimeout(hoverT);
+   if(tr.dataset.v95row===_v95Key(_v95Revealed))_v95Reveal(null);
+  });
+ }
+})();
 let navStack=[];
 /* v22 navigation model (standard mobile pattern, like Apple HIG / Material):
    - Root destinations (Home, Workout, Plan, Diet, and the More/sidebar
@@ -5004,8 +5140,8 @@ function makeDraft(id){
    sets, swap, history, volume and Core Score) plus a template entry in
    draft.absExercises; nothing is stored when no abs are added. */
 const CORE_PARTS=['abs-upper','abs-lower','abs-obliques','core-stability'];
-const ABS_DEFAULTS={'abs-upper':{sets:3,low:10,high:15,reps:'3 \u00d7 10\u201315',rest:'60 sec',restSec:60},'abs-lower':{sets:3,low:8,high:12,reps:'3 \u00d7 8\u201312',rest:'60 sec',restSec:60},'abs-obliques':{sets:2,low:10,high:15,reps:'2 \u00d7 10\u201315',rest:'60 sec',restSec:60},'core-stability':{sets:3,low:8,high:12,reps:'3 \u00d7 8\u201312',rest:'60 sec',restSec:60}};
-const ABS_OVERRIDES={'ab-wheel-rollout':{sets:3,low:6,high:10,reps:'3 \u00d7 6\u201310'},'plank':{sets:3,low:30,high:45,reps:'3 \u00d7 30\u201345 sec'},'side-plank':{sets:2,low:20,high:30,reps:'2 \u00d7 20\u201330 sec / side'},'dead-bug':{sets:3,low:8,high:10,reps:'3 \u00d7 8\u201310 / side'},'mountain-climbers':{sets:3,low:20,high:30,reps:'3 \u00d7 20\u201330'}};
+const ABS_DEFAULTS={'abs-upper':{sets:3,low:10,high:15,reps:'3 \u00d7 10\u201315',rest:'60 sec',restSec:60},'abs-lower':{sets:3,low:8,high:12,reps:'3 \u00d7 8\u201312',rest:'60 sec',restSec:60},'abs-obliques':{sets:3,low:10,high:15,reps:'3 \u00d7 10\u201315',rest:'60 sec',restSec:60},'core-stability':{sets:3,low:8,high:12,reps:'3 \u00d7 8\u201312',rest:'60 sec',restSec:60}};
+const ABS_OVERRIDES={'ab-wheel-rollout':{sets:3,low:6,high:10,reps:'3 \u00d7 6\u201310'},'plank':{sets:3,low:30,high:45,reps:'3 \u00d7 30\u201345 sec'},'side-plank':{sets:3,low:20,high:30,reps:'3 \u00d7 20\u201330 sec / side'},'oblique-crunch':{reps:'3 \u00d7 10\u201315 / side'},'dead-bug':{sets:3,low:8,high:10,reps:'3 \u00d7 8\u201310 / side'},'mountain-climbers':{sets:3,low:20,high:30,reps:'3 \u00d7 20\u201330'}};
 const absTemplateFor=id=>{const base=ABS_DEFAULTS[muscleOf(id)]||ABS_DEFAULTS['core-stability'];const t={...base,...(ABS_OVERRIDES[id]||{})};return{id,sets:t.sets,low:t.low,high:t.high,reps:t.reps,rest:t.rest,restSec:t.restSec,abs:true}};
 const corePool=()=>APP.exercises.filter(e=>CORE_PARTS.includes(muscleOf(e.id)));
 const coreScoreIds=()=>[...new Set([...AB_IDS,...corePool().map(e=>e.id)])];
@@ -5890,10 +6026,16 @@ function coachSetRowsHtml(item,record,s){
      there are the AMRAP evidence the training-max sheet later reads. */
   const amrap=Boolean(item.tm&&!warm&&!drop&&!isDeloadSession(s)&&workN===mainTotal&&Number(item.low)>0);
   const label=warm?'Warm-up '+n:drop?'Drop set '+n:'Set '+n+(fail?' to failure':'');
+  /* v95: an un-done working set can be removed for today (the
+     swipe-revealed Remove that _v95Sync paints); done sets,
+     warm-ups and drops are never offered it, the last working
+     set always stays, and editing a saved session is not the
+     live workout, so it is not offered there either. */
+  const removable=!warm&&!drop&&!t.done&&mainTotal>1&&!coachIsEditing(s);
   const cell=warm?`<button class="coach-w v63-set-del" data-action="coach-warmup-del-${esc(item.id)}-${j}" aria-label="Remove warm-up ${n}" title="Warm-up — tap to remove">W${n}</button>`
    :drop?`<button class="coach-w v63-set-del" data-action="coach-drop-del" data-id="${esc(item.id)}" data-index="${j}" aria-label="Remove drop set ${n}" title="Drop set — tap to remove">D${n}</button>`
    :n+(fail?'<span class="v53-fail" title="Taken to failure">Max</span>':'')+(amrap?`<span class="v53-amrap" title="Top set — as many clean reps as you can, minimum ${esc(item.low)}">${esc(item.low)}+</span>`:'');
-  return `<tr class="${t.done?'done':''} ${warm?'coach-warmup-row':''} ${drop?'v53-drop-row':''}"><td class="set-index">${cell}${pr?'<span class="coach-pr" title="Personal record">PR</span>':''}</td><td><input aria-label="${label} weight" class="set-input" type="text" inputmode="decimal" data-ex="${esc(item.id)}" data-index="${j}" data-field="weight" value="${esc(fromLb(t.weightLb))}"></td><td><input aria-label="${label} reps" class="set-input" type="text" inputmode="numeric" placeholder="${target!=null&&Number(target)>0?esc(target):''}" data-ex="${esc(item.id)}" data-index="${j}" data-field="reps" value="${esc(t.reps??'')}"></td><td><button class="set-done ${t.done?'checked':''}" aria-label="${t.done?'Unmark':'Complete'} ${label.toLowerCase()}" data-action="set-${esc(item.id)}-${j}">${t.done?'✓':'○'}</button></td></tr>`;
+  return `<tr class="${t.done?'done':''} ${warm?'coach-warmup-row':''} ${drop?'v53-drop-row':''} ${removable?'v95-removable':''}"${removable?` data-v95row="${esc(item.id)}:${j}"`:''}><td class="set-index">${cell}${pr?'<span class="coach-pr" title="Personal record">PR</span>':''}</td><td><input aria-label="${label} weight" class="set-input" type="text" inputmode="decimal" data-ex="${esc(item.id)}" data-index="${j}" data-field="weight" value="${esc(fromLb(t.weightLb))}"></td><td><input aria-label="${label} reps" class="set-input" type="text" inputmode="numeric" placeholder="${target!=null&&Number(target)>0?esc(target):''}" data-ex="${esc(item.id)}" data-index="${j}" data-field="reps" value="${esc(t.reps??'')}"></td><td><button class="set-done ${t.done?'checked':''}" aria-label="${t.done?'Unmark':'Complete'} ${label.toLowerCase()}" data-action="set-${esc(item.id)}-${j}">${t.done?'✓':'○'}</button></td></tr>`;
  }).join('');
 }
 /* ----- duration + budget ----- */
@@ -6606,6 +6748,12 @@ function _v53Action(action,target,cfg,s){
  if(action==='coach-drop-del'){
   const rec=recOf();const j=Math.round(Number(target.dataset.index));
   if(rec&&_isDrop(rec.sets[j])){rec.sets.splice(j,1);save();render()}return true}
+ if(action==='coach-set-remove'){ /* v95: the swipe-revealed Remove — one un-done working set, for today only; the plan itself is never touched */
+  const rec=recOf();const j=Math.round(Number(target.dataset.index));
+  const t=rec?rec.sets[j]:null;
+  if(rec&&t&&!_isWarmup(t)&&!_isDrop(t)&&!t.done&&_workingSets(rec).length>1&&!coachIsEditing(s)){
+   rec.sets.splice(j,1);_v95Reveal(null);save();render()}
+  return true}
  if(action==='coach-failure'){
   const rec=recOf();if(!rec)return true;
   const main=_workingSets(rec);const last=main[main.length-1];if(!last)return true;
@@ -10253,7 +10401,7 @@ function renderPlan(){const _prog=activeProgram();if(!_prog&&!state.draft&&!stat
  return `<div class="today-bar"><div class="today-bar-main"><strong>Today: ${esc(t.name)}</strong>${t.focus?`<span>${esc(plainMeta(t.focus))}</span>`:''}${t.exercises?`<span>${t.exercises.length} exercises${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(t)?', about '+coachDayEstimate(t).minutes+' min':''}</span>`:''}</div><button class="btn" data-action="start-${esc(t.id)}">Start</button></div>`})()}
 <h1 class="page-title" style="margin-top:26px">${_prog?'Your week.':'Train without a program.'}</h1>${_prog&&_prog.id!=='current'?`<div class="statrow" style="margin-top:16px">${statTile('Training days',planDays().length,'In this program')}${statTileSplit('Per session',_prog.sessionMin)}</div>`:`<p class="sub">${_prog?'':'The suggested starter split, there when you want a session. Nothing is scheduled until you start a program. '}Four focused lifting days, one optional accessory day. About 40–55 minutes per session, including warm-up and cardio.</p>`}<div class="quiet-row" style="margin-top:8px">${button('Exercise library, photos and form tips','nav-guide','quiet')}</div><div class="daygrid" style="margin-top:24px">${planDays().map(d=>`<div class="daycard ${dayOfWeek()===d.id?'today':''}"><div class="dayhead"><span class="daylabel">${esc((d.weekday||d.short||'').toUpperCase())}${dayOfWeek()===d.id?', TODAY':''}</span><span class="tag gray">${d.exercises.length} EXERCISES</span></div><h3>${esc(d.name)}</h3><p class="sub">${esc(plainMeta(d.focus))}</p><div class="divider"></div><div class="mini-list">${applyPlanSwaps(d.id,d.exercises).map((shown,ei)=>{const e=d.exercises[ei];const disp=shown.id;return _v69ExRow(disp,e.reps+(e.rest==='paired'?', paired':e.rest?', '+e.rest+' rest':''),`<button class="btn plan-swap" data-action="swap-plan-${esc(d.id)}-${esc(e.id)}" aria-label="Swap ${esc(exFor(disp).name)}">Swap</button>`,disp!==e.id?' <span class="tag">Swapped</span>':'')}).join('')}</div><div class="cardfoot"><p class="cardfoot-meta">${ic('clock')} ${coachOn()&&coachSettings().duration!==false&&coachDayEstimate(d)?'About '+coachDayEstimate(d).minutes+' min total, including ':''}${d.cardio} min cardio${d.mobility?' + mobility':''}</p>${button(state.draft?.dayId===d.id?'Resume workout':'Start workout','start-'+d.id,(state.draft?.dayId===d.id||dayOfWeek()===d.id?'':'secondary ')+'cardfoot-btn')}</div></div>`).join('')}</div><section class="card" style="margin-top:20px"><h3>How to progress</h3><p class="sub">Hit the top of the rep range on every set, and the coach adds a little weight next time.</p><details class="info-more"><summary>The full rules</summary><p>Warm up for 7–10 minutes. Leave around 2 reps in reserve on most sets (3 in week one). The coach uses double progression: when every working set reaches the top of its rep range with clean technique, next time adds one small, loadable increment and resets the rep targets to the bottom of the range; otherwise the weight stays and you chase one more rep. Every suggestion shows its reason in the workout and can be edited, big dumbbell jumps are earned with extra reps first, and training-max and deload work are never auto-progressed. Paired movements alternate before resting. Aim to build toward 150 minutes of moderate cardio weekly, including walks outside the gym.</p></details></section>`}
 function renderWorkout(){const s=state.draft;if(!s)return renderPlan();const day={...(DAYS[s.dayId]||{}),weekday:DAYS[s.dayId]?.weekday||allPrograms().flatMap(p=>programDays(p)).find(d=>d.id===s.dayId)?.weekday||'',name:s.dayName||DAYS[s.dayId]?.name||'Workout',focus:s.dayFocus||DAYS[s.dayId]?.focus||'',cardio:s.dayCardio??DAYS[s.dayId]?.cardio??8};if(s.dayExercises&&s.dayExercises.length)day.exercises=s.dayExercises;const nextEx=_v54NextRecord(s); /* v54: next-up respects whose turn it is in a pair */const nextTxt=(()=>{if(!nextEx)return 'All sets done — finish strong!';const row=nextEx.sets.find(t=>!t.done&&!_isDrop(t)); /* v53: next-up never points at a drop row */const work=_workingSets(nextEx);if(row&&_isWarmup(row)){const wn=nextEx.sets.filter(t=>_isWarmup(t)).indexOf(row)+1;return `Next: ${esc(exFor(nextEx.id).name)}, warm-up ${wn}`}return `Next: ${esc(exFor(nextEx.id).name)}, set ${work.findIndex(t=>!t.done)+1} of ${work.length}`})();const completed=allCompletedSets(s),total=totalSets(s),percent=Math.round(completed/Math.max(total,1)*100);return `<div class="workout-head"><div><div class="eyebrow">${coachIsEditing(s)?'EDITING SAVED WORKOUT':'LIVE SESSION'}${day.weekday?', '+esc(day.weekday.toUpperCase()):''}</div><h1 style="margin-top:7px">${esc(day.name)}</h1><p class="sub">${esc(plainMeta(day.focus))}</p><div class="workout-info"><label class="chip">${ic('calendar')} <input aria-label="Workout date" type="date" data-session-field="date" value="${esc(s.date)}" style="background:transparent;color:var(--text);border:0;max-width:160px;min-height:44px;height:44px"></label></div></div><div class="workout-controls">${button('Exercise library','nav-guide','secondary smallbtn')}</div></div><div class="progress-caption"><span>${completed} of ${total} sets done</span><strong>${percent}%</strong></div><div class="progress-track"><div class="progress-fill" style="width:${percent}%"></div></div><div class="nextup">${nextTxt}</div>${healthWorkoutHtml(s)}${coachWorkoutBarHtml(s)}${rescueBarHtml(s)}${draftProgramPill(s)}<div class="exercise-list gym-mode">${day.exercises.map((item,i)=>renderExercise(item,i,s)).join('')}</div>${absSectionHtml(s)}<section class="cardio-box"><div class="cardhead" style="margin:0"><div><div class="eyebrow">FINISH STRONG</div><h3 style="margin-top:5px">Cardio & session notes</h3></div><span class="tag gray">${day.cardio} MIN</span></div><div class="cardio-fields"><div class="field"><label for="cardio-min">Cardio minutes</label><input id="cardio-min" data-session-field="cardioMin" type="text" inputmode="numeric" placeholder="${day.cardio}" value="${esc(s.cardioMin)}"></div><div class="field"><label for="cardio-rpe">Cardio effort (1–10)</label><input id="cardio-rpe" data-session-field="cardioRpe" type="text" inputmode="numeric" value="${esc(s.cardioRpe)}" placeholder="e.g. 5"></div><div class="field field--wide-sm"><label for="energy">How you felt</label><select id="energy" data-session-field="energy"><option value="">Select</option>${['Great','Good','Okay','Tough'].map(x=>`<option value="${x}" ${s.energy===x?'selected':''}>${x}</option>`).join('')}</select></div></div>${coachIsEditing(s)?`<div class="field" style="margin-top:13px"><label for="session-duration">Duration (minutes)</label><input id="session-duration" data-session-field="durationMinEdit" type="text" inputmode="numeric" placeholder="Not recorded" value="${saneDurationMin(s)??''}"></div>`:''}<div class="field" style="margin-top:13px"><label for="session-notes">Notes (optional)</label><textarea id="session-notes" data-session-field="notes" maxlength="2000" placeholder="Energy, equipment changes, aches, a personal best">${esc(s.notes)}</textarea></div>${day.mobility?`<p class="hint">Optional day also includes ${day.mobility} minutes of mobility.</p>`:''}</section><div class="finishbar"><div><strong>${coachIsEditing(s)?'Done editing?':'Ready to wrap up?'}</strong><div class="statrow" style="margin-top:10px">${statTile('Sets',completed+' / '+total,'Done')}${statTile('Lifted',fmtVolume(sessionVolume(s)),'Total volume')}</div>${coachIsEditing(s)?'<p class="hint">The original date and duration stay unless you change the date above.</p>':`<p class="hint">Elapsed <strong id="finish-elapsed">${sessionMins(s)} min</strong> this session.</p>`}</div>${button(coachIsEditing(s)?'Save changes':'Finish & save workout','finish')}</div><p class="hint" style="text-align:center;margin-top:13px">Your entries save automatically in this browser.</p><div class="quiet-row" style="justify-content:center">${button(coachIsEditing(s)?'Discard these edits':'Discard workout','discard','quiet quiet-danger')}</div>`}
-function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder"${_phWait(e.images&&e.images[0],'thumb',esc(e.name)+' demonstration')}>${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">PAIR ${_pair[0].id===item.id?'A':'B'}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${_pair&&expanded!==item.id?'':e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img ${_phSrc(img)} alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} Photos coming soon — use the form cue${e.video?' and the form video':''} in this card.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}<span class="muted small ex-rest-note">${esc(item.rest)} rest</span><button class="btn ghost smallbtn" data-action="swap-${esc(item.id)}">${ic('repeat')} Swap exercise</button>${item.abs?`<button class="btn ghost smallbtn" data-action="abs-remove-${esc(item.id)}">${ic('x')} Remove</button>`:item.added===true?`<button class="btn ghost smallbtn" data-action="heat-remove-${esc(item.id)}">${ic('x')} Remove</button>`:''}${lastForExercise(item.id,s.id)?`<button class="btn ghost smallbtn" data-action="fill-prev-${esc(item.id)}">Fill from last time</button>`:''}</div>${record.swappedFrom?`<div class="swapback-row"><p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers.</p><button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></div>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are targets — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure.</p></details></div>`:''}</article>`}
+function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder"${_phWait(e.images&&e.images[0],'thumb',esc(e.name)+' demonstration')}>${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">PAIR ${_pair[0].id===item.id?'A':'B'}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${_pair&&expanded!==item.id?'':e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img ${_phSrc(img)} alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} Photos coming soon — use the form cue${e.video?' and the form video':''} in this card.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}<span class="muted small ex-rest-note">${esc(item.rest)} rest</span><button class="btn ghost smallbtn" data-action="swap-${esc(item.id)}">${ic('repeat')} Swap exercise</button>${item.abs?`<button class="btn ghost smallbtn" data-action="abs-remove-${esc(item.id)}">${ic('x')} Remove</button>`:item.added===true?`<button class="btn ghost smallbtn" data-action="heat-remove-${esc(item.id)}">${ic('x')} Remove</button>`:''}${lastForExercise(item.id,s.id)?`<button class="btn ghost smallbtn" data-action="fill-prev-${esc(item.id)}">Fill from last time</button>`:''}</div>${record.swappedFrom?`<div class="swapback-row"><p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers.</p><button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></div>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are targets — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure. To do one set fewer today, swipe left on a set you have not done and tap Remove. It changes today only — your plan still shows the full sets next time.</p></details></div>`:''}</article>`}
 let _foodUndo=null; /* v59 QA BUG-27: one stray tap is undoable */
 let _historyLimit=40; /* v59 QA BUG-34: 540 sessions rendered every row (~1s). Recent first, more on tap. */
 function healthHistoryLineHtml(s){
@@ -12341,7 +12489,7 @@ function _v80After(){
   main.animate([{opacity:.25,transform:'translateX(-26px)'},{opacity:1,transform:'translateX(0)'}],{duration:240,easing:EASE});
  }
 }
-function render(){_v80Begin();if(builderDraft)_builderPersist();const _sy=window.scrollY||0;_sheetMemo=_captureSheet();_sheetMemoFresh=true; /* detaching #modal-host to preserve it resets its scrollTop, so the pre-render capture is the truth */try{document.body.dataset.view=view}catch(e){}if(guideImgObserver){guideImgObserver.disconnect();guideImgObserver=null}ensureProgramRun();const content=({dashboard:renderDashboard,plan:renderPlan,workout:renderWorkout,history:renderHistory,progress:renderProgress,guide:renderGuide,settings:renderSettings,diet:renderDiet,programs:renderPrograms,builder:renderBuilder,health:renderHealth,proof:()=>(typeof ProofStory!=='undefined'?ProofStory.renderProof():renderDashboard())}[view]||renderDashboard)();const _oldHost=$('#modal-host');$('#app').innerHTML=shell(content);try{_v67Apply()}catch(e){} /* v67 layout layer; a layout fault must never take a page down */try{_v70Apply()}catch(e){}try{_v72MenuWire()}catch(e){} /* v72: More menu drag handles, once the Settings DOM exists */if(_oldHost){const _nh=$('#modal-host');if(_nh&&_nh!==_oldHost)_nh.replaceWith(_oldHost)} /* v59 QA BUG-04: a page render never rebuilds an open sheet */try{_v80After()}catch(e){} /* v80: transition director */if(pendingExpandAnim){const _eb=document.querySelector('#exercise-'+pendingExpandAnim+' .exercise-body');pendingExpandAnim=null;if(_eb&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)_eb.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease'})}renderModal();if(view==='guide'){applyGuideFilters();setupGuideImages()}syncSheetScrollLock();if(_sy&&Math.abs((window.scrollY||0)-_sy)>1)window.scrollTo({top:_sy,behavior:'instant'})}
+function render(){_v80Begin();if(builderDraft)_builderPersist();const _sy=window.scrollY||0;_sheetMemo=_captureSheet();_sheetMemoFresh=true; /* detaching #modal-host to preserve it resets its scrollTop, so the pre-render capture is the truth */try{document.body.dataset.view=view}catch(e){}if(guideImgObserver){guideImgObserver.disconnect();guideImgObserver=null}ensureProgramRun();const content=({dashboard:renderDashboard,plan:renderPlan,workout:renderWorkout,history:renderHistory,progress:renderProgress,guide:renderGuide,settings:renderSettings,diet:renderDiet,programs:renderPrograms,builder:renderBuilder,health:renderHealth,proof:()=>(typeof ProofStory!=='undefined'?ProofStory.renderProof():renderDashboard())}[view]||renderDashboard)();const _oldHost=$('#modal-host');$('#app').innerHTML=shell(content);try{_v67Apply()}catch(e){} /* v67 layout layer; a layout fault must never take a page down */try{_v70Apply()}catch(e){}try{_v72MenuWire()}catch(e){} /* v72: More menu drag handles, once the Settings DOM exists */if(_oldHost){const _nh=$('#modal-host');if(_nh&&_nh!==_oldHost)_nh.replaceWith(_oldHost)} /* v59 QA BUG-04: a page render never rebuilds an open sheet */try{_v80After()}catch(e){}try{_v95Apply()}catch(e){} /* v95: the set-remove reveal is re-validated and re-painted after every render */ /* v80: transition director */if(pendingExpandAnim){const _eb=document.querySelector('#exercise-'+pendingExpandAnim+' .exercise-body');pendingExpandAnim=null;if(_eb&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)_eb.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease'})}renderModal();if(view==='guide'){applyGuideFilters();setupGuideImages()}syncSheetScrollLock();if(_sy&&Math.abs((window.scrollY||0)-_sy)>1)window.scrollTo({top:_sy,behavior:'instant'})}
 let _sheetMemo=null,_sheetMemoFresh=false;
 function _sheetKey(){return modal?modal.type+'|'+(modal.view||'')+'|'+(modal.key||modal.exerciseId||modal.id||''):''}
 function _sheetScroller(sheet){return sheet?(sheet.querySelector(':scope > .sheet-scroll')||sheet):null}

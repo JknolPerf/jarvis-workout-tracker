@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v94. This guide explains the systems, the
+*Written against app version v95. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v94-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v95-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,27 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v95 — all obliques at three sets, and a set can be left
+behind for today.** The abs finisher's one light default is
+gone: the abs-obliques base is 3 sets like the other areas
+(the professional-standards check found 2 was the finisher's
+time budget, not any published standard — no authority doses
+obliques below the rest of the wall), side plank's timed
+override rises to 3 sets of the same holds with it, and the
+oblique crunch label finally states its per-side convention
+("3 × 10–15 / side", the way dead bug and side plank already
+read; the exercise is performed one side at a time). Templates
+only — stored sessions and presets are never rewritten, and
+the finisher estimate simply reads longer. The same round
+adds the top apps' bad-day escape hatch, on the owner's
+interaction pick: swipe left on a working set you have not
+done and the row slides to reveal a Remove button (Strong's
+and iOS Mail's pattern); the swipe only reveals, the tap
+removes, a done set is never offered it, the last working set
+always stays, and the removal is session-only, so the plan
+shows the full sets next time. A mouse gets the same reveal
+on hover. Exhibits M54 (obliques) and M55 (swipe Remove)
+guard both changes.
 **v94 — assisted-exercise records tell the truth.** On "Pull-up /
 assisted / pulldown" the logged number is help, not load, and the
 record engine was the one surface still reading it as load — so
