@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v98. This guide explains the systems, the
+*Written against app version v99. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v98-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v99-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,34 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v99 — session effort and training load (level-up wave F3).**
+One optional question at the end of a session, "How hard was
+that session?", answered 1-10, stored on the session as
+`effort` and cleaned like every other field (whole number
+1-10 or absent; absent stays absent, so old backups round-trip
+unchanged). The row rides the finish card — the moment the
+design names — and the same row on the session's own History
+page keeps the rating changeable afterwards; exactly one of
+the two renders at a time (the History row steps aside while
+the finish card is up). Tapping the lit number again clears
+it. Training load is Foster's session RPE — rating x minutes
+(Foster et al. 2001; Haddad et al. 2017) — compared as rolling
+windows that end today: the last 7 days against a typical
+week from the 28 days before, answered in one of four word
+bands (`_v99LoadData`), never a score, a percentage or a
+ratio. A session counts only with a rating AND a trusted
+duration; a missing half is left out, never guessed. The
+Progress card appears only with at least four rated sessions
+across the 35 days and one in each window — below that, no
+surface, the health cards' rule. It sits outside the health
+card on purpose: effort is typed in, load is arithmetic, so
+the line works in full with no watch or health data at all.
+The one coach sentence it can add (harder weeks in a row, or
+one much-harder week) is a heads-up that changes nothing.
+The rating is private in the RIR class: the share-card model
+never reads it and the CSV never carries it, both proven in
+the gate. Museum exhibit M67 guards the row and the card.
+
 **v98 — a rest timer you can feel (level-up wave F2).** Three
 additions to the existing rest float; the timer's numbers and
 behaviour are unchanged. (1) Wake lock: a live session (a draft

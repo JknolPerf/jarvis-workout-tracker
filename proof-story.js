@@ -41,7 +41,7 @@
    built from a plain model object whose fields are training numbers
    only (sessions, sets, reps, volume, lift loads, dates, streaks).
    The model builder never reads state.health, bodyweight, measurements,
-   check-ins, effort/RIR (index.html: effort is "NEVER in CSV or any
+   check-ins, effort/RIR and the session effort rating (index.html: effort is "NEVER in CSV or any
    future share card"), cardio RPE, energy, pain/adjustment detail,
    session notes, or any personal name — the app stores no name and
    this module adds none. Bodyweight is never on a card in any form;
