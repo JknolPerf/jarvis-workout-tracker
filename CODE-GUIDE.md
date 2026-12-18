@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v95. This guide explains the systems, the
+*Written against app version v96. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v95-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v96-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,30 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v96 — the session share cards, rebuilt on the top apps'
+pattern.** The summary card is its own composition now: the
+program and week the session stored, the hero volume with its
+real-world comparison line, a record ribbon, the fixed stat
+band, the top sets with New record tags and an honest remainder
+line when the session ran longer than the card, and a context
+strip (streak, workout number) — painted at the poster size and,
+from the same model, the taller story size, chosen in the share
+sheet (state.shareCardFormat, whitelisted on import; old backups
+get the poster). The full card trades its prose stats line for a
+totals panel and gives every exercise its own subtotal — working
+sets and volume on the app's own counting — with the top set set
+in the bright weight. Session records on both cards come from
+Coach's detection, the same source as the in-app badges, so an
+assisted record reads as a record here too, in v94's wording:
+the set as logged, never a computed load. The module's older
+e1RM walk still serves the all-time story and PR cards. A
+cardio-only session headlines its cardio minutes instead of a
+zero. The privacy construction is unchanged: the card model is
+built from training data only, and cardLines enumerates every
+drawn string — the summary card's layout is computed once, in
+layoutSummary, and shared by the painter and the enumeration,
+so the two can never disagree.
+
 **v95 — all obliques at three sets, and a set can be left
 behind for today.** The abs finisher's one light default is
 gone: the abs-obliques base is 3 sets like the other areas

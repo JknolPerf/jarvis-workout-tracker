@@ -159,7 +159,45 @@
           return { current: Number(opts.streaks.current) || 0, best: Number(opts.streaks.best) || 0 };
         try { if (typeof streaks === 'function') { var s = streaks(); if (s) return { current: s.current || 0, best: s.best || 0 }; } } catch (e) { /* fall through */ }
         return { current: 0, best: 0 };
-      }
+      },
+      /* v96: what the share cards may know about the session's
+         program — the name and week the session itself stored
+         (makeDraft writes programName/programWeek; the import
+         normalizer keeps both), plus the program's week count.
+         Null unless all three are known: the card never guesses
+         a program line. */
+      programFor: function (s) {
+        if (typeof opts.programFor === 'function') {
+          try { return opts.programFor(s) || null; } catch (e) { return null; }
+        }
+        if (!s || typeof s !== 'object') return null;
+        var name = typeof s.programName === 'string' ? s.programName.trim() : '';
+        var week = Math.round(Number(s.programWeek) || 0);
+        if (!name || !(week >= 1) || !s.programId) return null;
+        var weeks = 0;
+        try {
+          if (typeof programById === 'function') {
+            var p = programById(s.programId);
+            if (p && Number(p.weeks) > 0) weeks = Math.round(Number(p.weeks));
+          }
+        } catch (e) { /* fall through to the run */ }
+        if (!weeks) {
+          var st = appState(), runs = [];
+          if (st.programRun) runs.push(st.programRun);
+          if (Array.isArray(st.programRuns)) runs = runs.concat(st.programRuns);
+          for (var i = 0; i < runs.length; i++)
+            if (runs[i] && runs[i].programId === s.programId && Number(runs[i].weeks) > 0) { weeks = Math.round(Number(runs[i].weeks)); break; }
+        }
+        if (!weeks) return null;
+        return { name: cap(name, 44), week: Math.min(week, weeks), weeks: weeks };
+      },
+      /* v96: the profile bodyweight, ONLY as a scoring input to
+         Coach's record detection for the one assisted exercise —
+         the same input the in-app badges use. It is never put in
+         a card model and never drawn; without it Coach falls back
+         to least-help records, exactly as it does in the app. */
+      bodyweightLb: (typeof opts.bodyweightLb === 'number' && isFinite(opts.bodyweightLb))
+        ? opts.bodyweightLb : undefined
     };
   }
 
@@ -202,6 +240,98 @@
   function assistedIds() {
     var C = coach();
     return (C && Array.isArray(C.ASSISTED_IDS)) ? C.ASSISTED_IDS : ['pull-up-assisted-pulldown'];
+  }
+  /* v96: one set's tonnage, the app's rule (_setVolumeLb when the
+     app is present, the same rule written out when it is not):
+     external load only — assisted help is help, plank seconds are
+     seconds, unloaded reps are reps. */
+  function setVolLb(t, id) {
+    if (typeof _setVolumeLb === 'function') { try { return _setVolumeLb(t, id) || 0; } catch (e) { /* fall through */ } }
+    if (id === 'plank' || id === 'side-plank' || assistedIds().indexOf(id) >= 0) return 0;
+    var w = loadOf(t), r = repsOf(t);
+    return w > 0 ? w * r : 0;
+  }
+  /* The set topSetText() would name, as an object, so the full card
+     can point at it in the drawn list. Same selection: the best
+     gating e1RM among loaded main sets (load itself past ten reps),
+     else the most-repeated unloaded set. */
+  function topSetObj(e) {
+    var main = doneMain(e).filter(function (t) { return repsOf(t) > 0; });
+    if (!main.length) return null;
+    var loaded = main.filter(function (t) { return loadOf(t) > 0; });
+    if (loaded.length) {
+      var best = loaded[0], bestScore = -1;
+      loaded.forEach(function (t) {
+        var v = e1rmOf(loadOf(t), repsOf(t));
+        var score = v != null ? v : loadOf(t);
+        if (score > bestScore) { bestScore = score; best = t; }
+      });
+      return best;
+    }
+    var top = main[0];
+    main.forEach(function (t) { if (repsOf(t) > repsOf(top)) top = t; });
+    return top;
+  }
+  /* v96 (design §3.4): the session's records from the SAME source
+     the in-app badges use — Coach's PR detection, post-v94 — never
+     this module's older e1RM walk, which excludes the assisted
+     exercise by a rule v94 retired. The walk still serves the
+     all-time surfaces (story and PR cards); session cards speak
+     Coach's language. Per set, exactly as the badges compute it:
+     priors are the sessions before this one, the candidates are
+     this exercise's done gating sets up to and including the set
+     being judged, and a record is any live PR. The app's own
+     per-set choke point (coachPRsFor) is NOT used: it answers for
+     the finish moment only — its editing check treats every
+     saved session as being edited, so it would report no records
+     for any saved session, ever. detectPRs with the same priors
+     and the same settings gates IS the badges' engine. The
+     bodyweight reaches Coach as a scoring input only (see
+     ctx.bodyweightLb); no number Coach computes is put on a
+     card — a record is a name and a count. */
+  function sessionPRs(c, s) {
+    var out = { ids: {}, names: [], count: 0 };
+    var C = coach();
+    if (!C || typeof C.detectPRs !== 'function' || !s) return out;
+    /* The user's own switches govern the card exactly as they
+       govern the badges: coach off, or records off, no records. */
+    try {
+      if (typeof coachOn === 'function' && !coachOn()) return out;
+      if (typeof coachSettings === 'function' && coachSettings().prs === false) return out;
+    } catch (e) { /* settings unreadable: judge the sets plainly */ }
+    var idx = c.sessions.indexOf(s);
+    var prior = idx > 0 ? c.sessions.slice(0, idx) : [];
+    var bw = c.bodyweightLb;
+    if (bw === undefined && typeof coachBodyweightLb === 'function') {
+      try { bw = coachBodyweightLb(); } catch (e) { bw = null; }
+    }
+    (s.exercises || []).forEach(function (e) {
+      if (!e || !e.id || out.ids[e.id]) return;
+      var sets = Array.isArray(e.sets) ? e.sets : [];
+      var hit = false;
+      for (var j = 0; j < sets.length && !hit; j++) {
+        var t = sets[j];
+        if (!t || !t.done || isWarm(t) || isDrop(t)) continue;
+        var upto = sets.slice(0, j + 1).filter(function (x) { return x && x.done && !isWarm(x) && !isDrop(x); });
+        var prs = [];
+        try {
+          prs = C.detectPRs(prior, e.id, t, upto.length ? upto : [t],
+            { bodyweightLb: bw == null ? null : bw })
+            .filter(function (p) { return p && p.live; });
+        } catch (err) { prs = []; }
+        if (prs.length) hit = true;
+      }
+      if (hit) { out.ids[e.id] = true; out.names.push(cap(c.exName(e.id), 36)); out.count++; }
+    });
+    return out;
+  }
+  /* The program context line, or '' when the session is not part
+     of a run whose week count is known. */
+  function programLineFor(c, s) {
+    var p = null;
+    try { p = c.programFor(s); } catch (e) { p = null; }
+    if (!p || !p.name || !(p.week >= 1) || !(p.weeks >= 1)) return '';
+    return p.name + ' — Week ' + p.week + ' of ' + p.weeks;
   }
 
   /* ---------------- formatting ---------------- */
@@ -672,6 +802,11 @@
   function cardDetailPref() {
     return appState().shareCardDetail === 'summary' ? 'summary' : 'full';
   }
+  /* v96: the summary card's shape — the poster by default, the
+     taller story size when the user picks it in the share sheet. */
+  function cardFormatPref() {
+    return appState().shareCardFormat === 'story' ? 'story' : 'poster';
+  }
   function setText(t, u) {
     var r = repsOf(t);
     var base = loadOf(t) > 0 ? fLoad(loadOf(t), u) + ' × ' + r : r + ' reps';
@@ -679,22 +814,39 @@
     if (t && t.type === 'failure') return base + ' to failure';
     return base;
   }
-  function fullSession(c, s, u, stats) {
+  /* v96: record pills come from sessionPRs (Coach's detection —
+     see §3.4 in the round's design), the same single source as the
+     summary card's ribbon and row tags, and each exercise carries
+     its own subtotal in the app's own conventions: the working-set
+     count (done main sets — drop sets are not working sets) and
+     the drawn volume on the _setVolumeLb rule (drop sets count in
+     volume, warm-ups in neither), plus the index of the set
+     topSetText would name, so the painter can set it in the bright
+     weight. The prose stats line is gone; the totals live in the
+     panel now (cardModel builds them). */
+  function fullSession(c, s, u, prInfo) {
     var records = {};
     (s.exercises || []).forEach(function (e) { if (e && e.id && !records[e.id]) records[e.id] = e; });
-    var prIds = {};
-    strengthWalk(c).prs.forEach(function (x) {
-      if (s.id ? x.sessionId === s.id : x.date === s.date) prIds[x.exerciseId] = true;
-    });
+    var prIds = (prInfo && prInfo.ids) || {};
     function block(id, supersetId) {
       var e = records[id];
       if (!e) return null;
       var sets = doneVolume(e).filter(function (t) { return repsOf(t) > 0; });
       if (!sets.length) return null;
+      var topObj = topSetObj(e);
+      var main = doneMain(e);
+      var vol = sets.reduce(function (a, t) { return a + setVolLb(t, id); }, 0);
+      var sub = '';
+      if (main.length) {
+        sub = main.length + ' ' + plural(main.length, 'set');
+        if (vol > 0) sub += ', ' + fVol(vol, u);
+      } else if (vol > 0) sub = fVol(vol, u);
       return {
         name: cap(c.exName(id), 46), pr: Boolean(prIds[id]), superset: '',
         supersetId: supersetId || null,
-        sets: sets.map(function (t) { return setText(t, u); })
+        sets: sets.map(function (t) { return setText(t, u); }),
+        top: topObj ? sets.indexOf(topObj) : -1,
+        sub: sub
       };
     }
     function section(heading, items) {
@@ -724,27 +876,13 @@
     var hadWarmups = (s.exercises || []).some(function (e) {
       return ((e && e.sets) || []).some(function (t) { return t && t.done && isWarm(t); });
     });
-    var words = stats.map(function (x) {
-      if (x.label === 'Time') return x.value.replace(' min', ' minutes');
-      if (x.label === 'Cardio') return x.value.replace(' min', ' minutes of cardio');
-      return x.value + ' ' + x.label.toLowerCase();
-    });
     return {
       sections: sections,
       cardio: cardioMin > 0 ? cardioMin + (cardioMin === 1 ? ' minute' : ' minutes') : '',
-      statsLine: words.join(', '),
       note: hadWarmups ? 'Warm-up sets are not shown.' : '',
       exercises: sections.reduce(function (a, x) { return a + x.exercises.length; }, 0)
     };
   }
-
-  /* The privacy boundary, enforced by construction: a share card is
-     drawn only from this plain model, and this builder reads training
-     numbers only -- never health, bodyweight, measurements, check-ins,
-     effort, pain detail, notes or any name. Adding a card field means
-     adding it here, in the open, where the test that lists every drawn
-     string can see it. If a number needs health data to compute, it
-     does not go on a card, in any form, including a derived one. */
   function cardModel(type, opts) {
     var c = ctx(opts);
     var u = c.unit;
@@ -754,23 +892,35 @@
     if (type === 'latest') {
       var s = c.sessions[c.sessions.length - 1];
       var t = sessionTotals(s, u);
-      var stats = [
-        { label: 'Working sets', value: String(t.workingSets) },
-        { label: 'Reps', value: n0(t.reps) },
-        { label: 'Exercises', value: String(t.exercises) }
-      ];
+      var cardioMin = Math.round(Number(s.cardioMin) || 0);
       /* Duration and cardio minutes are training facts the lifter
          typed about the session. Effort, RPE, energy, notes and
          check-ins are not, and none of them are read here. */
-      if (s.durationMin != null && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240)
-        stats.push({ label: 'Time', value: Math.round(Number(s.durationMin)) + ' min' });
-      else if (Number(s.cardioMin) > 0)
-        stats.push({ label: 'Cardio', value: Math.round(Number(s.cardioMin)) + ' min' });
+      var mins = (s.durationMin != null && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240)
+        ? Math.round(Number(s.durationMin)) : null;
+      /* v96: the stat band. A cardio-only session runs Cardio in
+         the band instead of zeros (design §3.3); everything else
+         keeps the established membership — Time only inside the
+         1–240 minute sanity window, Cardio in its place otherwise. */
+      var stats;
+      if (t.workingSets === 0 && t.reps === 0 && cardioMin > 0) {
+        stats = [{ label: 'Cardio', value: cardioMin + ' min' }];
+        if (mins != null) stats.push({ label: 'Time', value: mins + ' min' });
+      } else {
+        stats = [
+          { label: 'Working sets', value: String(t.workingSets) },
+          { label: 'Reps', value: n0(t.reps) },
+          { label: 'Exercises', value: String(t.exercises) }
+        ];
+        if (mins != null) stats.push({ label: 'Time', value: mins + ' min' });
+        else if (cardioMin > 0) stats.push({ label: 'Cardio', value: cardioMin + ' min' });
+      }
+      var prInfo = sessionPRs(c, s);
       var rows = [];
       (s.exercises || []).forEach(function (e) {
         if (rows.length >= 5 || !e || !e.id) return;
         var top = topSetText(e, u);
-        if (top) rows.push({ label: cap(c.exName(e.id), 36), value: top });
+        if (top) rows.push({ label: cap(c.exName(e.id), 36), value: top, pr: Boolean(prInfo.ids[e.id]) });
       });
       /* Full is the default: it is what the user expected the card to be,
          and a summary is one tap away for a cleaner post. The choice is
@@ -778,18 +928,62 @@
          and the import normalizer whitelists it like the tab bar. */
       var detail = (opts && (opts.detail === 'full' || opts.detail === 'summary'))
         ? opts.detail : cardDetailPref();
+      /* The summary card paints at two shapes from this one model;
+         the full card is the poster shape by definition. */
+      var format = detail === 'summary'
+        ? ((opts && (opts.format === 'story' || opts.format === 'poster')) ? opts.format : cardFormatPref())
+        : 'poster';
+      /* The hero fallback chain: volume, then working sets, then
+         cardio minutes, then reps — a cardio-only session can
+         never headline a zero (design §3.1). */
+      var hero;
+      if (t.volumeLb > 0) hero = { value: fVol(t.volumeLb, u), label: 'total volume, warm-ups excluded' };
+      else if (t.workingSets > 0) hero = { value: String(t.workingSets), label: 'working sets finished' };
+      else if (cardioMin > 0) hero = { value: cardioMin + ' min', label: 'of cardio' };
+      else hero = { value: n0(t.reps), label: 'reps finished' };
+      var eq = t.volumeLb > 0 ? equivalent(t.volumeLb) : null;
+      var heroNote = eq ? cap(eq.text.charAt(0).toUpperCase() + eq.text.slice(1) + '.', 110) : '';
+      /* The record ribbon: a count, and the names when three or
+         fewer — beyond that the count alone stays honest. */
+      var ribbon = '';
+      if (prInfo.count) {
+        ribbon = prInfo.count + ' new ' + plural(prInfo.count, 'record');
+        if (prInfo.names.length <= 3) ribbon += ' — ' + prInfo.names.join(', ');
+      }
+      /* The context strip: a streak of two days or more and the
+         session's place in the log — each part stands on its own,
+         and a first-ever session gets neither. */
+      var contextParts = [];
+      var streakNow = 0;
+      try { streakNow = Number(c.streaks().current) || 0; } catch (e2) { streakNow = 0; }
+      if (streakNow >= 2) contextParts.push(streakNow + '-day streak');
+      var ordinal = c.sessions.indexOf(s) + 1;
+      if (ordinal > 1) contextParts.push('Workout ' + ordinal);
+      var full = detail === 'full' ? fullSession(c, s, u, prInfo) : null;
+      if (full) {
+        /* The totals panel replaces the old prose stats line
+           (design §3.2): Working sets, Reps, then Time — or the
+           Cardio tile in its place — then Records, present only
+           when the session set some. */
+        full.totals = [
+          { label: 'Working sets', value: String(t.workingSets) },
+          { label: 'Reps', value: n0(t.reps) }
+        ];
+        if (mins != null) full.totals.push({ label: 'Time', value: mins + ' min' });
+        else if (cardioMin > 0) full.totals.push({ label: 'Cardio', value: cardioMin + ' min' });
+        if (prInfo.count) full.totals.push({ label: 'Records', value: String(prInfo.count) });
+      }
       return Object.assign(base, {
-        detail: detail,
-        full: detail === 'full' ? fullSession(c, s, u, stats) : null,
+        detail: detail, format: format, full: full,
         eyebrow: 'LATEST WORKOUT', title: sessionTitle(s), subtitle: fLong(s.date),
-        hero: t.volumeLb > 0
-          ? { value: fVol(t.volumeLb, u), label: 'total volume, warm-ups excluded' }
-          : { value: String(t.workingSets), label: 'working sets finished' },
+        programLine: programLineFor(c, s),
+        hero: hero, heroNote: detail === 'summary' ? heroNote : '',
+        ribbon: ribbon, context: contextParts.join(', '),
         stats: stats, rowsHeading: rows.length ? 'Top sets' : '', rows: rows,
-        fileName: 'forge-workout-' + s.date + '.png'
+        rowsTotal: t.exercises,
+        fileName: 'forge-workout-' + s.date + (format === 'story' ? '-story' : '') + '.png'
       });
     }
-
     if (type === 'pr') {
       var walk = strengthWalk(c);
       if (!walk.prs.length) return null;
@@ -891,12 +1085,15 @@
     var m = cardModel(type, opts);
     if (!m) return [];
     if (m.full) {
-      var fullOut = [m.brand + '.', m.eyebrow, m.title, m.subtitle, m.hero.value,
-        (m.hero.label.indexOf('volume') >= 0 ? 'Total volume. ' : '') + m.full.statsLine];
+      var fullOut = [m.brand + '.', m.eyebrow, m.title, m.subtitle];
+      if (m.programLine) fullOut.push(m.programLine);
+      fullOut.push(m.hero.value, m.hero.label);
+      (m.full.totals || []).forEach(function (x) { fullOut.push(x.value, x.label); });
       m.full.sections.forEach(function (sec) {
         if (sec.heading) fullOut.push(sec.heading);
         sec.exercises.forEach(function (e) {
           fullOut.push(e.name);
+          if (e.sub) fullOut.push(e.sub);
           if (e.pr) fullOut.push('NEW PR');
           if (e.superset) fullOut.push(e.superset);
           e.sets.forEach(function (t) { fullOut.push(t); });
@@ -907,13 +1104,35 @@
       fullOut.push(m.footer);
       return fullOut.filter(function (x) { return x != null && String(x) !== ''; }).map(String);
     }
-    var out = [m.brand + '.', m.eyebrow, m.title, m.subtitle, m.hero.value, m.hero.label];
-    m.stats.forEach(function (s) { out.push(s.value, s.label); });
-    if (m.rowsHeading) out.push(m.rowsHeading);
-    m.rows.forEach(function (r) { out.push(r.label, r.value); });
-    if (m.note) out.push(m.note);
-    out.push(m.footer);
-    return out.filter(function (s) { return s != null && String(s) !== ''; }).map(String);
+    if (m.type === 'latest') {
+      /* The summary card: enumerated from the SAME layout the
+         painter uses, so this list and the painting can never
+         disagree — rows past the fit, and the remainder line that
+         stands in for them, come from layoutSummary. */
+      var L = layoutSummary(m);
+      var out = [m.brand + '.', m.eyebrow, m.title, m.subtitle];
+      if (m.programLine) out.push(m.programLine);
+      out.push(m.hero.value, m.hero.label);
+      if (m.heroNote) out.push(m.heroNote);
+      if (m.ribbon) out.push(m.ribbon);
+      m.stats.forEach(function (x) { out.push(x.value, x.label); });
+      if (m.rowsHeading) out.push(m.rowsHeading);
+      m.rows.slice(0, L.rowsShown).forEach(function (r) {
+        out.push(r.label, r.value);
+        if (r.pr) out.push('New record');
+      });
+      if (L.remainderText) out.push(L.remainderText);
+      if (m.context) out.push(m.context);
+      out.push(m.footer);
+      return out.filter(function (x) { return x != null && String(x) !== ''; }).map(String);
+    }
+    var out2 = [m.brand + '.', m.eyebrow, m.title, m.subtitle, m.hero.value, m.hero.label];
+    m.stats.forEach(function (s) { out2.push(s.value, s.label); });
+    if (m.rowsHeading) out2.push(m.rowsHeading);
+    m.rows.forEach(function (r) { out2.push(r.label, r.value); });
+    if (m.note) out2.push(m.note);
+    out2.push(m.footer);
+    return out2.filter(function (s) { return s != null && String(s) !== ''; }).map(String);
   }
   function availableCards(opts) {
     return CARD_TYPES.filter(function (t) { return Boolean(cardModel(t, opts)); });
@@ -1018,7 +1237,7 @@
      the sheet both say how many exercises were left off. Nothing is
      truncated quietly, and no set is ever cut in half: sets wrap whole.
      ===================================================================== */
-  var FULL_MAX_H = 2700, FULL_MIN_H = 1350, FULL_TWO_COL_AT = 2100;
+  var FULL_MAX_H = 2700, FULL_MIN_H = 1350, FULL_TWO_COL_AT = 2100, FULL_PANEL_H = 278;
 
   function fullBlocks(model) {
     var blocks = [];
@@ -1033,21 +1252,31 @@
   function measureBlock(g, block, colW, type) {
     if (block.kind === 'heading') return Object.assign({}, block, { height: 66 });
     var e = block.ex;
+    /* v96: whole sets stay whole, and each set is its own segment
+       so the top set can be set in the bright weight without
+       re-wrapping the line. A segment is measured at the weight
+       it will be drawn at. */
     g.font = '650 ' + type.sets + 'px ' + FONT;
-    var lines = [], line = '';
-    e.sets.forEach(function (t) {
-      var next = line ? line + ', ' + t : t;
-      if (g.measureText(next).width <= colW || !line) line = next;
-      else { lines.push(line); line = t; }
+    var joinW = g.measureText(', ').width;
+    var lines = [], line = [], lineW = 0;
+    e.sets.forEach(function (t, i) {
+      g.font = (i === e.top ? '800 ' : '650 ') + type.sets + 'px ' + FONT;
+      var w = g.measureText(t).width;
+      var join = line.length ? joinW : 0;
+      if (line.length && lineW + join + w > colW) { lines.push(line); line = []; lineW = 0; join = 0; }
+      line.push({ text: t, top: i === e.top, w: w });
+      lineW += join + w;
     });
-    if (line) lines.push(line);
+    if (line.length) lines.push(line);
+    var widest = 0;
+    lines.forEach(function (l) {
+      var lw = l.reduce(function (a, sg) { return a + sg.w; }, 0) + Math.max(0, l.length - 1) * joinW;
+      if (lw > widest) widest = lw;
+    });
     var name = fitText(g, e.name, colW - (e.pr ? 142 : 0), '750', type.name, 20);
     return Object.assign({}, block, {
-      setLines: lines, nameText: name.text, nameSize: name.size,
-      widest: Math.max.apply(null, lines.map(function (l) {
-        g.font = '650 ' + type.sets + 'px ' + FONT; return g.measureText(l).width;
-      }).concat([0])),
-      height: type.nameH + (e.superset ? type.superH : 0) + lines.length * type.setH + type.gap
+      setLines: lines, nameText: name.text, nameSize: name.size, widest: widest,
+      height: type.nameH + (e.sub ? type.subH : 0) + (e.superset ? type.superH : 0) + lines.length * type.setH + type.gap
     });
   }
   function splitColumns(blocks, cols) {
@@ -1066,11 +1295,11 @@
   function layoutFullCard(g, model) {
     var title = wrapTitle(g, model.title, CARD_W - 152);
     var subtitleY = 220 + title.lines.length * title.size * 1.08 + 50;
-    var panelY = subtitleY + 36, contentY = panelY + 158 + 48;
+    var panelY = subtitleY + (model.programLine ? 44 : 0) + 36, contentY = panelY + FULL_PANEL_H + 44;
     var footReserve = 128 + (model.full.note ? 46 : 0);
     var shapes = [
-      { cols: 1, pad: 76, gapX: 0, type: { name: 34, nameH: 44, sets: 30, setH: 40, superH: 34, gap: 30 } },
-      { cols: 2, pad: 64, gapX: 48, type: { name: 29, nameH: 38, sets: 26, setH: 35, superH: 30, gap: 26 } }
+      { cols: 1, pad: 76, gapX: 0, type: { name: 34, nameH: 44, sets: 30, setH: 40, superH: 34, subH: 32, gap: 30 } },
+      { cols: 2, pad: 64, gapX: 48, type: { name: 29, nameH: 38, sets: 26, setH: 35, superH: 30, subH: 28, gap: 26 } }
     ];
     function attempt(shape, blocks) {
       var colW = (CARD_W - shape.pad * 2 - shape.gapX * (shape.cols - 1)) / shape.cols;
@@ -1134,14 +1363,27 @@
       drawText(g, line, PAD, y, W, '800', L.title.size, 40, INK.text, 'left', -1);
     });
     drawText(g, model.subtitle, PAD, L.subtitleY, W, '600', 32, 22, INK.muted, 'left', 0);
+    if (model.programLine) drawText(g, model.programLine, PAD, L.subtitleY + 44, W, '600', 29, 20, INK.muted, 'left', 0);
 
-    roundRect(g, PAD, L.panelY, W, 158, 28);
+    roundRect(g, PAD, L.panelY, W, FULL_PANEL_H, 28);
     g.fillStyle = INK.panel; g.fill();
     g.strokeStyle = INK.line; g.lineWidth = 2; g.stroke();
-    g.fillStyle = INK.mint; roundRect(g, PAD, L.panelY + 30, 7, 98, 3.5); g.fill();
+    g.fillStyle = INK.mint; roundRect(g, PAD, L.panelY + 30, 7, 92, 3.5); g.fill();
     drawText(g, model.hero.value, PAD + 44, L.panelY + 84, W - 88, '850', 76, 42, INK.text, 'left', -2);
-    drawText(g, (model.hero.label.indexOf('volume') >= 0 ? 'Total volume. ' : '') + model.full.statsLine,
-      PAD + 44, L.panelY + 130, W - 88, '600', 28, 19, INK.muted, 'left', 0);
+    drawText(g, model.hero.label, PAD + 44, L.panelY + 128, W - 88, '600', 27, 19, INK.muted, 'left', 0);
+    /* v96: the totals panel — the session's totals as tiles,
+       replacing the prose stats line. The Records tile appears
+       only when the session set some. */
+    var tt = (model.full && model.full.totals) || [], tn = Math.max(1, tt.length), tgap = 16;
+    var tw = (W - 88 - tgap * (tn - 1)) / tn;
+    tt.forEach(function (tile, i) {
+      var tx = PAD + 44 + i * (tw + tgap);
+      roundRect(g, tx, L.panelY + 150, tw, 104, 20);
+      g.fillStyle = 'rgba(242,247,245,.045)'; g.fill();
+      g.strokeStyle = 'rgba(242,247,245,.10)'; g.lineWidth = 1.5; g.stroke();
+      drawText(g, tile.value, tx + 22, L.panelY + 208, tw - 36, '800', 40, 24, INK.text, 'left', -1);
+      drawText(g, tile.label, tx + 22, L.panelY + 240, tw - 32, '650', 22, 16, INK.muted2, 'left', 0);
+    });
 
     L.columns.forEach(function (col, ci) {
       var x = PAD + ci * (L.colW + L.gapX), cy = L.contentY;
@@ -1162,12 +1404,23 @@
           drawText(g, 'NEW PR', pillX + pillW / 2, cy + 29, pillW - 16, '800', 22, 18, INK.mint, 'center', 2);
         }
         var ly = cy + L.type.nameH;
+        if (e.sub) {
+          drawText(g, e.sub, x, ly + 21, L.colW, '600', 23, 17, INK.muted, 'left', 0);
+          ly += L.type.subH;
+        }
         if (e.superset) {
           drawText(g, e.superset, x, ly + 22, L.colW, '600', 24, 18, INK.muted2, 'left', 0);
           ly += L.type.superH;
         }
         b.setLines.forEach(function (line) {
-          drawText(g, line, x, ly + L.type.sets, L.colW, '650', L.type.sets, 19, INK.mint, 'left', 0);
+          var sx = x, baseline = ly + L.type.sets;
+          g.font = '650 ' + L.type.sets + 'px ' + FONT;
+          var joinW = g.measureText(', ').width;
+          line.forEach(function (seg, si) {
+            if (si) { drawText(g, ', ', sx, baseline, joinW + 2, '650', L.type.sets, 19, INK.mint, 'left', 0); sx += joinW; }
+            drawText(g, seg.text, sx, baseline, seg.w + 6, seg.top ? '800' : '650', L.type.sets, 19, seg.top ? INK.text : INK.mint, 'left', 0);
+            sx += seg.w;
+          });
           ly += L.type.setH;
         });
         cy += b.height + L.extraGap;
@@ -1188,9 +1441,198 @@
     return cv;
   }
 
+  /* ---------------------------------------------------------- *
+   * v96: the SUMMARY card's own painter. Until now the summary
+   * shared the 1,350 px flow with the PR, week and story cards;
+   * the redesign gives it a fixed composition of its own — program
+   * line, hero with its comparison line, the record ribbon, the
+   * stat band, top sets with record tags and the honest remainder
+   * line, the context strip — painted at the poster size and, from
+   * the same model, the story size. The PR, week and story cards
+   * keep the painter below, byte for byte.
+   *
+   * The layout is computed ONCE, here, from the model, and
+   * cardLines enumerates from the same numbers, so the privacy
+   * enumeration and the painting can never disagree. Text widths
+   * are estimated with a conservative per-character table — the
+   * painter still fits every string against the real canvas as a
+   * backstop — which keeps the layout, and therefore cardLines,
+   * identical with no canvas at all (the test harness runs in
+   * Node, where there is none).
+   * ---------------------------------------------------------- */
+  var RECORD_GREEN = '#92E82A';
+  function estWidth(text, size) {
+    var w = 0;
+    String(text).split('').forEach(function (ch) {
+      var f = 0.52;
+      if (ch === ' ') f = 0.30;
+      else if (ch >= 'A' && ch <= 'Z') f = 0.68;
+      else if (ch >= '0' && ch <= '9') f = 0.57;
+      else if ('.,;:!'.indexOf(ch) >= 0) f = 0.32;
+      else if (ch === '—' || ch === '–') f = 0.86;
+      else if (ch === '×') f = 0.56;
+      w += f;
+    });
+    return w * size * 1.05;
+  }
+  function wrapTitleEst(text, maxW, sizes) {
+    var last = null;
+    for (var i = 0; i < sizes.length; i++) {
+      var size = sizes[i], words = String(text).split(' '), lines = [], line = '';
+      words.forEach(function (wd) {
+        var next = line ? line + ' ' + wd : wd;
+        if (estWidth(next, size) <= maxW || !line) line = next;
+        else { lines.push(line); line = wd; }
+      });
+      if (line) lines.push(line);
+      last = { lines: lines, size: size };
+      if (lines.length <= 2 && lines.every(function (l) { return estWidth(l, size) <= maxW; })) return last;
+    }
+    return { lines: last.lines.slice(0, 2), size: last.size };
+  }
+  /* Per-shape flow numbers. 'std' is today's poster composition
+     with the new slots; 'compact' trades type size for room when
+     the standard flow cannot fit every top-set row; 'story' gives
+     the same slots the taller canvas's air. */
+  var SUMMARY_SHAPES = {
+    std: { H: 1350, brandY: 118, eyebrowY: 238, titleGap: 30, titleSizes: [78, 70, 62, 54],
+      subtitleGap: 52, programGap: 42, heroGap: 44, heroH: 196, heroNoteH: 240,
+      heroValueY: 116, heroValueSize: 96, heroLabelY: 164, heroNoteY: 209, heroNoteSize: 25,
+      ribbonGap: 56, ribbonSize: 30, statsGap: 34, statsGapRibbon: 40,
+      tileH: 138, tileValueY: 68, tileValueSize: 44, tileLabelY: 108, tileLabelSize: 24,
+      headingGap: 52, headingAdvance: 22, rowStep: 70, rowDraw: 62, rowCheck: 66,
+      remainderGap: 50, contextAboveFooter: 56, footerFromBottom: 78 },
+    compact: { H: 1350, brandY: 104, eyebrowY: 214, titleGap: 26, titleSizes: [62, 56, 50, 44],
+      subtitleGap: 44, programGap: 38, heroGap: 36, heroH: 184, heroNoteH: 226,
+      heroValueY: 106, heroValueSize: 88, heroLabelY: 152, heroNoteY: 196, heroNoteSize: 24,
+      ribbonGap: 48, ribbonSize: 28, statsGap: 28, statsGapRibbon: 34,
+      tileH: 122, tileValueY: 62, tileValueSize: 42, tileLabelY: 98, tileLabelSize: 23,
+      headingGap: 42, headingAdvance: 18, rowStep: 64, rowDraw: 56, rowCheck: 60,
+      remainderGap: 46, contextAboveFooter: 52, footerFromBottom: 78 },
+    story: { H: 1920, brandY: 168, eyebrowY: 330, titleGap: 40, titleSizes: [84, 76, 68, 60],
+      subtitleGap: 64, programGap: 48, heroGap: 64, heroH: 300, heroNoteH: 372,
+      heroValueY: 168, heroValueSize: 132, heroLabelY: 240, heroNoteY: 306, heroNoteSize: 30,
+      ribbonGap: 76, ribbonSize: 34, statsGap: 48, statsGapRibbon: 56,
+      tileH: 138, tileValueY: 68, tileValueSize: 44, tileLabelY: 108, tileLabelSize: 24,
+      headingGap: 64, headingAdvance: 26, rowStep: 70, rowDraw: 62, rowCheck: 66,
+      remainderGap: 54, contextAboveFooter: 70, footerFromBottom: 110 }
+  };
+  function layoutSummary(model) {
+    function compute(sh) {
+      var title = wrapTitleEst(model.title, CARD_W - 168, sh.titleSizes);
+      var footerY = sh.H - sh.footerFromBottom;
+      var titleBase1 = sh.eyebrowY + sh.titleGap + title.size * 1.08;
+      var titleLast = sh.eyebrowY + sh.titleGap + title.lines.length * title.size * 1.08;
+      var subtitleY = titleLast + sh.subtitleGap;
+      var cursor = subtitleY, programY = 0;
+      if (model.programLine) { programY = subtitleY + sh.programGap; cursor = programY; }
+      var heroTop = cursor + sh.heroGap;
+      var heroH = model.heroNote ? sh.heroNoteH : sh.heroH;
+      var heroBottom = heroTop + heroH;
+      var ribbonY = 0, statsTop;
+      if (model.ribbon) { ribbonY = heroBottom + sh.ribbonGap; statsTop = ribbonY + sh.statsGapRibbon; }
+      else statsTop = heroBottom + sh.statsGap;
+      var tilesBottom = statsTop + sh.tileH;
+      var headingY = 0, rowsTop = tilesBottom;
+      if (model.rowsHeading) { headingY = tilesBottom + sh.headingGap; rowsTop = headingY + sh.headingAdvance; }
+      var contextY = model.context ? footerY - sh.contextAboveFooter : 0;
+      var bottomLimit = footerY - (model.context ? sh.contextAboveFooter + 40 : 40);
+      function fit(limit) {
+        var n = 0, yy = rowsTop;
+        while (n < model.rows.length) {
+          if (yy + sh.rowCheck > limit) break;
+          yy += sh.rowDraw; n++; yy += sh.rowStep - sh.rowDraw;
+        }
+        return n;
+      }
+      var shown = fit(bottomLimit);
+      var remainder = (model.rowsTotal || 0) - shown;
+      var remainderText = '', remainderY = 0;
+      if (remainder > 0) {
+        shown = fit(bottomLimit - sh.remainderGap - 8);
+        remainder = (model.rowsTotal || 0) - shown;
+        if (remainder > 0) {
+          remainderText = 'Plus ' + remainder + ' more ' + plural(remainder, 'exercise') + ' — see the full card';
+          remainderY = rowsTop + shown * sh.rowStep + sh.remainderGap;
+        }
+      }
+      return { shape: sh, H: sh.H, title: title, titleBase1: titleBase1, subtitleY: subtitleY,
+        programY: programY, heroTop: heroTop, heroH: heroH, ribbonY: ribbonY, statsTop: statsTop,
+        headingY: headingY, rowsTop: rowsTop, rowsShown: shown, remainderText: remainderText,
+        remainderY: remainderY, contextY: contextY, footerY: footerY };
+    }
+    if (model.format === 'story') return compute(SUMMARY_SHAPES.story);
+    var a = compute(SUMMARY_SHAPES.std);
+    if (a.rowsShown >= model.rows.length) return a;
+    var b = compute(SUMMARY_SHAPES.compact);
+    return b.rowsShown > a.rowsShown ? b : a;
+  }
+  function drawSummaryCard(model) {
+    var L = layoutSummary(model), sh = L.shape;
+    var cv = document.createElement('canvas');
+    cv.width = CARD_W; cv.height = L.H;
+    var g = cv.getContext('2d');
+    if (!g) return null;
+    var PAD = 84, W = CARD_W - PAD * 2;
+    paintCardChrome(g, model, L.H, PAD, sh.brandY);
+    drawText(g, model.eyebrow, PAD, sh.eyebrowY, W, '800', 27, 20, INK.mint, 'left', 5);
+    L.title.lines.forEach(function (line, i) {
+      drawText(g, line, PAD, L.titleBase1 + i * L.title.size * 1.08, W, '800', L.title.size, 40, INK.text, 'left', -1);
+    });
+    drawText(g, model.subtitle, PAD, L.subtitleY, W, '600', 32, 22, INK.muted, 'left', 0);
+    if (model.programLine)
+      drawText(g, model.programLine, PAD, L.programY, W, '600', 29, 20, INK.muted, 'left', 0);
+    /* The hero panel, with the comparison line inside it. */
+    roundRect(g, PAD, L.heroTop, W, L.heroH, 28);
+    g.fillStyle = INK.panel; g.fill();
+    g.strokeStyle = INK.line; g.lineWidth = 2; g.stroke();
+    g.fillStyle = INK.mint; roundRect(g, PAD, L.heroTop + 34, 7, L.heroH - 68, 3.5); g.fill();
+    drawText(g, model.hero.value, PAD + 48, L.heroTop + sh.heroValueY, W - 96, '850', sh.heroValueSize, 48, INK.text, 'left', -2);
+    drawText(g, model.hero.label, PAD + 48, L.heroTop + sh.heroLabelY, W - 96, '600', 29, 20, INK.muted, 'left', 0);
+    if (model.heroNote)
+      drawText(g, model.heroNote, PAD + 48, L.heroTop + sh.heroNoteY, W - 96, '600', sh.heroNoteSize, 19, INK.muted, 'left', 0);
+    if (model.ribbon)
+      drawText(g, model.ribbon, PAD, L.ribbonY, W, '750', sh.ribbonSize, 20, RECORD_GREEN, 'left', 0);
+    /* The stat band. */
+    var n = Math.max(1, model.stats.length), gap = 18;
+    var tileW = (W - gap * (n - 1)) / n;
+    model.stats.forEach(function (s2, i) {
+      var x = PAD + i * (tileW + gap);
+      roundRect(g, x, L.statsTop, tileW, sh.tileH, 22);
+      g.fillStyle = 'rgba(242,247,245,.045)'; g.fill();
+      g.strokeStyle = 'rgba(242,247,245,.10)'; g.lineWidth = 1.5; g.stroke();
+      drawText(g, s2.value, x + 26, L.statsTop + sh.tileValueY, tileW - 44, '800', sh.tileValueSize, 24, INK.text, 'left', -1);
+      drawText(g, s2.label, x + 26, L.statsTop + sh.tileLabelY, tileW - 40, '650', sh.tileLabelSize, 17, INK.muted2, 'left', 0);
+    });
+    if (model.rowsHeading)
+      drawText(g, model.rowsHeading, PAD, L.headingY, W, '750', 28, 20, INK.muted, 'left', 1);
+    var y = L.rowsTop;
+    model.rows.slice(0, L.rowsShown).forEach(function (r) {
+      y += sh.rowDraw;
+      g.font = '750 34px ' + FONT;
+      var valueW = Math.min(340, g.measureText(r.value).width + 30);
+      var tagW = 0;
+      if (r.pr) { g.font = '800 22px ' + FONT; tagW = Math.min(200, g.measureText('New record').width + 30); }
+      drawText(g, r.label, PAD, y, W - valueW - tagW - 24, '600', 34, 22, INK.text, 'left', 0);
+      if (r.pr) drawText(g, 'New record', PAD + W - valueW - tagW, y, tagW, '800', 22, 16, RECORD_GREEN, 'left', 1);
+      drawText(g, r.value, PAD + W, y, valueW, '750', 34, 22, INK.mint, 'right', 0);
+      g.strokeStyle = 'rgba(242,247,245,.08)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(PAD, y + 20); g.lineTo(PAD + W, y + 20); g.stroke();
+      y += sh.rowStep - sh.rowDraw;
+    });
+    if (L.remainderText)
+      drawText(g, L.remainderText, PAD, L.remainderY, W, '600', 26, 19, INK.muted, 'left', 0);
+    if (model.context)
+      drawText(g, model.context, PAD, L.contextY, W, '650', 26, 19, INK.muted, 'left', 0);
+    drawText(g, model.footer, PAD, L.footerY, W, '750', 22, 16, INK.muted2, 'left', 4);
+    drawDumbbell(g, PAD + W - 26, L.footerY - 8, 2.1, 'rgba(146,232,42,.75)');
+    cv._layout = L;
+    return cv;
+  }
   function drawCard(model) {
     if (typeof document === 'undefined' || !model) return null;
     if (model.full) return drawFullCard(model);
+    if (model.type === 'latest') return drawSummaryCard(model);
     var cv = document.createElement('canvas');
     cv.width = CARD_W; cv.height = CARD_H;
     var g = cv.getContext('2d');
@@ -1278,7 +1720,7 @@
     var blob = null;
     try { blob = dataUrlToBlob(dataUrl); } catch (e) { blob = null; }
     cardCache = {
-      type: type, detail: model.detail || null, model: model, dataUrl: dataUrl, blob: blob,
+      type: type, detail: model.detail || null, format: model.format || null, model: model, dataUrl: dataUrl, blob: blob,
       width: cv.width, height: cv.height, layout: cv._layout || null
     };
     return cardCache;
@@ -1705,7 +2147,8 @@
 
     if (m.type === 'pstory-share') {
       var prepared = (cardCache && cardCache.type === m.card &&
-        (m.card !== 'latest' || cardCache.detail === cardDetailPref())) ? cardCache : prepareCard(m.card);
+        (m.card !== 'latest' || (cardCache.detail === cardDetailPref() &&
+          (cardCache.format || 'poster') === cardFormatPref()))) ? cardCache : prepareCard(m.card);
       if (!prepared) {
         return sheet('Share a card', '<h2>' + IC('upload') + ' Nothing to put on a card yet</h2>' +
           '<p>Finish a session first — or, for a PR card, beat a baseline you have already set.</p>' +
@@ -1742,6 +2185,14 @@
             [['full', 'Full workout'], ['summary', 'Summary']].map(function (x) {
               return '<button class="' + (detail === x[0] ? 'selected' : '') +
                 '" data-action="pstory-card-detail-' + x[0] + '" aria-pressed="' + (detail === x[0]) + '">' + x[1] + '</button>';
+            }).join('') + '</div>'
+          : '') +
+        (isLatest && detail === 'summary'
+          ? '<div class="segmented ps-detail-seg" role="group" aria-label="Card shape">' +
+            [['poster', 'Poster'], ['story', 'Story']].map(function (x) {
+              var fmt = prepared.format || cardFormatPref();
+              return '<button class="' + (fmt === x[0] ? 'selected' : '') +
+                '" data-action="pstory-card-format-' + x[0] + '" aria-pressed="' + (fmt === x[0]) + '">' + x[1] + '</button>';
             }).join('') + '</div>'
           : '') +
         '<img class="ps-preview' + (prepared.height > 1600 ? ' ps-preview--tall' : '') + '" src="' + prepared.dataUrl + '" alt="' +
@@ -1802,6 +2253,17 @@
       if (typeof renderModal === 'function') renderModal();
       return true;
     }
+    if (rest === 'card-format-poster' || rest === 'card-format-story') {
+      var wantF = rest.slice(12);
+      if (typeof state !== 'undefined' && state) {
+        state.shareCardFormat = wantF;
+        if (typeof save === 'function') save();
+      }
+      cardCache = null;
+      if (!prepareCard('latest')) { toast('Nothing to put on that card yet.'); return true; }
+      if (typeof renderModal === 'function') renderModal();
+      return true;
+    }
     if (rest.indexOf('card-') === 0) {
       var type = rest.slice(5);
       if (CARD_TYPES.indexOf(type) < 0) return true;
@@ -1842,10 +2304,15 @@
       cardPath: cardPath,
       deliverCard: deliverCard,
       cardDetailPref: cardDetailPref,
+      cardFormatPref: cardFormatPref,
       cardLayout: function (type, opts) {
         var model = cardModel(type, opts);
         if (!model || !model.full || typeof document === 'undefined') return null;
         return layoutFullCard(document.createElement('canvas').getContext('2d'), model);
+      },
+      summaryLayout: function (type, opts) {
+        var m2 = cardModel(type, opts);
+        return (m2 && !m2.full) ? layoutSummary(m2) : null;
       },
       standardsStorageKey: STD_KEY,
       reset: function () { tab = 'story'; period = 'all'; calAll = false; cardCache = null; },

@@ -3040,7 +3040,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v95';
+const APP_VERSION='v96';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3510,7 +3510,7 @@ function _v71SchedulePhotos(){
 
 const mediaBadge=e=>e.mediaPending?'<span class="tag gold">NO PHOTO YET</span>':'';
 
-const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],menuOrder:[],shareCardDetail:'full',hintsSeen:{},disclosures:{},pageLayout:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
+const defaultState=()=>({version:1,units:'lb',sound:true,theme:'system',tabBar:['workout','progress','diet'],menuOrder:[],shareCardDetail:'full',shareCardFormat:'poster',hintsSeen:{},disclosures:{},pageLayout:{},sessions:[],draft:null,lastBackupAt:null,programRun:null,programRuns:[],planSwaps:{},customPrograms:[],absPresets:[],defaultAbsPresetId:null,coach:_coachDefault(),health:_healthDefault(),measurements:{unit:null,entries:[]}});
 /* ===== v44: backup import migrator + boot self-heal =====
    The ORIGINAL Forge app exported only {version,units,sound,sessions,draft},
    and its sessions/drafts carried no dayExercises/absExercises template.
@@ -4312,6 +4312,7 @@ function normalizeState(data){
   tabBar:_cleanTabBar(data.tabBar), /* v58: whitelisted, deduped, always three real tabs */
   menuOrder:_cleanMenuOrder(data.menuOrder), /* v72: More menu ranking, whitelisted and deduped, partial kept; [] is the recommended order, so old backups just get it */
   shareCardDetail:data.shareCardDetail==='summary'?'summary':'full', /* v60: session card detail, whitelisted; old backups get the full workout */
+  shareCardFormat:data.shareCardFormat==='story'?'story':'poster', /* v96: session card shape, whitelisted; old backups get the poster */
   hintsSeen:_cleanHintsSeen(data.hintsSeen), /* v62: first-use tips, whitelisted keys, true only */
   disclosures:_cleanDisclosures(data.disclosures),
   pageLayout:_cleanPageLayout(data.pageLayout), /* v67: page arrangement, whitelisted pages and slug ids; old backups get the defaults */ /* v64: which sections you left open; slug keys, booleans only, capped */
