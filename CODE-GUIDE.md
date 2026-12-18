@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v97. This guide explains the systems, the
+*Written against app version v98. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v97-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v98-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,35 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v98 — a rest timer you can feel (level-up wave F2).** Three
+additions to the existing rest float; the timer's numbers and
+behaviour are unchanged. (1) Wake lock: a live session (a draft
+that is not an edit of a saved workout) holds the platform's
+screen wake lock while the page is visible — `_v98SyncWakeLock`
+runs at the end of every render, releases when the page hides
+(the platform releases then anyway) and re-asks on return, and
+releases for good when the session ends, because finishing,
+discarding, importing or deleting all end in a render with no
+live draft. Browsing screens never hold it. (2) Vibration: at
+zero the timer buzzes (`_v98RestBuzz`, a 160/90/160 ms pattern)
+beside the existing beep, under its own Settings switch,
+"Vibrate when rest ends" (state.restVibrate, default on, cleaned
+on import; old backups land on the on default). (3) Next up: the
+float gains one line naming the set after the rest, from
+`_v98NextUp`, which reads `_v54NextRecord` — the same source as
+the workout screen's next-up line — so inside a superset group
+it follows the v97 rotation. Platform honesty, by design: the
+Vibration API is Android-browser territory — Safari on iPhone
+does not expose it to web apps, so an iPhone gets the beep and
+the toast, never a pretend buzz; the wake lock is real on
+current platforms (iPhone Home Screen web apps from iOS 18.4;
+on iOS 16.4–18.3 the request resolves but the screen is not
+held), and where the API is absent the app behaves exactly as
+v97 did. A web app still cannot alert through a locked phone
+the way a native app can; the wake lock is what makes that the
+rare case during a session. Museum exhibit M66 guards the
+float (solo and inside a group, both themes).
+
 **v97 — superset groups, and the pair photo fix.** The v54 pair
 engine now reads groups: one supersetId shared by a contiguous
 run of two to four adjacent slots in the same list names a group
