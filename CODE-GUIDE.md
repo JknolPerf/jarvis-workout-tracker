@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v101. This guide explains the systems, the
+*Written against app version v102. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` | Generated data, not code: the exercise photo store, split across two files at an exercise boundary (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit; each half is back in the ~4.7 MB class that always pushed cleanly, and every image's bytes are unchanged). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, both maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads both and merges `PHOTOS_B` into `PHOTOS`, refusing to overwrite a part 1 key (created for Forge in v100 — see the v100 note below; three exercises still carry the earlier Free Exercise DB photos, Unlicense). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v102 — see the notes below); the last sourced pairs left in v102, and the one exercise whose created pair has not passed its form check (leg press calf raise) carries no photo and shows the placeholder. Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v101-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v102-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,52 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v102 — library completion + expansion, and the seam fix.**
+Three workstreams, all library content. Photo completion:
+barbell bench press and front squat gain their verified
+created pairs from the retry round, and the leg press calf
+raise's sourced pair is REMOVED — its created pair failed
+production honestly, so the exercise carries `images: []` and
+shows the photo placeholder. Zero sourced photos remain; the
+photos.js header and the Library footer say so plainly.
+Nineteen expansion exercises join the library (184 → 203),
+each with its created pair, spec taxonomy in `SWAP_INFO`, and
+a form tip; single-leg calf raise is held out (no verified
+pair — the standing rule). The new core entries ride the
+part-driven finisher machinery, with two recorded
+adjustments: `hollow-body-hold` is a timed hold (`_v53Timed`
+plus a seconds entry in `ABS_OVERRIDES`, the plank
+precedent), and `suitcase-carry` is excluded from the
+finisher pool by `ABS_POOL_EXCLUDE` (a loaded carry is
+prescribed by distance and time, not finisher sets — the
+spec's library-only default) while keeping its
+core-stability taxonomy. Four programs (12 → 16): Madcow
+5×5, AllPro, Strong Curves Bootyful Beginnings, Frankoman's
+Dumbbell Only Split. Madcow ships WITHOUT `tm:true` — the tm
+engine is the 5/3/1 wave engine end to end (hardcoded waves,
+sets forced to 3, the TM sheet bound to the four 5/3/1
+lifts), so it cannot express a per-session ramp; the ladder
+lives in the progression text and no set weights are
+invented (the expansion spec's own §3.3 fallback). Strong
+Curves' timed holds ride the id-based `_v53Timed` unchanged.
+The seam fix: the generated diptychs carry a pure-white
+divider at their centre (measured up to 15 near-white
+columns on a frame's seam edge — and for 27 frames the
+split point wandered, leaving the band floating up to 43
+columns inside the frame), which survived into the v100
+derivatives as a thin white line at the right edge of
+position 1 and the left edge of position 2 (the Leg
+extension card report). Every derivative is now built
+with a content-aware seam cut: within a 96-column window
+from the seam-side edge, everything up to the deepest
+near-white column plus a margin is shaved before the 3:2
+cover-crop (per-frame widths in the round's derivative
+manifest), and the photos census carries a permanent edge
+scan that fails if a seam-side column of any shipped frame
+is near-white again. The store's growth
+forced a third part (`photos-c.js` / `PHOTOS_C`); the
+loader loads and merges all three, and the service worker
+precaches all three.
 **v101 — the exercise page (level-up wave F6).** Every exercise
 now has a dedicated page (`view='exercise'`, detail state
 `exerciseDetail`, one level deep like the History and Programs
