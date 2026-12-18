@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v99. This guide explains the systems, the
+*Written against app version v100. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` | Generated data, not code: `PHOTOS`, a map of `"<exercise-id>-<index>"` to base64 JPEG data URLs (Free Exercise DB, Unlicense). Split out so the page stays small and the service worker caches it on its own; since v71 it is also loaded only after the first render has painted, because it is most of the download and nothing on the first screen needs it. Never hand-edit it. |
+| `photos.js` + `photos-b.js` | Generated data, not code: the exercise photo store, split across two files at an exercise boundary (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit; each half is back in the ~4.7 MB class that always pushed cleanly, and every image's bytes are unchanged). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, both maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads both and merges `PHOTOS_B` into `PHOTOS`, refusing to overwrite a part 1 key (created for Forge in v100 — see the v100 note below; three exercises still carry the earlier Free Exercise DB photos, Unlicense). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v99-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v100-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,36 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v100 — the exercise-photos swap.** Every library photo is now a
+pair created for Forge (AI-generated in one locked studio style —
+same demonstrator, setting and framing — with every frame checked
+against the exercise's form notes during production), replacing the
+sourced set wholesale: 181 of 184 exercises carry created pairs.
+The three whose created pairs failed that check — barbell bench
+press, front squat and leg press calf raise — keep their previous
+sourced pairs byte-identical until created pairs pass, the owner's
+explicit call; photos.js's header and the Library footer both say
+exactly that, and no surface claims the whole set is created while
+the exceptions remain. The 65 exercises added in v74, which shipped
+with empty image lists, gain their `ph:` references; every other
+record is untouched and every key is unchanged, so saved data and
+the photo patch-in flow never notice. photos.js is regenerated,
+never hand-edited (build record in the v100 round notes): 9,424,366 B
+against v99's 4,649,023 — 368 images where 238 were, at the same
+JPEG quality standard; the created frames carry more fine detail,
+so each costs more bytes. It stays lazy-loaded after first paint
+and precached under the bumped cache name. Museum exhibit M68
+guards the census in the real card UI. **Amendment, before v100
+shipped:** the 9,424,366 B single file proved too large for the
+push transport (HTTP 413, alone and in the release snapshot), so
+the store ships split — `photos.js` (part 1, honest header credit)
+and `photos-b.js` (part 2, one-line continuation header) — split
+at an exercise boundary with library order preserved across the
+two, both precached, both loaded by `_v71LoadPhotos()` and merged
+into the one `PHOTOS` object. Plumbing only: no image bytes, no
+exercise data and no behaviour changed, and the full gate was
+re-run green on the split bytes.
+
 **v99 — session effort and training load (level-up wave F3).**
 One optional question at the end of a session, "How hard was
 that session?", answered 1-10, stored on the session as
