@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v100. This guide explains the systems, the
+*Written against app version v101. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v100-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v101-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,40 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v101 — the exercise page (level-up wave F6).** Every exercise
+now has a dedicated page (`view='exercise'`, detail state
+`exerciseDetail`, one level deep like the History and Programs
+details — Back button, edge-swipe back, `_v80Depth` 1, locs carry
+the detail id): its setup note pinned at the top, a "Next record"
+line, the photo pair and form cue, the records block, an all-time
+strength chart, and every session it was ever logged in, newest
+first, each row opening that session's History detail. The page
+is read-only and computes nothing of its own: the records block
+is `coachRecordsHtml(id)` verbatim (the same block Progress
+shows), the next-record line derives from `Coach.exerciseRecords`
+with the coach's own increment (`Coach.incrementFor`) — weighted
+exercises aim one increment above the heaviest set, bodyweight
+exercises one rep above the best set, and the assisted exercise
+aims one increment LESS help (or no help at all when one
+increment covers the help left; with no bodyweight on file it
+names the least-help target instead, never an invented load) —
+and the standards line reuses Proof's own `standards()` rows,
+labelled a rounded published estimate. The chart series is
+`_v101ChartVals(id, mode, all)`: Progress delegates with `all`
+falsy and keeps its recent-12 window byte-identically; the page
+passes `all` true for the full history, same toggle, same
+`lineChart`, same legend discipline, with contextual empty states
+(the other mode has data / reps-only exercise) instead of a
+silent blank. Entry points, all labelled "Full history and
+records" (the History one is a chevron with that aria-label):
+the Library card, the workout card's expanded actions, the
+History session detail's exercise rows, and the Progress
+strength card for its selected exercise. A never-logged exercise
+gets an honest "No sessions yet" state and no chart, records or
+history sections. No state shape changes; donor 28 in the data
+audit proves a genuine v100 backup lands whole and the page
+reads the landed history. Museum exhibit M69 guards the page.
+
 **v100 — the exercise-photos swap.** Every library photo is now a
 pair created for Forge (AI-generated in one locked studio style —
 same demonstrator, setting and framing — with every frame checked
