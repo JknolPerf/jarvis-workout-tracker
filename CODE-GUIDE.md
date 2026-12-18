@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v96. This guide explains the systems, the
+*Written against app version v97. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v96-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v97-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,38 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v97 — superset groups, and the pair photo fix.** The v54 pair
+engine now reads groups: one supersetId shared by a contiguous
+run of two to four adjacent slots in the same list names a group
+(`_v54Group` is the one reader; `_v54Pair` remains as its name
+for the v54 callers). The flow is the pair flow generalized —
+round-major turns derived from done counts, one shared rest per
+round started when the round's last set lands, finished members
+dropping out of unequal rotations, extras running solo on the
+shared rest. A group renders inside one parent-border card
+headed "Superset of N" with bare letter tags (A B C D); an
+exercise beside a group with room gets "Add to this superset" in
+its options sheet and in the program builder. Removing a member
+of a pair dissolves it (v54 behaviour); removing one from a
+group of three or four compacts the list so the rest stay one
+group, with the departed exercise landing right after it; a
+group shrunk to one is a plain exercise again. Two heads-ups,
+never gates: the pairing control warns when it would group two
+heavy barbell compounds, and forming a group with three
+same-muscle moves in a row says so once. Coach, records and PRs
+never read group membership — it is flow only, and a v96 pair is
+a group of two with no migration. The abs picker offers the
+three recommended moves as one triset. The Hevy import now
+brings superset runs of two to four in as groups. The full
+share card's superset lines were re-checked against groups: a
+shown run of two keeps the pair wording, three or four name the
+group and each member's place, and a column break never lands
+inside a group. And the defect the owner reported on v96's live
+build: a pair member rendered open beside its focused partner
+but hid its photo grid, so its head tap disagreed with its
+toggle — the suppression is deleted; an open card renders all
+of its content, and the tap keys on the focus alone.
+
 **v96 — the session share cards, rebuilt on the top apps'
 pattern.** The summary card is its own composition now: the
 program and week the session stored, the hero volume with its

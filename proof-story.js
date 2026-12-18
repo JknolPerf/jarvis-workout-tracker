@@ -854,11 +854,25 @@
       items.forEach(function (it) { var b = block(it.id, it.supersetId); if (b) out.push(b); });
       /* Plain words, judged on what is actually shown: a partner with no
          finished sets is not on the card, so it cannot be pointed at. */
-      out.forEach(function (b, i) {
-        if (!b.supersetId) return;
-        if (out[i + 1] && out[i + 1].supersetId === b.supersetId) b.superset = 'Superset with the next exercise';
-        else if (out[i - 1] && out[i - 1].supersetId === b.supersetId) b.superset = 'Superset with the exercise above';
-      });
+      /* Group lines, judged on what is actually shown (the v96 rule):
+         a shown run of two keeps the pair wording; a shown run of
+         three or four names the group and each member's place in it
+         (v97 groups — the re-check the share-cards round recorded as
+         owed). A member with no finished sets is not on the card, so
+         the count is the shown count. */
+      var gi = 0;
+      while (gi < out.length) {
+        var gj = gi;
+        if (out[gi].supersetId) { while (gj + 1 < out.length && out[gj + 1].supersetId === out[gi].supersetId) gj++; }
+        var gn = gj - gi + 1;
+        if (out[gi].supersetId && gn >= 2) {
+          for (var gk = gi; gk <= gj; gk++) {
+            if (gn === 2) out[gk].superset = gk === gi ? 'Superset with the next exercise' : 'Superset with the exercise above';
+            else out[gk].superset = 'Superset of ' + gn + ' — ' + 'ABCD'[gk - gi] + ' of ' + gn;
+          }
+        }
+        gi = gj + 1;
+      }
       out.forEach(function (b) { delete b.supersetId; });
       return out.length ? { heading: heading, exercises: out } : null;
     }
@@ -1287,6 +1301,9 @@
       run += blocks[i - 1].height;
       if (blocks[i - 1].kind === 'heading') continue; /* a heading never ends a column */
       if (blocks[i - 1].ex && /next exercise/.test(blocks[i - 1].ex.superset || '')) continue; /* nor half a superset */
+      var pm = /^Superset of (\d+) — [A-D] of \d+$/.exec((blocks[i - 1].ex && blocks[i - 1].ex.superset) || '');
+      var cm = /^Superset of (\d+) — ([A-D]) of \d+$/.exec((blocks[i].ex && blocks[i].ex.superset) || '');
+      if (pm && cm && pm[1] === cm[1] && cm[2] !== 'A') continue; /* nor the middle of a group of 3-4 */
       var diff = Math.abs(total - run * 2);
       if (diff < bestDiff) { bestDiff = diff; best = i; }
     }

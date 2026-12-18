@@ -1811,9 +1811,9 @@
   /* Wave 2 supersets. Items sharing a supersetId are one station:
      one 90 s transition instead of one each, the work of every set,
      15 s to switch moves inside each round, and ONE shared rest per
-     round — the longest rest anyone in the pair prescribed (60 s if
+     round — the longest rest anyone in the group prescribed (60 s if
      the template zeroed them all, because nobody supersets with no
-     rest at all). Rounds = the most sets in the group, so a 3+2 pair
+     rest at all). Rounds = the most sets in the group, so a 3+2 group
      still rests three times. Unpaired items are the Wave 1 model. */
   function secondsForItems(items, swapInfo) {
     var list = arr(items).filter(isObj);
@@ -2436,7 +2436,7 @@
       return answer(base, 'override', 'Your rest, your call — the coach leaves this one alone.');
     if (prescribed === 0 && supersetIdOf(item) != null)
       return answer(0, 'superset',
-        'No rest inside the pair — the shared rest comes after the round.');
+        'No rest inside the superset — the shared rest comes after the round.');
 
     var history = Array.isArray(input.history) ? input.history.filter(isObj)
       : id ? exposuresFor(input.sessions, id, { skipExempt: true }) : [];

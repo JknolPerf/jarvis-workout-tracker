@@ -793,11 +793,11 @@ function buildSessions(parsed,choices,opts){
       if(raw.cardioSec>0||raw.extraNotes.length)counts.cardioOnly++;else counts.empty++;
       return;
     }
-    /* A Hevy superset survives only as this app stores one: exactly two
-       adjacent moves (see _repairSupersets). A three-way or split group
-       imports as ordinary exercises rather than a pair that never was. */
-    var groupCount=Object.create(null);
-    records.forEach(function(r){if(r._superset)groupCount[r._superset]=(groupCount[r._superset]||0)+1});
+    /* A Hevy superset survives as this app stores one: a contiguous
+       run of two to four adjacent moves (see _repairSupersets). A
+       longer run imports its first four as the group and the rest as
+       ordinary exercises; a split group imports run by run, and the
+       app's own repair keeps the first run of an id. */
     var dayExercises=records.map(function(rec,i){
       var main=rec.sets.filter(function(t){return t.type!=='warmup'&&t.type!=='drop'});
       var reps=(main.length?main:rec.sets).map(function(t){return t.reps});
@@ -806,8 +806,12 @@ function buildSessions(parsed,choices,opts){
       var item={id:rec.id,sets:Math.min(20,n),low:low,high:high,
         reps:n+' × '+(low===high?low:low+'–'+high),rest:'90 sec',restSec:90};
       var g=rec._superset;
-      if(g&&groupCount[g]===2&&((records[i-1]&&records[i-1]._superset===g)||(records[i+1]&&records[i+1]._superset===g)))
-        item.supersetId='ss-'+String(g).replace(/[^A-Za-z0-9_-]/g,'').slice(0,16);
+      if(g){
+        var ga=i;while(ga>0&&records[ga-1]._superset===g)ga--;
+        var gb=i;while(gb<records.length-1&&records[gb+1]._superset===g)gb++;
+        if(gb-ga+1>=2&&i-ga<4)
+          item.supersetId='ss-'+String(g).replace(/[^A-Za-z0-9_-]/g,'').slice(0,16);
+      }
       return item;
     });
     var exercises=records.map(function(rec){
@@ -900,8 +904,8 @@ var CSS=[
 '.switch-path-ico .ico{width:20px;height:20px}',
 '.switch-path strong{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:break-word;padding-top:2px}',
 '.switch-path-sub{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:break-word}',
-'.switch-path-primary{background:var(--mint);border-color:transparent;color:var(--on-accent)}',
-'.switch-path-primary .switch-path-ico{background:rgba(4,35,27,.14);color:var(--on-accent)}',
+'.switch-path-primary{background:var(--mintdark);border-color:transparent;color:var(--on-accent)}',
+'.switch-path-primary .switch-path-ico{background:rgba(255,255,255,.22);color:var(--on-accent)}',
 '.switch-path-primary .switch-path-sub{color:var(--on-accent);opacity:.85}',
 '.switch-privacy{margin-top:18px;padding:0 2px}',
 '.switch-dismiss{margin-top:8px;border-top:1px solid var(--divider);padding-top:6px}',
