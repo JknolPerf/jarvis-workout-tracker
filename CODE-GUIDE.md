@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v114. This guide explains the systems, the
+*Written against app version v115. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Photos are mixed by the owner's decision (v114 — see the v114 note below): the 119 exercises that had original photos carry them again — the original photographs from the Free Exercise DB open dataset (Unlicense), restored byte-for-byte from the v99 store — and the other 85 exercises carry pairs created for Forge in the v100–v113 rounds (see the notes below). No exercise is without a photo: the library stands complete — all 204 exercises carry pairs, and every exercise also carries a form-video link, censused and verified in v109 (see the v109 note below): all 204 resolve to a video of the exact exercise. One exercise is renamed in v114: "Dumbbell flye" is now "Dumbbell fly" (the name only; its id, db-flye, never changes, so saved history is untouched). The last photo to arrive is seated cable lateral raise, completed in v113 with its corrections11 pair (see the v113 note below): frame 0's cables — which the v110 final pass found terminating at the shoes, and which six generator attempts in the fix round could not route — drawn by deterministic compositing, the wrong segments erased and the correct lines drawn with a profile sampled from frame 1's own rendered cables, endpoints measured to the pulley rims, an occlusion notch at the crossing, soles darkened on both frames. Before it, the pull-up / assisted / pulldown machine was completed in v112 with its measured-peak pair (production/corrections12 — see the v112 note below): frame 0 carried byte-identical from the corrections11 fix, frame 1 remade after that fix failed the v111 round's final pass on adjudicated measurement (the chin below the bar line; v111 never shipped) and verified by measurement in its turn — the chin tip clearly above the bar's top edge, with a daylight band. Twelve of the fourteen arrived in the completion round (v110): leg press calf raise and single-leg calf raise from the escalation rounds (the heel-off-an-edge geometry that failed the v109 sweep, cracked by video-first stance work — a form video's frames as the generation's only inputs), and ten of the twelve pairs v109's final pass pulled on the identity gate, regenerated in the identity round with identity — head and feet crops — as the first check (bayesian curl, dumbbell walking lunge, incline dumbbell fly, kettlebell press, one-arm DB row, renegade row, reverse dumbbell fly, single-leg glute bridge, standing calf raise, tibialis raise). Before them: 143 pairs regenerated in the video-referenced sweep (v109 — every pair re-judged against a reputable form video's start and peak positions, the demonstrator's identity checked as its own gate on enlarged crops, the seam and anomaly checklist on every pair; 44 of the sweep's pairs stood as they were), three completed by the escalation rounds that followed the full reset (z-press, donkey calf raise and barbell standing calf raise, shipped in v109), and the library re-verified in the full-library photo reset before that (v108 — every pair re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match). Every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and each round's since for its own pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Photos are mixed by the owner's decisions (v114, v115 — see the notes below): 116 exercises carry original photographs (the great majority from the Free Exercise DB open dataset (Unlicense), restored byte-for-byte from the v99 store in v114) — one of them, pallof press, reframed in v115 from its wider 16:9 original by cropping to the 3:2 frame, never stretched — and 88 exercises carry pairs created for Forge in the v100–v113 rounds, among them three (bulgarian split squat, hack squat, dead bug) whose off-ratio originals could not be reframed without cutting the lifter and so take their created pairs under the owner's aspect-ratio rule (v115). No exercise is without a photo: the library stands complete — all 204 exercises carry pairs, and every exercise also carries a form-video link, censused and verified in v109 (see the v109 note below): all 204 resolve to a video of the exact exercise. One exercise is renamed in v114: "Dumbbell flye" is now "Dumbbell fly" (the name only; its id, db-flye, never changes, so saved history is untouched). The last photo to arrive is seated cable lateral raise, completed in v113 with its corrections11 pair (see the v113 note below): frame 0's cables — which the v110 final pass found terminating at the shoes, and which six generator attempts in the fix round could not route — drawn by deterministic compositing, the wrong segments erased and the correct lines drawn with a profile sampled from frame 1's own rendered cables, endpoints measured to the pulley rims, an occlusion notch at the crossing, soles darkened on both frames. Before it, the pull-up / assisted / pulldown machine was completed in v112 with its measured-peak pair (production/corrections12 — see the v112 note below): frame 0 carried byte-identical from the corrections11 fix, frame 1 remade after that fix failed the v111 round's final pass on adjudicated measurement (the chin below the bar line; v111 never shipped) and verified by measurement in its turn — the chin tip clearly above the bar's top edge, with a daylight band. Twelve of the fourteen arrived in the completion round (v110): leg press calf raise and single-leg calf raise from the escalation rounds (the heel-off-an-edge geometry that failed the v109 sweep, cracked by video-first stance work — a form video's frames as the generation's only inputs), and ten of the twelve pairs v109's final pass pulled on the identity gate, regenerated in the identity round with identity — head and feet crops — as the first check (bayesian curl, dumbbell walking lunge, incline dumbbell fly, kettlebell press, one-arm DB row, renegade row, reverse dumbbell fly, single-leg glute bridge, standing calf raise, tibialis raise). Before them: 143 pairs regenerated in the video-referenced sweep (v109 — every pair re-judged against a reputable form video's start and peak positions, the demonstrator's identity checked as its own gate on enlarged crops, the seam and anomaly checklist on every pair; 44 of the sweep's pairs stood as they were), three completed by the escalation rounds that followed the full reset (z-press, donkey calf raise and barbell standing calf raise, shipped in v109), and the library re-verified in the full-library photo reset before that (v108 — every pair re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match). Every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and each round's since for its own pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v114-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v115-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,34 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v115 — aspect-ratio swaps and one reframe (the owner's
+rule).** Reviewing the restored library, the owner set the
+rule for originals that do not fit the app's 3:2 frame: ones
+that are stretched can use the created photos — unless the
+original can be enhanced to fit properly. Because every
+stored frame is already 480x320, the stretch is baked in
+from the original store's build, so each original's aspect
+was measured at its source: all 1,746 images of the Free
+Exercise DB dataset at the pinned commit (1970b4a8…) were
+downloaded and every stored frame was matched to its source
+image by whole-corpus comparison. Of the 119 restored
+exercises, 112 matched sources sit at 3:2 within half a
+percent and stand untouched; three (bicycle crunch, crunch
+flies, t-bar row) trace to a different source than the
+dataset — no source aspect can be measured for them and
+their frames show no visible distortion — and four were
+genuinely off-ratio. Pallof press (16:9 source) is
+reframed from its original by a subject-aware crop to 3:2,
+verified frame by frame at full size (the machine, the
+cable and the lifter whole in both frames); bulgarian split
+squat (2:3 portrait — the pair from the owner's screenshot),
+hack squat (square) and dead bug (16:9, its peak frame's
+subject wider than any 3:2 window) could not be cropped
+without cutting the lifter, so they take their v113 created
+pairs, byte-for-byte, under the rule. Exactly eight photo
+values differ from v114; everything else — data, videos,
+behaviour — is byte-identical to it. The gate's worked
+example is the bulgarian card (M82).
 **v114 — the original photos restored (the owner's
 decision).** After v113 completed the created-photo library,
 the owner reviewed it and rejected the direction: the
