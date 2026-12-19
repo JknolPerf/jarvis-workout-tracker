@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v107. This guide explains the systems, the
+*Written against app version v108. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v107 — see the notes below); the last sourced pairs left in v102. Two exercises carry no photo and show the placeholder: donkey calf raise and barbell standing calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry — a correct start fragment exists for each, but no coherent pair yet; see the notes below). The other 202 exercises carry pairs created for Forge with a real reference photo as the guide (v105) or completed by the escalation rounds (v106, v107), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, v106's for its sixteen pairs, and v107's for its three). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v108 — see the notes below); the last sourced pairs left in v102. Three exercises carry no photo and show the placeholder: donkey calf raise and barbell standing calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry — a correct start fragment exists for each, but no coherent pair yet); and z-press, whose shipped pair failed the full-library reset's exact-match check against a real photo — its start frame carried the bar behind the neck with a palms-up grip where the exercise needs the bar in front of the shoulders at collarbone level with an overhand grip — and which has no passing pair yet (see the notes below). The other 201 exercises carry pairs created for Forge with a real reference photo as the guide (v105), completed by the escalation rounds (v106, v107), or re-verified in the full-library photo reset (v108 — every pair in the library re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, v106's for its sixteen pairs, v107's for its three, and v108's for its sixty-nine). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v107-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v108-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,44 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v108 — the full-library photo reset.** On the owner's
+order, every one of the 204 exercises was re-judged against
+a REAL photo of the exercise (the preserved old-photo set,
+staged real photos, or the reference sheet's cited ExRx /
+ACE / NSCA-SBS / manufacturer sources) plus the reference
+sheet's contact geometry; previous rounds' passes did not
+carry over. 132 pairs matched their real reference exactly
+as-is and are byte-identical here. 69 pairs were regenerated
+to an exact match and ship from production/corrections6/:
+the grip flips the reset caught by crop-checking hands
+against the real photos (chin-up had shipped with a pronated
+pull-up grip — now supinated; hammer-curl with a supinated
+standard-curl grip — now neutral, dumbbells vertical like
+hammers); leg press calf raise's pair, which showed full
+soles flat mid-plate and read as a leg press, is now a 45°
+sled pair with the heels off the plate's lower edge;
+barbell bench press's peak, which held the bar over the
+neck/face, now rests it at the sternum; demonstrator and
+template drift (a buzz-cut or bearded demonstrator copied
+from a reference photo, a wristwatch, a home doorway instead
+of the studio) was regenerated back to the locked template;
+and the white diptych seam columns the reset found endemic
+in the earlier masters were repaired or regenerated away —
+the seam scan stands clean on all 402 shipped frames. One
+pair was pulled: z-press's start frame carried the bar
+behind the neck with a palms-up grip, every regeneration
+attempt rendered the same palms-up front-rack cradle instead
+of the overhand grip, and no passing pair exists yet, so the
+exercise shows the placeholder until one passes (its next
+strategies are on the open list, with donkey calf raise's
+and barbell standing calf raise's). Before shipping, a final
+pass re-judged the 69 new pairs exactly as they ship, on
+natural movement and proper equipment use, with enlarged
+crops for the named fixes: all 69 passed, none pulled. 402
+photos resolve; every key outside the reset set is
+byte-identical to v107 and only z-press's two keys left (the
+census proves both against the v107 manifest), and the store
+stays in its three transport-sized parts.
 **v107 — the escalation round-2 completions.** The five
 exercises still photo-less after v106 were attacked again,
 each from the next strategy its open-list entry recorded.
