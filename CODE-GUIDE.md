@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v108. This guide explains the systems, the
+*Written against app version v109. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v108 — see the notes below); the last sourced pairs left in v102. Three exercises carry no photo and show the placeholder: donkey calf raise and barbell standing calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry — a correct start fragment exists for each, but no coherent pair yet); and z-press, whose shipped pair failed the full-library reset's exact-match check against a real photo — its start frame carried the bar behind the neck with a palms-up grip where the exercise needs the bar in front of the shoulders at collarbone level with an overhand grip — and which has no passing pair yet (see the notes below). The other 201 exercises carry pairs created for Forge with a real reference photo as the guide (v105), completed by the escalation rounds (v106, v107), or re-verified in the full-library photo reset (v108 — every pair in the library re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, v106's for its sixteen pairs, v107's for its three, and v108's for its sixty-nine). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v109 — see the notes below); the last sourced pairs left in v102. Fourteen exercises carry no photo and show the placeholder: leg press calf raise and single-leg calf raise, whose pairs failed the video-referenced sweep's geometry gate (v109 — in both, the working foot sits whole and flat where the exercise needs the heel off an edge: off the sled plate's lower edge on the press, off the step's edge on the single-leg raise); and twelve whose sweep pairs the round's final pass pulled on the identity gate — demonstrator drift caught on enlarged crops (white-soled shoes, white socks, or a different man): bayesian curl, dumbbell walking lunge, incline dumbbell fly, kettlebell press, one-arm DB row, the pull-up / assisted / pulldown machine, renegade row, reverse dumbbell fly, seated cable lateral raise, single-leg glute bridge, standing calf raise and tibialis raise. Passing replacements for all fourteen are being worked on the open list (see the notes below); a placeholder is a temporary state for an exercise being actively worked, never an accepted final state. The other 190 exercises carry pairs created for Forge: 143 regenerated in the video-referenced sweep (v109 — every pair re-judged against a reputable form video's start and peak positions, the demonstrator's identity checked as its own gate on enlarged crops, the seam and anomaly checklist on every pair; 44 of the sweep's pairs stood as they were), three completed by the escalation rounds that followed the full reset (z-press, donkey calf raise and barbell standing calf raise, shipped in v109), and the library re-verified in the full-library photo reset before that (v108 — every pair re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and each round's since for its own pairs — v109's for its 158, which pulled the twelve named above). Every exercise also carries a form-video link, censused and verified in v109 (see the v109 note below): all 204 resolve to a video of the exact exercise. Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v108-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v109-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,61 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v109 — the video-referenced sweep, and a video for every
+exercise.** The owner's own sweep through the live library
+found anomalies the stills-based rounds had passed — above
+all demonstrator drift, a different man in a different room
+on pairs earlier rounds had verified — plus exercises with
+no form video, and he ordered every photo made perfect
+against the videos and other apps that show these workouts,
+with a video for every workout. The sweep that followed
+re-judged all 201 photographed pairs against a reputable
+form VIDEO's documented start and peak positions (motion
+shows the true positions; stills alone had let wrong
+geometry pass), with the demonstrator's identity as a
+separate gate on enlarged head crops against the locked
+template (same man, same plain studio) and the seam and
+anomaly checklist on every pair: 44 pairs stood, 155 were
+regenerated under the new standard and ship from
+production/corrections8/, and two failed the geometry gate
+outright — leg press calf raise and single-leg calf raise,
+both on the heel-off-an-edge geometry (the working foot
+whole and flat where the exercise needs the heel dropped
+off the plate's or the step's edge, in both frames) — so
+their pairs are pulled and they show the placeholder while
+replacements are worked on the open list; a placeholder is
+a temporary state for an exercise being actively worked,
+never an accepted final state. The three exercises the
+full reset had left photo-less were completed by the
+escalation rounds after it and ship here:
+z-press (its start frame's palms-up cradle turned into a
+true overhand rack grip, bar in front of the shoulders at
+collarbone level, using the verified peak frame's hands as
+the grip reference), donkey calf raise (a form video showed
+the real stance is compact — feet on a low flat platform
+almost directly below the hips — which finally made the
+heel-drop position reachable, and one heel-down edit of the
+verified peak scene landed the true bottom), and barbell
+standing calf raise (a two-reference pair from one scene:
+both balls on the block's back edge with both heels
+hanging below it to start, heels raised clear of the
+block's top surface at the peak). Videos: every exercise's
+form-video link was censused and verified end to end — the
+37 empty fields filled and 6 wrong links replaced (an
+ab-wheel rollout link that pointed at a list article, a
+barbell glute bridge that pointed at the bodyweight page,
+a preacher-curl link that redirected to a comparison
+article, two seated lateral raises that pointed at their
+standing variants, a skullcrusher link that pointed at a
+workout article) — so all 204 exercises now carry a
+working form video of the exact exercise, and the gate's
+video census asserts exactly that (204 of 204 non-empty,
+exactly the manifest's 43 values changed, the other 161
+byte-identical). Before shipping, a final pass re-judged the 158 new pairs exactly as they ship — geometry against the form video, identity on enlarged crops (head AND feet), the anomaly checklist: 146 passed, and 12 were pulled for demonstrator drift the earlier gates had missed (white-soled shoes, white socks, a different man — seven of the twelve hid in the footwear, so the foot zone is now a named crop in the identity gate). 380 photos
+resolve; the 44 pairs the sweep kept and every other
+untouched key are byte-identical to v108 (the census
+proves both against the v108 manifest), and the store
+stays in its three transport-sized parts.
 **v108 — the full-library photo reset.** On the owner's
 order, every one of the 204 exercises was re-judged against
 a REAL photo of the exercise (the preserved old-photo set,
