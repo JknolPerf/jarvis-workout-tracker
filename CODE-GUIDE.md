@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v110. This guide explains the systems, the
+*Written against app version v112. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v110 — see the notes below); the last sourced pairs left in v102. Two exercises carry no photo and show the placeholder: the pull-up / assisted / pulldown machine and seated cable lateral raise, whose completion pairs this round's final pass pulled — the assisted pull-up's frame 1 is a mid-rep position with the chin not over the bar, and the seated cable raise's frame-0 cables terminate at the shoes instead of reaching the low pulleys (see the v110 note below). Passing replacements for both are being worked on the open list; a placeholder is a temporary state for an exercise being actively worked, never an accepted final state. The other 202 exercises carry pairs created for Forge, and every exercise also carries a form-video link, censused and verified in v109 (see the v109 note below): all 204 resolve to a video of the exact exercise. Twelve of the last fourteen pairs arrived in the completion round (v110): leg press calf raise and single-leg calf raise from the escalation rounds (the heel-off-an-edge geometry that failed the v109 sweep, cracked by video-first stance work — a form video's frames as the generation's only inputs), and ten of the twelve pairs v109's final pass pulled on the identity gate, regenerated in the identity round with identity — head and feet crops — as the first check (bayesian curl, dumbbell walking lunge, incline dumbbell fly, kettlebell press, one-arm DB row, renegade row, reverse dumbbell fly, single-leg glute bridge, standing calf raise, tibialis raise). Before them: 143 pairs regenerated in the video-referenced sweep (v109 — every pair re-judged against a reputable form video's start and peak positions, the demonstrator's identity checked as its own gate on enlarged crops, the seam and anomaly checklist on every pair; 44 of the sweep's pairs stood as they were), three completed by the escalation rounds that followed the full reset (z-press, donkey calf raise and barbell standing calf raise, shipped in v109), and the library re-verified in the full-library photo reset before that (v108 — every pair re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match). Every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and each round's since for its own pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v112 — see the notes below); the last sourced pairs left in v102. One exercise carries no photo and shows the placeholder: seated cable lateral raise, whose completion pair the v110 final pass pulled on the anomaly checklist — its frame-0 cables terminate at the shoes instead of reaching the low pulleys (see the v110 note below). A passing replacement is being worked on the open list; a placeholder is a temporary state for an exercise being actively worked, never an accepted final state. The other 203 exercises carry pairs created for Forge, and every exercise also carries a form-video link, censused and verified in v109 (see the v109 note below): all 204 resolve to a video of the exact exercise. The last of the fourteen to arrive is the pull-up / assisted / pulldown machine, completed in v112 with its measured-peak pair (production/corrections12 — see the v112 note below): frame 0 carried byte-identical from the corrections11 fix, frame 1 remade after that fix failed the v111 round's final pass on adjudicated measurement (the chin below the bar line; v111 never shipped) and verified by measurement in its turn — the chin tip clearly above the bar's top edge, with a daylight band. Twelve of the fourteen arrived in the completion round (v110): leg press calf raise and single-leg calf raise from the escalation rounds (the heel-off-an-edge geometry that failed the v109 sweep, cracked by video-first stance work — a form video's frames as the generation's only inputs), and ten of the twelve pairs v109's final pass pulled on the identity gate, regenerated in the identity round with identity — head and feet crops — as the first check (bayesian curl, dumbbell walking lunge, incline dumbbell fly, kettlebell press, one-arm DB row, renegade row, reverse dumbbell fly, single-leg glute bridge, standing calf raise, tibialis raise). Before them: 143 pairs regenerated in the video-referenced sweep (v109 — every pair re-judged against a reputable form video's start and peak positions, the demonstrator's identity checked as its own gate on enlarged crops, the seam and anomaly checklist on every pair; 44 of the sweep's pairs stood as they were), three completed by the escalation rounds that followed the full reset (z-press, donkey calf raise and barbell standing calf raise, shipped in v109), and the library re-verified in the full-library photo reset before that (v108 — every pair re-judged against a real photo of the exercise: 132 matched as-is, 69 regenerated to an exact match). Every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and each round's since for its own pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v110-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v112-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,36 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v112 — one photo: the assisted pull-up's measured
+peak.** v110's final pass pulled the pull-up / assisted /
+pulldown machine on geometry: its frame 1 was a mid-rep
+position, the chin not over the bar. The first fix
+(production/corrections11) passed the production line's
+verification and was built as v111 — and that round's
+independent final pass FAILED it on adjudicated measurement
+(in the enlarged chin/bar crop the chin tip sat below the
+bar line, the bar crossing between mouth and chin), so the
+pair was pulled back and v111 never shipped. The second fix
+round (production/corrections12) remade frame 1 only, with
+frame 0 — which had passed every gate — standing as the
+scene anchor, carried byte-identical; every candidate was
+judged BY MEASUREMENT under the same protocol, the chin tip
+clearly above the bar's top edge with visible daylight,
+borderline failing: a regression to eye level, an edit that
+never moved the lifter, and a borderline clearance of about
+5 master pixels were all measured and rejected before the
+chest-to-bar generation landed. Before shipping, an independent final pass re-judged the one new pair exactly as it ships (geometry against the form video's start and peak, identity on enlarged head AND feet crops, the anomaly checklist), with the named geometry check judged BY MEASUREMENT under the adjudication protocol that failed the corrections11 pair in v111: on an enlarged chin/bar crop from the master, the chin tip must sit clearly above the bar's top edge with a daylight band. Three independent judges and the round lead measured it independently — five measurements in all, putting the chin tip 13 to 17 master pixels above the bar's top edge, the bar at neck-base/upper-chest level, head upright, elbows driven down — and the pair passed all three gates unanimously. 406 photos
+resolve — 203 of the 204 exercises carry pairs, seated cable
+lateral raise alone on the placeholder while its replacement
+is worked in a parallel fix round — and every exercise keeps
+its verified form video from v109 (the census asserts 204 of
+204 non-empty and byte-identical to v110; this round changed
+no video value). The 404 standing photo keys are
+byte-identical to v110 (the census proves it against the
+v110 manifest), and the store stays in its three
+transport-sized parts. v112 succeeds v110 directly; v111
+stands in its round notes as a built, gated and pulled round
+that never shipped.
 **v110 — the completion round: twelve of the last
 fourteen photos.** The owner's word after the sweep was "No
 exceptions" — every exercise ends with a passing photo pair
