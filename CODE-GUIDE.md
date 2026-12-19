@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v105. This guide explains the systems, the
+*Written against app version v106. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v105 — see the notes below); the last sourced pairs left in v102. Nineteen exercises carry no photo and show the placeholder: hip adduction machine, leg press calf raise, reverse dumbbell wrist curl, seated calf raise and seated leg curl, which have no passing pair yet; and donkey calf raise, barbell standing calf raise, decline cable fly, overhead cable triceps extension, machine triceps extension, reverse barbell curl, dumbbell wrist curl, captain's chair knee raise, pallof press, barbell wrist curl, lying leg curl, dragon flag, cable triceps kickback and barbell overhead triceps extension, whose pairs the v105 final pass pulled for the specific failures listed in the v105 note below. The other 184 exercises carry pairs created for Forge with a real reference photo as the guide (v105) or re-verified against one, and every pair that ships passed the final pass described in the v105 note below. Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v106 — see the notes below); the last sourced pairs left in v102. Five exercises carry no photo and show the placeholder: seated leg curl, donkey calf raise, barbell standing calf raise and seated calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry, and the seated leg curl's start frame in its solved peak's scene); and leg curl, whose shipped pair the owner rejected on 2026-12-18 — Position 1's legs still read as resting over the roller instead of the roller sitting behind the ankles at the Achilles (see the v106 note below). The other 199 exercises carry pairs created for Forge with a real reference photo as the guide (v105) or completed by the escalation round (v106), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and v106's for the sixteen escalation pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v105-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v106-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,50 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v106 — the escalation-round completions.** The twenty
+exercises still photo-less after v105 were attacked again,
+each from the next strategy its open-list entry recorded.
+Sixteen passed at the raised photo bar (10/10 quality, 100%
+realistic) and ship here: the fifteen whose pairs v105's
+final pass pulled or which had never passed — barbell
+overhead triceps extension, barbell wrist curl, cable triceps
+kickback, captain's chair knee raise, decline cable fly,
+dragon flag, dumbbell wrist curl, hip adduction machine, leg
+press calf raise, lying leg curl, machine triceps extension,
+overhead cable triceps extension, pallof press, reverse
+barbell curl and reverse dumbbell wrist curl — and single-leg
+calf raise, which was held out of the library in v102 for
+lack of a passing pair and now joins it as the 204th exercise
+with its expansion-spec record (calves, dumbbells, library
+only; no program references it). Leg press calf raise's pair
+ends an 18-plus-attempt run across every round: heels dropped
+below the footplate's edge at the start, ankles only moving.
+Before shipping, a final pass re-judged the sixteen new pairs
+exactly as they ship, on natural movement and proper
+equipment use: all sixteen passed, none pulled. One
+definition is worth stating plainly: decline cable fly is
+this library's standing high-to-low cable fly (both pulleys
+high, handles swept down to meet in front of the hips — the
+record's own form tip, and the reference sheet's corrected
+entry); v105's final pass pulled it against the lying
+decline-bench reading, and the escalation pair matches the
+standing definition frame for frame. Five exercises are
+photo-less after this round. Four are still open — seated leg
+curl, donkey calf raise, barbell standing calf raise and
+seated calf raise — each with its next strategy on the open
+list; the generator's one isolated blind spot is the
+calf-raise start frame's heel-below-edge geometry. The fifth
+is leg curl, whose shipped pair comes OUT in this round on
+the owner's own screenshot verdict (2026-12-18): in Position 1
+the legs still read as resting over the roller instead of
+the roller sitting behind the ankles at the Achilles, and a
+pair he rejects does not stay up — his read overrules the
+v105 verification of that pair, recorded here plainly. 398
+photos resolve; every key that stands from v105 is
+byte-identical and leg curl's two keys are the only ones
+that left (the census proves both against the v105
+manifest), and the store stays in its three transport-sized
+parts.
 **v105 — the reference-guided photos.** Three setup and
 orientation defects in a row (the leg curl's roller placement,
 the chest-supported row's bench, the lat pulldown's facing)
