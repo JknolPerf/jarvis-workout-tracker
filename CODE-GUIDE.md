@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v106. This guide explains the systems, the
+*Written against app version v107. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -52,7 +52,7 @@ render.
 | `switcher.js` | Strong / Hevy CSV import plus first-run onboarding (`Switcher`). Pure parsers first, app wiring after. |
 | `proof-story.js` | The Proof view: story, calendar, share cards drawn on canvas, strength standards (`ProofStory`). |
 | `proof-photos.js` | Progress photos in IndexedDB and body measurements (`ProofPhotos`). |
-| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v106 — see the notes below); the last sourced pairs left in v102. Five exercises carry no photo and show the placeholder: seated leg curl, donkey calf raise, barbell standing calf raise and seated calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry, and the seated leg curl's start frame in its solved peak's scene); and leg curl, whose shipped pair the owner rejected on 2026-12-18 — Position 1's legs still read as resting over the roller instead of the roller sitting behind the ankles at the Achilles (see the v106 note below). The other 199 exercises carry pairs created for Forge with a real reference photo as the guide (v105) or completed by the escalation round (v106), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, and v106's for the sixteen escalation pairs). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
+| `photos.js` + `photos-b.js` + `photos-c.js` | Generated data, not code: the exercise photo store, split across three files at exercise boundaries (v100 amendment — the single 9.42 MB file exceeded the push transport's request-body limit, so the store ships in transport-sized parts; v102's grown library no longer fits two, so a third part joined, each in the ~3.3–3.4 MB class). `photos.js` defines `PHOTOS`, `photos-b.js` defines `PHOTOS_B`, `photos-c.js` defines `PHOTOS_C`, all maps of `"<exercise-id>-<index>"` to base64 JPEG data URLs with disjoint keys; `_v71LoadPhotos()` loads every part and merges the later parts into `PHOTOS`, refusing to overwrite a part 1 key. Every photo was created for Forge (v100–v107 — see the notes below); the last sourced pairs left in v102. Two exercises carry no photo and show the placeholder: donkey calf raise and barbell standing calf raise, whose start frames the generator has not yet rendered correctly (the calf-raise heel-drop geometry — a correct start fragment exists for each, but no coherent pair yet; see the notes below). The other 202 exercises carry pairs created for Forge with a real reference photo as the guide (v105) or completed by the escalation rounds (v106, v107), and every pair that ships passed a final pass on natural movement and proper equipment use (v105's, v106's for its sixteen pairs, and v107's for its three). Split out so the page stays small and the service worker caches them on their own; since v71 they are also loaded only after the first render has painted, because they are most of the download and nothing on the first screen needs them. Never hand-edit them. |
 | `service-worker.js` | Offline cache and update strategy (§11). Small on purpose. |
 | `manifest.webmanifest`, icons | Install metadata. `display: standalone` is what makes the home-screen app a real app — and what makes several iOS quirks in §12 apply. |
 
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v106-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v107-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,38 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v107 — the escalation round-2 completions.** The five
+exercises still photo-less after v106 were attacked again,
+each from the next strategy its open-list entry recorded.
+Three passed at the raised photo bar (10/10 quality, 100%
+realistic) and ship here. Seated leg curl: its peak frame
+was solved in the first escalation round, and round 2
+generated the matching start frame in the same scene — the
+roller LOW behind the ankles at the Achilles, after "behind
+the ankles" phrasing twice rendered a roller on top of the
+ankles. Seated calf raise: a rear three-quarter pair matched
+to a real bottom-position photo of the machine — balls of
+the feet on the angled plate with the heels at the plate's
+low end to start, heels raised on the balls at the peak.
+Leg curl returns with a brand-new pair in a true side view,
+replacing the pair the owner rejected on 2026-12-18: the
+start frame's roller sits unmistakably behind the Achilles
+with the legs NOT resting on it (the enlarged-crop check in
+the round's final pass applies his mirror rule — extension
+is pad in front of the ankles, curl is pad behind them,
+heels pulling down and back under the seat), and the peak
+has the heels tucked under the seat. Before shipping, a
+final pass re-judged the three new pairs exactly as they
+ship, on natural movement and proper equipment use: all
+three passed, none pulled. Two exercises are photo-less
+after this round — donkey calf raise and barbell standing
+calf raise, the last two on the open list, each with its
+next strategy recorded there; the generator's one isolated
+blind spot remains the calf-raise start frame's
+heel-below-edge geometry. 404 photos resolve; every key
+that stands from v106 is byte-identical and no key left
+(the census proves both against the v106 manifest), and
+the store stays in its three transport-sized parts.
 **v106 — the escalation-round completions.** The twenty
 exercises still photo-less after v105 were attacked again,
 each from the next strategy its open-list entry recorded.
