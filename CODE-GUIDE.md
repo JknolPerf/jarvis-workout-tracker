@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v116. This guide explains the systems, the
+*Written against app version v117. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v116-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v117-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,27 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v117 — the rest timer's actions form one rail.** The
+owner's screenshot (2026-12-21) showed the rest float's two
+actions reading as strays: + 15 sec high, Skip low, dead
+air between them. Measured on the v116 bytes they were not
+a pair at all -- 78px against 55px wide, each pushed right
+by its own auto margin (207px apart at tablet width), and
+one longer Next line away from wrapping into the stagger
+in the screenshot. The float is now two columns that share
+their edges: the text block (.rest-main) stretches over
+the rail's height and spreads label, countdown and next-up
+across it, and the rail (.rest-actions) stacks both actions
+at one width and one height with a single 8px gap; the
+stray auto margins and the phone-width wrap are gone.
+Behaviour is untouched -- same actions, same next-up logic,
+same wake lock. Exhibit M84 measures the geometry (equal
+widths and heights, shared top and bottom edges, the 8px
+gap, no dead band) in both themes at phone, tablet and
+desktop widths. No photo bytes changed; the stylesheet
+stayed inside its budget on a cascade-verified collapse
+pass plus trims to two stale banner comments (v58, v59 --
+prose only, no declaration touched).
 **v116 — every photo fits its frame, and the full-library
 photo pass (the owner's standard).** Two owner directives
 land together. First, the fit fix: no photo may be cropped
