@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v119. This guide explains the systems, the
+*Written against app version v120. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v119-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v120-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,34 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v120 — text actions and the reachable Done (owner
+screenshots, 2026-12-22).** Two underlined white links on
+the owner's phone (the library's Back, the plan page's Exercise
+library link) turned out to be a class: a census of the
+rendered app (computed style, every screen in the matrix,
+both themes, populated states) found 29 underlined text
+actions in five rules. Text actions now carry the standard
+treatment — the Swap / dismiss-text family: accent colour,
+no underline, feedback is a fade. The quiet family takes the
+accent (its v77 full-strength colour goes; the destructive
+quiet-danger variants keep their red); the diet text links
+keep their accent and lose only the underline; Remove all
+abs and the swap sheet's Don't suggest lose the v64-era
+underline that was their tappability device (Don't suggest
+keeps its muted colour, matched to its Unhide pair — accent
+for that pair is the owner's open call). The one underline
+that stays is the Free Exercise DB attribution link in
+Settings: a true external hyperlink in prose, flagged for
+the owner's call, not silently restyled. M94 censuses
+underlined text actions across the matrix and asserts zero.
+The builder's Add an exercise picker also changes shape:
+its 204-row list used to run in page flow with Done only at
+the very bottom; the list now scrolls inside its own card
+and Done sits in the card footer, reachable at any scroll
+position — header, scrolling list, footer, nothing floating
+over content. M95 measures it with the full list populated.
+No data code, no state shape, no photo bytes change.
+
 **v119 — the styling audit round (icons, pairs, folds,
 worst-case rows).** Five owner screenshots from one evening,
 each a class, each now a census. Icons: the set gains five
