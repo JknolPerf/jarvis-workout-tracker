@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v117. This guide explains the systems, the
+*Written against app version v118. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v117-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v118-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,48 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v118 — Proposal B and the one-line round (the AAA
+tightening).** The expanded exercise card keeps its photos,
+form cue, video, coach target, Last line, rest picker, set
+table and set tools — and loses its button grid: Swap
+exercise, Fill from last time, Full history and records,
+Add warm-up sets, Plates per side and (for abs/added
+exercises) Remove now live in the More options sheet as
+described action rows behind the one full-width door, under
+an honest intro ("Exercise tools, in plain words. The set
+table stays on the card."). No label was shortened, nothing
+was deleted, and M88's reachability census proves every
+moved action still lands in two taps. The eight Class A
+two-line CTA defects are fixed app-wide by layout, per
+pattern P1 (width -> sheet row -> stack -> shorten last;
+the last never fired): the Home hero pair stacks full-width
+on phone widths, the Health import pair stacks, the
+manual-entry button takes its row at 360px and down, the
+Library/Programs filter toggles put the count at the right
+edge on the label's own line box, the exercise-page chart
+switch takes a full-width row of two equal cells, and the
+Diet quick-add chips take an equal-cell row of their own.
+The rest-suggestion card family (rest suggestion, its
+override line, the coach target banner, the plateau line)
+gains a per-session Hide/Show fold: a name row with a
+fade-only Hide text action, a 44px folded row, state in
+memory only (a content signature in _v118Fold — a changed
+suggestion reappears expanded; nothing is persisted, and
+Hide is never the 28-day snooze). The swap sheet's ranked
+list opens at the first 6 candidates behind a "Show all N
+options" row. Progress muscle rows carry status only; the
+set range moved into the muscle detail sheet (the row's
+aria-label keeps it). Button heights converge on four role
+tokens (--btn-h-primary 52, --btn-h-standard 48,
+--btn-h-compact 46, --btn-h-floor 44); the one true
+convergence is the sheet action buttons, 50 -> 48.
+Described action rows lose their chevron (the M89
+anatomy: one 38px icon tile, a one-line title, a detail,
+no chevron). No data or state-shape change anywhere; the
+only new state is the in-memory fold map. Exhibits M85
+(one-line census), M86 (pair symmetry), M87 (hide/show),
+M88 (reachability) and M89 (row anatomy) guard the round.
+No photo bytes changed.
 **v117 — the rest timer's actions form one rail.** The
 owner's screenshot (2026-12-21) showed the rest float's two
 actions reading as strays: + 15 sec high, Skip low, dead
