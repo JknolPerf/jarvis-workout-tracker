@@ -3092,6 +3092,45 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 .coach-hint{flex-direction:column;align-items:stretch;gap:6px}
 .coach-hint .v118-body{align-items:flex-start;flex-wrap:nowrap}
 .v118-foldrow{flex-direction:row;align-items:center;justify-content:space-between;min-height:44px;flex-wrap:nowrap;padding-top:0;padding-bottom:0}
+/* ===== v119 styling audit =====
+   Rescue bar: the session-timing card's actions are a true
+   pair — one treatment (secondary, in the markup), one height
+   (the floor token), one line (nowrap beats the v57 text-fit
+   layer here because this layer is later at equal
+   specificity), and at phone widths the action row takes the
+   bar's full width as an equal-column grid, stacking to one
+   column at 360px so no label ever has to wrap or clip. */
+.rescue-bar{padding:12px 14px}
+.rescue-bar .btn{height:var(--btn-h-floor);min-height:var(--btn-h-floor);padding:0 12px;white-space:nowrap}
+@media(max-width:800px){
+ .rescue-bar-act{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .rescue-bar-act:has(>:nth-child(2):last-child),.rescue-bar-act:has(>:nth-child(3):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rescue-bar-act:has(>:nth-child(3):last-child)>:last-child{grid-column:1/-1}
+ .workout-controls:has(>:only-child){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){
+ .rescue-bar-act{grid-template-columns:minmax(0,1fr)!important}
+ .rescue-bar-act:has(>:nth-child(3):last-child)>:last-child{grid-column:auto}
+}
+/* Fold family + bars share one padding rhythm (12 vertical,
+   14 horizontal — the rescue-history/rescue-banner standard);
+   the folded row keeps its slim 44px profile with the same
+   side insets, so a card does not jump sideways as it folds. */
+.coach-hint:not(.v118-foldrow),.v53-rest-sug:not(.v118-foldrow),.v54-plateau-line:not(.v118-foldrow){padding:12px 14px}
+.v118-foldrow{padding-left:14px;padding-right:14px}
+/* Short coach bodies balance their lines instead of
+   stranding a word on the last one (enhancement: engines
+   without text-wrap keep the v118 wrap). */
+.coach-hint .v118-body>span,.v54-plateau-line .v118-body>span{text-wrap:balance}
+/* Builder exercise rows: the name and its sub-line take the
+   row's full width; the stepper cluster sits underneath on
+   the same left edge. A text column never shares a row with
+   a control cluster again (the crush class, M93). */
+.builder-ex-row{flex-direction:column;align-items:stretch;gap:8px}
+.builder-ex-row .mini-text{flex:none;width:100%}
+.builder-ex-controls{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.builder-ex-controls>div{flex-wrap:wrap}
+.builder-ex-controls .btn{flex-shrink:0}
 </style></head><body>
 <div id="app"></div><div id="toast" class="toast" role="status" aria-live="polite"></div><div id="updatebar" class="updatebar" role="status"><span>A new version of the app is ready.</span><button class="btn smallbtn" data-action="update-now">Update now</button></div><input id="import-file" class="file-input" type="file" accept=".json,.txt,application/json,text/plain"><input id="health-import-file" class="file-input" type="file" accept=".json,.txt,.xml,application/json,text/plain,text/xml,application/xml">
 <script src="./coach.js"></script>
@@ -3100,7 +3139,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v118';
+const APP_VERSION='v119';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -5620,6 +5659,11 @@ layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
 book:'<path d="M2.5 4h5.5a4 4 0 0 1 4 4v12.5a2.5 2.5 0 0 0-2.5-2.5H2.5Z"/><path d="M21.5 4H16a4 4 0 0 0-4 4v12.5a2.5 2.5 0 0 1 2.5-2.5h7Z"/>',
 clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 trending:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+unlink:'<path d="m18.84 12.64 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71 1.41 1.41"/><path d="M5.17 12.36 3.45 14.07A5 5 0 0 0 10.52 21.14l1.72-1.71"/><path d="m14 11-3.5-3.5"/><path d="m7 13 3.5 3.5"/>',
+trenddown:'<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
+building:'<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
 gear:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
 check:'<path d="M20 6.5 9.5 17 4 11.5"/>',
 chevdown:'<path d="m6 9.5 6 6 6-6"/>',
@@ -6216,12 +6260,16 @@ function coachHintOf(record){const h=record&&record.coach;return _isObj(h)&&type
    to a signature of the card's own content, so when the
    suggestion changes while folded the card reappears
    expanded on the next render. Hide is not an answer: it
-   touches no snooze, no override, no setting. */
+   touches no snooze, no override, no setting.
+   v119: reference-class cards (rest, plateau) start folded
+   on load — the lifter opens them with Show when wanted;
+   task cards (hint) keep the v118 default. */
 const _v118Fold=new Map();
 const _v118Sig=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)};
 const _v118Head=(kind,id,name,sig)=>`<div class="v118-head"><span class="v118-name">${name}</span><button class="dismiss-text v118-foldbtn" data-action="v118-fold" data-kind="${kind}" data-id="${esc(id)}" data-sig="${sig}">Hide</button></div>`;
 const _v118FoldRow=(kind,id,name,host)=>`<div class="${host} v118-foldrow" data-kind="${kind}"><span class="v118-name">${name}</span><button class="dismiss-text v118-foldbtn" data-action="v118-unfold" data-kind="${kind}" data-id="${esc(id)}">Show</button></div>`;
-const _v118IsFolded=(kind,id,sig)=>_v118Fold.get(kind+':'+id)===sig;
+const _v119DefaultFold=new Set(['rest','plateau']);
+const _v118IsFolded=(kind,id,sig)=>{const v=_v118Fold.get(kind+':'+id);return v===sig||(v===undefined&&_v119DefaultFold.has(kind))};
 function coachHintHtml(item,record,s){
  if(coachIsEditing(s))return '';
  const h=coachHintOf(record);const cfg=coachSettings();
@@ -10427,7 +10475,7 @@ function rescueBarHtml(s){
  const dest=showEst?coachDraftEstimate(s):null;
  const over=Boolean(dest&&dest.minutesExact>budget);
  const estTxt=showEst&&coachPaceText(s)?`<span id="coach-pace">${esc(coachPaceText(s))}</span><span class="muted"> (aiming for ${budget} min)</span>`:`<span>About ${est.minutes} min as planned</span>`;
- return `${rescuePainBannerHtml(s)}<div class="rescue-bar"><span class="rescue-bar-main">${ic('clock')}<span>${estTxt}${adj?`<span class="muted">. Adjusted: ${esc((adj.kinds||[]).map(k=>RESCUE_KIND_LABELS[k]||k).join(', '))}</span>`:''}</span></span><span class="rescue-bar-act">${over?`<button class="btn ghost smallbtn" data-action="coach-trim">Shorten workout</button>`:''}${s.trimUndo?`<button class="btn ghost smallbtn" data-action="coach-trim-undo">Undo shortening</button>`:''}${s.rescueUndo?`<button class="btn ghost smallbtn" data-action="rescue-undo">Undo changes</button>`:''}<button class="btn secondary smallbtn" data-action="rescue-open">Change workout</button></span></div>`;
+ return `${rescuePainBannerHtml(s)}<div class="rescue-bar"><span class="rescue-bar-main">${ic('clock')}<span>${estTxt}${adj?`<span class="muted">. Adjusted: ${esc((adj.kinds||[]).map(k=>RESCUE_KIND_LABELS[k]||k).join(', '))}</span>`:''}</span></span><span class="rescue-bar-act">${over?`<button class="btn secondary smallbtn" data-action="coach-trim">Shorten workout</button>`:''}${s.trimUndo?`<button class="btn ghost smallbtn" data-action="coach-trim-undo">Undo shortening</button>`:''}${s.rescueUndo?`<button class="btn ghost smallbtn" data-action="rescue-undo">Undo changes</button>`:''}<button class="btn secondary smallbtn" data-action="rescue-open">Change workout</button></span></div>`;
 }
 function rescueHomeButtonHtml(){
  if(state.draft)return coachIsEditing(state.draft)?'':`<button class="btn secondary" data-action="rescue-home">${ic('shield')} Change workout</button>`;
@@ -10471,7 +10519,7 @@ function rescueSheetHtml(m){
   <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="rescue-menu">Back</button>${present.length?`<button class="btn smallbtn" data-action="rescue-equip-preview">Preview swaps</button>`:''}</div>`)}
  if(m.view==='travel')return rescueSheetWrap('Travel or home',
   `<h2>${ic('home')} Travel / home</h2><p>The same session, rebuilt from what is actually there. Same muscles, same sets and reps, loads from each new exercise’s own history.</p>
-  ${Object.entries(RESCUE_PROFILES).map(([k,p])=>rescueRow('rescue-profile',k==='bodyweight'?'activity':'dumbbell',p.label,p.detail,`data-profile="${k}"`)).join('')}
+  ${Object.entries(RESCUE_PROFILES).map(([k,p])=>rescueRow('rescue-profile',k==='bodyweight'?'activity':k==='hotel'?'building':'dumbbell',p.label,p.detail,`data-profile="${k}"`)).join('')}
   <div class="modal-buttons"><button class="btn ghost smallbtn" data-action="rescue-menu">Back</button></div>`);
  if(m.view==='pain')return rescueSheetWrap('Cranky joint',
   `<h2>${ic('heart')} Cranky joint</h2><p>What is complaining? Aggravators are swapped or eased — never a diagnosis.</p>
@@ -10503,7 +10551,7 @@ function rescueSheetHtml(m){
  ${rescueRow('rescue-scenario','calendar','Missed a day',slots.length?slots.map(x=>x.weekday+'’s '+x.name).join(', ')+' did not happen this week.':'On schedule this program week.','data-scenario="missed"')}
  ${rescueRow('rescue-scenario','heart','Cranky joint','Swap or ease the usual aggravators for one joint.','data-scenario="pain"')}
  ${rescueRow('rescue-scenario','moon','Low energy, easier workout','Main lifts and loads stay; accessory volume eases.','data-scenario="lighter"')}
- ${isDeloadSession(s)?'':rescueRow('coach-deload-session','moon','Easier session','About 60% of the sets at about 95% of the load, progression frozen. Preview first.')}
+ ${isDeloadSession(s)?'':rescueRow('coach-deload-session','trenddown','Easier session','About 60% of the sets at about 95% of the load, progression frozen. Preview first.')}
  <div class="modal-buttons">${s.rescueUndo?`<button class="btn ghost smallbtn" data-action="rescue-undo">${ic('repeat')} Undo changes</button>`:''}<button class="btn ghost smallbtn" data-action="cancel-modal">Keep as planned</button></div>`);
 }
 function rescuePreviewHtml(m){
@@ -11701,15 +11749,15 @@ function _v62ExerciseOptionsHtml(m){
  if(item.abs)rows.push(rescueRow('abs-remove-'+item.id,'trash','Remove','Take this exercise out of today’s workout.','').replace('class="swap-row rescue-row"','class="swap-row rescue-row rescue-row--danger"'));
  else if(item.added===true)rows.push(rescueRow('heat-remove-'+item.id,'trash','Remove','Take this exercise out of today’s workout.','').replace('class="swap-row rescue-row"','class="swap-row rescue-row rescue-row--danger"'));
  const pair=coachIsEditing(s)?null:_v54Group(s,item.id);
- if(pair&&pair.length===2)rows.push(rescueRow('coach-ss-unpair','layers','Unpair','Back to one exercise at a time, each resting on its own. Nothing logged changes.',`data-id="${esc(item.id)}"`));
- else if(pair)rows.push(rescueRow('coach-ss-unpair','layers','Remove from superset','This exercise leaves the superset and rests on its own. The others keep rotating together. Nothing logged changes.',`data-id="${esc(item.id)}"`));
+ if(pair&&pair.length===2)rows.push(rescueRow('coach-ss-unpair','unlink','Unpair','Back to one exercise at a time, each resting on its own. Nothing logged changes.',`data-id="${esc(item.id)}"`));
+ else if(pair)rows.push(rescueRow('coach-ss-unpair','unlink','Remove from superset','This exercise leaves the superset and rests on its own. The others keep rotating together. Nothing logged changes.',`data-id="${esc(item.id)}"`));
  else if(!coachIsEditing(s)){
   const loc=_v54Locate(s,item.id),next=loc?loc.list[loc.i+1]:null,prev=loc?loc.list[loc.i-1]:null;
   const joinG=(next&&next.supersetId?_v54Group(s,next.id):null)||(prev&&prev.supersetId?_v54Group(s,prev.id):null);
   if(loc&&joinG&&joinG.length<4&&!item.tm)
-   rows.push(rescueRow('coach-ss-join','layers','Add to this superset','Join '+joinG.map(x=>exFor(x.id).name).join(', ')+' — alternate sets with the group, one shared rest per round. Saves time.'+_v97GroupGuard(item.id,joinG.map(x=>x.id)),`data-id="${esc(item.id)}"`));
+   rows.push(rescueRow('coach-ss-join','link','Add to this superset','Join '+joinG.map(x=>exFor(x.id).name).join(', ')+' — alternate sets with the group, one shared rest per round. Saves time.'+_v97GroupGuard(item.id,joinG.map(x=>x.id)),`data-id="${esc(item.id)}"`));
   else if(loc&&next&&!item.tm&&!next.tm&&!next.supersetId)
-   rows.push(rescueRow('coach-ss-pair','layers','Pair with next','Alternate sets with '+exFor(next.id).name+', one shared rest per round. Saves time.'+_v97GroupGuard(item.id,[next.id]),`data-id="${esc(item.id)}"`));
+   rows.push(rescueRow('coach-ss-pair','link','Pair with next','Alternate sets with '+exFor(next.id).name+', one shared rest per round. Saves time.'+_v97GroupGuard(item.id,[next.id]),`data-id="${esc(item.id)}"`));
  }
  const note=(cfg.setupNotes||{})[item.id];
  rows.push(rescueRow('coach-note','edit',note?'Edit setup reminder':'Add setup reminder',note?('Now: '+note):'Seat height, pin, grip. Pinned here every time you log this exercise.',`data-id="${esc(item.id)}"`));
@@ -12649,7 +12697,7 @@ function _builderDraftBannerHtml(){
  const n=(b.days||[]).reduce((a,d)=>a+(d.exercises||[]).length,0);
  return `<section class="card card--active" style="margin-top:20px"><div class="cardhead"><h3>Unsaved program draft</h3><span class="tag">KEPT FOR YOU</span></div><p class="sub"><strong>${esc(String(b.name||'').trim()||'Untitled program')}</strong>, ${(b.days||[]).length} day${(b.days||[]).length===1?'':'s'} and ${n} exercise${n===1?'':'s'}. Leaving the builder never throws this away.</p><div class="actions"><button class="btn smallbtn" data-action="builder-resume">Resume building</button><button class="btn ghost smallbtn" data-action="builder-discard-ask">Discard draft</button></div></section>`;
 }
-function renderBuilder(){const b=builderDraft;if(!b)return `<div class="eyebrow">CUSTOM PROGRAM</div><h1 style="margin-top:7px">Build your own program</h1><p class="sub">Something went wrong — go back and try again.</p>${button(ic('chevleft')+' Back to programs','program-back','secondary smallbtn')}`;const editing=(state.customPrograms||[]).some(p=>p.id===b.id);const dupWarn=builderDupWeekdays(b);return `<div class="eyebrow">CUSTOM PROGRAM</div><h1 style="margin-top:7px">${editing?'Edit your program':'Build your own program'}</h1><p class="sub">Add days and exercises, set sets, reps and rest. It then works like any built-in program.</p><section class="card"><h3>Program details</h3><div class="field"><label>Program name</label><input class="settings-input" data-builder="name" value="${esc(b.name)}" maxlength="60" placeholder="e.g. Push / Pull / Legs"></div><div class="field" style="margin-top:12px"><label>Length</label><div class="chip-row chip-grid4">${[4,8,12].map(w=>`<button class="fchip ${b.weeks===w?'selected':''}" data-action="builder-weeks-${w}">${w} weeks</button>`).join('')}<button class="fchip ${b.weeks===null?'selected':''}" data-action="builder-weeks-ongoing">Ongoing</button></div></div><div class="field" style="margin-top:12px"><label>Description (optional)</label><textarea class="settings-input" data-builder="description" rows="2" maxlength="280" placeholder="What is this program for?">${esc(b.description||'')}</textarea></div></section>${dupWarn?`<div class="banner-warn" style="margin-top:16px">${ic('alert')} Two days share the same weekday — "Start today's workout" will pick the first one. Give each day its own weekday if you can.</div>`:''}<div style="margin-top:20px"><div class="cardhead"><h3>Training days</h3><span class="tag gray">${b.days.length} DAY${b.days.length===1?'':'S'}</span></div></div>${b.days.map((d,di)=>`<section class="card" style="margin-top:12px"><div class="cardhead"><input class="settings-input" style="flex:1;min-width:0" data-builder-day="${di}" data-builder-field="name" value="${esc(d.name)}" maxlength="40" aria-label="Day name"><span class="tag">~${builderDayEst(d)} MIN</span></div><div class="field" style="margin-top:10px"><label>Weekday</label><select class="settings-input" data-builder-day-weekday="${di}">${WEEKDAYS.map(w=>`<option value="${w}" ${d.weekday===w?'selected':''}>${w}</option>`).join('')}</select></div><div class="field" style="margin-top:10px"><label>Focus (optional)</label><input class="settings-input" data-builder-day="${di}" data-builder-field="focus" value="${esc(d.focus||'')}" maxlength="60" placeholder="e.g. Chest and triceps"></div><div class="mini-list" style="margin-top:12px">${d.exercises.length?d.exercises.map((x,ei)=>{const ex=exFor(x.id);return `<div class="mini-row" style="align-items:flex-start"><div class="mini-text" style="flex:1"><strong>${esc(ex.name)}</strong><span>${esc(muscleLabel(x.id))}, ${esc(equipOf(x.id))}</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost smallbtn" data-action="builder-ex-sets-${di}-${ei}-minus" aria-label="Fewer sets">− set</button><span class="tag">${x.sets} × ${x.low}–${x.high}</span><button class="btn ghost smallbtn" data-action="builder-ex-sets-${di}-${ei}-plus" aria-label="More sets">${ic('plus')} set</button></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost smallbtn" data-action="builder-ex-reps-${di}-${ei}-minus">− reps</button><button class="btn ghost smallbtn" data-action="builder-ex-reps-${di}-${ei}-plus">${ic('plus')} reps</button><button class="btn ghost smallbtn" data-action="builder-ex-rest-${di}-${ei}" aria-label="Rest ${esc(x.rest)}, tap to change">Rest ${esc(x.rest)}</button></div><div style="display:flex;gap:6px"><button class="btn ghost smallbtn" data-action="builder-ex-up-${di}-${ei}" aria-label="Move up" ${ei===0?'disabled':''}>${ic('chevup')}</button><button class="btn ghost smallbtn" data-action="builder-ex-down-${di}-${ei}" aria-label="Move down" ${ei===d.exercises.length-1?'disabled':''}>${ic('chevdown')}</button><button class="btn ghost smallbtn" data-action="builder-ex-swap-${di}-${ei}">Swap</button><button class="btn ghost smallbtn" data-action="builder-ex-remove-${di}-${ei}" aria-label="Remove exercise">${ic('x')}</button></div>${_v54BuilderPairHtml(d,di,ei)}</div></div>`}).join(''):`<p class="sub">No exercises yet — add your first one.</p>`}</div><div class="actions">${button('Add exercise','builder-pick-'+di,'smallbtn actions-wide')}</div><div class="quiet-row">${button('Remove this day','builder-remove-day-'+di,'quiet quiet-danger')}</div>${builderPickerDay===di?builderPickerHtml(di):''}</section>`).join('')}<div class="actions">${button('Add a day','builder-add-day','secondary smallbtn')}${button(editing?'Save changes':'Save program','builder-save','smallbtn')}</div><div class="quiet-row">${button('Cancel','builder-cancel','quiet')}</div><p class="hint">Duration is estimated as 5 min warm-up + sets × (45 s work + rest). Your program is saved on this device and included in backup exports.</p>`}
+function renderBuilder(){const b=builderDraft;if(!b)return `<div class="eyebrow">CUSTOM PROGRAM</div><h1 style="margin-top:7px">Build your own program</h1><p class="sub">Something went wrong — go back and try again.</p>${button(ic('chevleft')+' Back to programs','program-back','secondary smallbtn')}`;const editing=(state.customPrograms||[]).some(p=>p.id===b.id);const dupWarn=builderDupWeekdays(b);return `<div class="eyebrow">CUSTOM PROGRAM</div><h1 style="margin-top:7px">${editing?'Edit your program':'Build your own program'}</h1><p class="sub">Add days and exercises, set sets, reps and rest. It then works like any built-in program.</p><section class="card"><h3>Program details</h3><div class="field"><label>Program name</label><input class="settings-input" data-builder="name" value="${esc(b.name)}" maxlength="60" placeholder="e.g. Push / Pull / Legs"></div><div class="field" style="margin-top:12px"><label>Length</label><div class="chip-row chip-grid4">${[4,8,12].map(w=>`<button class="fchip ${b.weeks===w?'selected':''}" data-action="builder-weeks-${w}">${w} weeks</button>`).join('')}<button class="fchip ${b.weeks===null?'selected':''}" data-action="builder-weeks-ongoing">Ongoing</button></div></div><div class="field" style="margin-top:12px"><label>Description (optional)</label><textarea class="settings-input" data-builder="description" rows="2" maxlength="280" placeholder="What is this program for?">${esc(b.description||'')}</textarea></div></section>${dupWarn?`<div class="banner-warn" style="margin-top:16px">${ic('alert')} Two days share the same weekday — "Start today's workout" will pick the first one. Give each day its own weekday if you can.</div>`:''}<div style="margin-top:20px"><div class="cardhead"><h3>Training days</h3><span class="tag gray">${b.days.length} DAY${b.days.length===1?'':'S'}</span></div></div>${b.days.map((d,di)=>`<section class="card" style="margin-top:12px"><div class="cardhead"><input class="settings-input" style="flex:1;min-width:0" data-builder-day="${di}" data-builder-field="name" value="${esc(d.name)}" maxlength="40" aria-label="Day name"><span class="tag">~${builderDayEst(d)} MIN</span></div><div class="field" style="margin-top:10px"><label>Weekday</label><select class="settings-input" data-builder-day-weekday="${di}">${WEEKDAYS.map(w=>`<option value="${w}" ${d.weekday===w?'selected':''}>${w}</option>`).join('')}</select></div><div class="field" style="margin-top:10px"><label>Focus (optional)</label><input class="settings-input" data-builder-day="${di}" data-builder-field="focus" value="${esc(d.focus||'')}" maxlength="60" placeholder="e.g. Chest and triceps"></div><div class="mini-list" style="margin-top:12px">${d.exercises.length?d.exercises.map((x,ei)=>{const ex=exFor(x.id);return `<div class="mini-row builder-ex-row"><div class="mini-text"><strong>${esc(ex.name)}</strong><span>${esc(muscleLabel(x.id))}, ${esc(equipOf(x.id))}</span></div><div class="builder-ex-controls"><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost smallbtn" data-action="builder-ex-sets-${di}-${ei}-minus" aria-label="Fewer sets">− set</button><span class="tag">${x.sets} × ${x.low}–${x.high}</span><button class="btn ghost smallbtn" data-action="builder-ex-sets-${di}-${ei}-plus" aria-label="More sets">${ic('plus')} set</button></div><div style="display:flex;gap:6px;align-items:center"><button class="btn ghost smallbtn" data-action="builder-ex-reps-${di}-${ei}-minus">− reps</button><button class="btn ghost smallbtn" data-action="builder-ex-reps-${di}-${ei}-plus">${ic('plus')} reps</button><button class="btn ghost smallbtn" data-action="builder-ex-rest-${di}-${ei}" aria-label="Rest ${esc(x.rest)}, tap to change">Rest ${esc(x.rest)}</button></div><div style="display:flex;gap:6px"><button class="btn ghost smallbtn" data-action="builder-ex-up-${di}-${ei}" aria-label="Move up" ${ei===0?'disabled':''}>${ic('chevup')}</button><button class="btn ghost smallbtn" data-action="builder-ex-down-${di}-${ei}" aria-label="Move down" ${ei===d.exercises.length-1?'disabled':''}>${ic('chevdown')}</button><button class="btn ghost smallbtn" data-action="builder-ex-swap-${di}-${ei}">Swap</button><button class="btn ghost smallbtn" data-action="builder-ex-remove-${di}-${ei}" aria-label="Remove exercise">${ic('x')}</button></div>${_v54BuilderPairHtml(d,di,ei)}</div></div>`}).join(''):`<p class="sub">No exercises yet — add your first one.</p>`}</div><div class="actions">${button('Add exercise','builder-pick-'+di,'smallbtn actions-wide')}</div><div class="quiet-row">${button('Remove this day','builder-remove-day-'+di,'quiet quiet-danger')}</div>${builderPickerDay===di?builderPickerHtml(di):''}</section>`).join('')}<div class="actions">${button('Add a day','builder-add-day','secondary smallbtn')}${button(editing?'Save changes':'Save program','builder-save','smallbtn')}</div><div class="quiet-row">${button('Cancel','builder-cancel','quiet')}</div><p class="hint">Duration is estimated as 5 min warm-up + sets × (45 s work + rest). Your program is saved on this device and included in backup exports.</p>`}
 function builderAction(action){
 if(action==='builder-resume'){if(_builderRestore()){builderPickerDay=null;navigate('builder')}return true}
 if(action==='builder-discard-ask'){modal={type:'builder-discard'};renderModal();return true}
@@ -13204,7 +13252,7 @@ function handleClick(event){const target=event.target.closest('[data-action]');i
  if(action==='help-glossary'){moreOpen=false;modal={type:'glossary'};render();renderModal();return}
  if(action==='help-tips-reset'){state.hintsSeen={};save();render();showToast('Feature tips will show again, once each, next time you use those features.');return}
  if(action==='help-exercise-options'){modal={type:'exercise-options',exerciseId:(target.dataset||{}).id};renderModal();return}
- if(action==='v118-fold'||action==='v118-unfold'){const k=target.dataset.kind,id=target.dataset.id;if(k&&id){if(action==='v118-fold')_v118Fold.set(k+':'+id,String(target.dataset.sig||''));else _v118Fold.delete(k+':'+id);render()}return}
+ if(action==='v118-fold'||action==='v118-unfold'){const k=target.dataset.kind,id=target.dataset.id;if(k&&id){if(action==='v118-fold')_v118Fold.set(k+':'+id,String(target.dataset.sig||''));else _v118Fold.set(k+':'+id,'v119-open');render()}return}
  if(action==='hint-not-now'){if(modal&&modal.type==='v62-hint')_v62MarkSeen(modal.key);_v62Pending=null;modal=null;renderModal();return}
  if(action==='hint-do-it'){const _p=_v62Pending;_v62Pending=null;if(modal&&modal.type==='v62-hint')_v62MarkSeen(modal.key);modal=null;renderModal();if(_p)handleClick({target:_p});return}
  const _hintKey=_v62HintKeyFor(action,target);

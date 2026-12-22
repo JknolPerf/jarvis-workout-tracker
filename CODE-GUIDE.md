@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v118. This guide explains the systems, the
+*Written against app version v119. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v118-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v119-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,69 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v119 — the styling audit round (icons, pairs, folds,
+worst-case rows).** Five owner screenshots from one evening,
+each a class, each now a census. Icons: the set gains five
+glyphs in its own Lucide geometry (history, link, unlink,
+trenddown, building). Fill from last time's empty tile was
+a row asking for a glyph the set did not have — history is
+that glyph, a clock running backwards, distinct from Swap's
+arrows and the history chart. The superset family leaves
+layers to Plates per side alone (Pair with next and Add to
+this superset take link, Unpair takes unlink); Easier
+session leaves the moon to Low energy and takes trenddown;
+the travel sheet's Hotel gym leaves the dumbbell to
+Dumbbells only and takes building. M90 censuses every
+described row in every sheet, statically and driven: one
+tile, a real glyph in it, no glyph shared by two actions
+in one sheet. The rescue pair: Shorten workout was a ghost
+beside Change workout's secondary, and it wrapped on the
+owner's phone while the v118 census read zero — the census
+never rendered the over-budget state that carries the bar,
+and desktop Chromium sets the label narrower than the
+phone's engine. Shorten now takes the pair's secondary
+treatment in the markup; both buttons sit on the floor
+height token with nowrap, and at phone widths the action
+row takes the bar's full width as an equal-column grid,
+stacking to one column at 360px. M85 is strengthened to
+match: the over-budget and populated-builder states join
+the census, the allocated-layout states re-run at 94% of
+the phone widths as a metric margin, and the census also
+runs in WebKit; M86 gains the pair itself. Exercise
+library sat at half width under the full-width date bar:
+a lone action in its row now takes the row, and M91
+censuses lone actions app-wide with named exceptions (the
+set-done cell control, the quiet row, modal buttons).
+Dropdown defaults follow the classification the research
+supports: reference-class cards (the rest suggestion, the
+plateau line) start folded on load behind their named
+Show row; task content (Today's target) keeps its
+default, and an explicit Show marks the card open for the
+session in the same in-memory fold map — nothing is
+persisted, and a suggestion the user folded by hand still
+reappears when its content changes. M92 asserts the
+defaults, every reference <details> closed on load, and
+the card family's one padding rhythm (12 vertical, 14
+horizontal — the fold family and the rescue bars now
+share it, so a card no longer jumps sideways as it
+folds); short coach bodies balance their lines instead
+of stranding a word, and the target icon is measured
+against its first text line. The builder's added-exercise
+row crushed names mid-word into a narrow column beside
+the steppers: the name and its sub-line now take the
+row's full width with the control cluster underneath on
+the same left edge, its rows wrapping instead of
+squeezing and its buttons never shrinking; M93 renders
+the builder with the library's five longest names and a
+superset pair and fails any text over 25 characters
+sitting in a box under 90px wide, anywhere on the page.
+No data or state-shape change anywhere; the only new
+state is a source constant naming the default-fold kinds
+beside the in-memory fold map. Exhibits M90 (icon
+census), M91 (lone-action width), M92 (disclosure
+defaults + card rhythm) and M93 (worst-case rows) guard
+the round, with M85/M86/M87 amended as above. No photo
+bytes changed.
 **v118 — Proposal B and the one-line round (the AAA
 tightening).** The expanded exercise card keeps its photos,
 form cue, video, coach target, Last line, rest picker, set
