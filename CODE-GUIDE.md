@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v120. This guide explains the systems, the
+*Written against app version v121. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v120-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v121-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,48 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v121 — the picker's filters fold away, and Done is
+reachable where the picker actually opens (owner
+screenshots, 2026-12-22).** The builder's Add an exercise
+picker rendered its twenty muscle chips fully expanded
+inside the card, with the sliders/count bar below them, so
+the first screen of the picker was all chips. The chips
+now sit in a filter region that starts closed on load,
+behind one Filters bar directly under Search — the
+Programs page pattern (sliders icon, "Filters", count,
+chevron) — and the old static count bar is folded into it,
+so there is one bar, not two. The picker card sits inside
+the day card, so its bar is narrower than the page bars:
+at phone widths the count takes its own full-width row
+inside the bar rather than running under Clear all (the
+gate's bar measure caught the one-line form overflowing,
+and its wrap censuses keep the toggle itself to one line
+at every width; from 560px up the bar is the sibling
+form exactly, count inside the toggle). The closed bar
+surfaces the
+active muscle in its count ("Quads, 25 of 204 exercises")
+with the active-filter badge and Clear all, so an active
+filter is never invisible. The panel state is in-memory
+per session, like the Library and Programs panels. M96
+drives the whole path by taps. The same screenshots
+showed the deeper miss: the picker opens inline in the
+builder page, below the details card and the day being
+built, and Done sat past the visible area with the list
+running under the tab bar — v120's M95 had measured the
+picker scrolled to the top of the screen, a state the
+owner never sees. Opening the picker now scrolls the
+picker card into view, and adding an exercise re-aligns
+it (the day grows above the picker and would push Done
+back out of frame); Done is in the viewport and clear of
+the tab bar from the moment the picker opens, with no
+page scroll needed. M97 renders the full builder page
+exactly as it opens and never scrolls for the app. An
+app-wide census of filter and chip groups found no other
+filter that loads expanded: the Library and Programs
+panels already follow the rule, and the remaining chip
+groups are form choices and set tools, not filters. No
+data code, no state shape, no photo bytes change.
+
 **v120 — text actions and the reachable Done (owner
 screenshots, 2026-12-22).** Two underlined white links on
 the owner's phone (the library's Back, the plan page's Exercise
