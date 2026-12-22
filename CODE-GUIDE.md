@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v121. This guide explains the systems, the
+*Written against app version v122. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v121-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v122-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,52 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v122 — the grey numbers are last time's, and Fill can
+be undone (owner, 2026-12-22).** Two changes in the set
+rows. First, the reps placeholder: it used to be the
+coach's per-set target, which could sit flat (6/6/6) over
+a session that actually went 6/7/5 — a target wearing
+last time's clothes. It now mirrors the previous
+session's reps for that set, from the same done working
+sets Fill from last time copies; the coach target remains
+only where a set has no last time to mirror (the first
+time, or a set beyond last time's count), and edit mode
+is unchanged. The placeholder is still never a value —
+Done still refuses a blank reps field, so nothing is
+logged that did not happen — and the Today's target card
+and every other reader of the hint's targets are
+untouched. Timed exercises mirror seconds the same way,
+through the same field. Second, Fill from last time
+carries an Undo on its toast (the existing action-toast
+pattern): the fill first deep-snapshots the exercise's
+sets and its coach hint — the fill deletes the hint, so
+Undo restores both — and Undo lives only while the toast
+lives. If the sets or the hint changed after the fill,
+Undo declines with a sentence rather than stomping newer
+work, the trim-undo rule. The round also audited the
+whole coach family against current practice (double
+progression, the Epley/Brzycki mean with its 1–10 rep
+headline window, RIR-gated effort branches, the rest
+floors, the warm-up ramp, plateau and deload thresholds)
+and found it already in line; the candidate changes that
+would move a prescription (intra-session adjustment, a
+rep-range-scaled warm-up ramp, per-set RIR) are recorded
+as proposals in the round notes, not shipped silently.
+Third, the Core Strength Score is gone. Its composite
+averaged per-exercise percent changes against the first
+session inside a sliding 28-day window, with the single
+best set as the metric — so bodyweight work done at the
+top of its rep range read +0% forever (the owner's
+oblique crunches, trained the day before, showed zero),
+total work was invisible, and a lone recent session
+vanished for want of a second one in the window. Core
+progress replaces it: each core exercise's last two
+sessions side by side — best set, total reps or total
+work, sets and dates — with the state word comparing
+total work, and holding at the top of the prescribed
+range named as holding, in words. No data shape changes;
+coach.js and the photo store are
+byte-identical to v121.
 **v121 — the picker's filters fold away, and Done is
 reachable where the picker actually opens (owner
 screenshots, 2026-12-22).** The builder's Add an exercise
