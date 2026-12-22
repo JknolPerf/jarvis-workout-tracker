@@ -3166,7 +3166,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v121';
+const APP_VERSION='v122';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -4086,13 +4086,13 @@ const V67_PAGES={
   order:['health-today','recovery-estimate','coach-insights','streak','your-weekly-split','at-a-glance']},
  progress:{name:'Progress',sections:{
   'at-a-glance':'At a glance','personal-bests':'Personal bests',
-  'strength-trend':'Strength trend','core-strength-score':'Core Strength Score',
+  'strength-trend':'Strength trend','core-progress':'Core progress',
   'coach-insights':'Coach insights',
   'muscle-map':'Muscle map','weekly-volume':'Weekly volume',
   'body-recovery':'Body & recovery'},
   /* v68 flow: the headline, the reward, the evidence (trend, core),
      the coach reading that evidence, then muscles, volume, body. */
-  order:['at-a-glance','personal-bests','strength-trend','core-strength-score','coach-insights','muscle-map','weekly-volume','body-recovery']},
+  order:['at-a-glance','personal-bests','strength-trend','core-progress','coach-insights','muscle-map','weekly-volume','body-recovery']},
  diet:{name:'Diet',sections:{
   'log-food':'Log food','today':'Today','water':'Water',
   'todays-log':'Today\u2019s log','calorie-coach':'Calorie coach',
@@ -4115,14 +4115,20 @@ const V67_PAGES={
 };
 let _v67Editing=null,_v67Confirm=null;
 let _v72MenuConfirm=false; /* v72: More menu reset confirm; cleared on navigation, like _v67Confirm */
+/* v122: section ids are heading slugs, so renaming a heading
+   renames the id. A saved arrangement names the old id;
+   translate it here — the one door every layout passes (boot
+   heal, import, save) — so the card keeps its place and its
+   hidden choice under the new name. */
+const _v122SectionRenames={'core-strength-score':'core-progress'};
 function _cleanPageLayout(v){
  const out={};
  if(!v||typeof v!=='object'||Array.isArray(v))return out;
  for(const page of Object.keys(V67_PAGES)){
   const p=v[page];if(!p||typeof p!=='object'||Array.isArray(p))continue;
   const clean=a=>{const seen=new Set(),r=[];
-   for(const x of (Array.isArray(a)?a:[]).slice(0,80))
-    if(typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,59}$/.test(x)&&!seen.has(x)){seen.add(x);r.push(x)}
+   for(const x0 of (Array.isArray(a)?a:[]).slice(0,80)){const x=typeof x0==='string'?(_v122SectionRenames[x0]||x0):x0;
+    if(typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,59}$/.test(x)&&!seen.has(x)){seen.add(x);r.push(x)}}
    return r.slice(0,40)};
   const order=clean(p.order),hidden=clean(p.hidden)
    .filter(id=>!(V67_PAGES[page].locked||[]).includes(id));
@@ -4761,35 +4767,76 @@ const planDays=()=>{const p=state.programRun?activeProgram():null;const days=p?p
 const programDayFor=(prog,dayId)=>programDays(prog).find(d=>d.id===dayId)||null;
 const dayTemplateForWorkout=dayId=>{const prog=activeProgram();if(prog){const pd=programDayFor(prog,dayId);if(pd)return pd}return DAYS[dayId]};
 const AB_IDS=['cable-crunch','pallof-press','oblique-crunch','crunch-flies','hanging-leg-raise','ab-wheel-rollout','dead-bug'];
-const coreScore=()=>{
- /* 28 calendar days including today, never future sessions. The
-    frequency bonus needs DONE core sets, not mere presence. If the
-    first session was bodyweight we compare reps only (adding load
-    later must not read as +4900%); if it was loaded we compare
-    load x reps across loaded sessions. Per-exercise improvement is
-    capped at 100%. */
+const coreProgress=()=>{
+ /* v122: replaces the old core composite score. The old
+    score averaged per-exercise percent changes against the
+    first session inside a sliding 28-day window into a 0-100
+    number. It could not see bodyweight progress at all: the
+    per-session metric was the single best set, so work done
+    at the top of a prescribed rep range read 0% forever (the
+    owner's oblique crunches, trained yesterday, showed +0%),
+    total work was invisible, and a lone recent session
+    vanished for want of a second one in the window. The top
+    apps show per-exercise numbers instead (Hevy: most reps
+    in a set and in a session for bodyweight work, best set
+    and session volume for loaded work). So: for each core
+    exercise whose latest session is within 28 days, the last
+    two sessions side by side, with dates. Bodyweight: best
+    set, total reps, sets. Timed: best hold, total time,
+    sets. Loaded: best set, total work. The state word
+    compares TOTAL work, never the best set alone, and a
+    bodyweight exercise holding at the top of its prescribed
+    range says so — holding there is the prescription
+    working, not a zero. */
  const today=todayLocal(),from=_shiftKey(today,-27);
- const sessions=state.sessions.filter(s=>_isRealDate(s.date)&&s.date>=from&&s.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
- const ids=coreScoreIds();let total=0,count=0;const rows=[];
+ const ids=coreScoreIds();
+ const rows=[];
  for(const id of ids){
   const per=[];
-  for(const s of sessions){const e=(s.exercises||[]).find(x=>x.id===id);if(!e)continue;const done=_doneSets(e).filter(x=>Number(x.reps)>0);if(done.length)per.push(done)}
-  if(per.length<2)continue;
-  let metrics;
-  if(per[0].some(x=>Number(x.weightLb)>0))metrics=per.filter(d=>d.some(x=>Number(x.weightLb)>0)).map(d=>Math.max(...d.filter(x=>Number(x.weightLb)>0).map(x=>Number(x.weightLb)*Number(x.reps))));
-  else metrics=per.map(d=>Math.max(...d.map(x=>Number(x.reps))));
-  if(metrics.length<2||!(metrics[0]>0))continue;
-  const first=metrics[0],best=Math.max(...metrics);
-  /* v63: judged on where you ARE (best of the last two sessions), signed.
-     Maintaining is 0%, declining shows as declining — a score that cannot
-     go down is a compliment, not a measurement. */
-  const now=Math.max(...metrics.slice(-2));
-  const imp=Math.min(100,Math.max(-100,Math.round((now-first)/first*100)));
-  rows.push({id,imp,best,first});total+=imp;count++;
+  for(const s of state.sessions){
+   if(!_isRealDate(s.date)||s.date>today)continue;
+   const e=(s.exercises||[]).find(x=>x.id===id);if(!e)continue;
+   const done=_doneSets(e).filter(x=>Number(x.reps)>0);if(!done.length)continue;
+   const loaded=done.some(x=>Number(x.weightLb)>0);
+   let best=null;
+   for(const t of done){
+    if(loaded){const v=Number(t.weightLb)*Number(t.reps);if(!best||v>best.v)best={v,w:Number(t.weightLb),r:Number(t.reps)}}
+    else if(!best||Number(t.reps)>best.r)best={r:Number(t.reps)};
+   }
+   per.push({date:s.date,sets:done.length,loaded,timed:_v53Timed(id),best,
+    totalReps:done.reduce((a,t)=>a+Number(t.reps),0),
+    totalWork:done.reduce((a,t)=>a+(Number(t.weightLb)||0)*Number(t.reps),0)});
+  }
+  if(!per.length)continue;
+  per.sort((a,b)=>a.date.localeCompare(b.date));
+  const last=per[per.length-1];
+  if(last.date<from)continue;
+  const prev=per.length>1?per[per.length-2]:null;
+  const totalOf=x=>x.loaded?x.totalWork:x.totalReps;
+  let st='first';
+  if(prev){const a=totalOf(last),b=totalOf(prev);st=a>b?'up':a<b?'down':'same'}
+  let rangeTop=false;
+  if(st==='same'&&!last.loaded&&!last.timed){const hi=absTemplateFor(id).high;if(hi&&last.best&&last.best.r>=hi)rangeTop=true}
+  rows.push({id,last,prev,state:st,rangeTop});
  }
- const avg=count?total/count:0;
- const twiceWeekly=sessions.filter(s=>(s.exercises||[]).some(x=>ids.includes(x.id)&&_doneSets(x).some(t=>Number(t.reps)>0))).length>=8;
- return {score:rows.length?Math.min(100,Math.max(0,50+Math.round(avg)+(twiceWeekly?5:0))):0,rows,ready:rows.length>0}}; /* v63: 50 = holding steady */
+ rows.sort((a,b)=>b.last.date.localeCompare(a.last.date));
+ return rows.slice(0,8);
+};
+const coreProgressHtml=()=>{
+ const rows=coreProgress();
+ if(!rows.length)return `<p class="sub">Log an ab workout and your core exercises will show up here \u2014 last session against the one before, with the actual numbers.</p>`;
+ const num=x=>Math.round(x).toLocaleString('en-US');
+ const bestTxt=r=>r.last.timed?r.last.best.r+' sec':r.last.loaded?esc(coachFmtLb(r.last.best.w))+' \u00d7 '+r.last.best.r:r.last.best.r+' reps';
+ const totalTxt=r=>r.last.timed?num(r.last.totalReps)+' sec total':r.last.loaded?num(fromLb(r.last.totalWork))+' '+unit()+' total work':num(r.last.totalReps)+' reps total';
+ const prevTotalTxt=r=>r.prev.timed?num(r.prev.totalReps)+' sec':r.prev.loaded?num(fromLb(r.prev.totalWork))+' '+unit():num(r.prev.totalReps)+' reps';
+ const stateTxt=r=>{
+  if(r.state==='first')return 'First session logged';
+  if(r.state==='up')return 'Up from '+prevTotalTxt(r)+' on '+fmtDate(r.prev.date);
+  if(r.state==='down')return 'Down from '+prevTotalTxt(r)+' on '+fmtDate(r.prev.date);
+  if(r.rangeTop){const t=absTemplateFor(r.id);return 'Holding steady at the top of your '+t.low+'\u2013'+t.high+' rep range'}
+  return 'Holding steady \u2014 same total as '+fmtDate(r.prev.date)};
+ return `<p class="sub">Each core exercise, last session against the one before \u2014 the actual numbers, not a score.</p>`+rows.map(r=>`<div class="mini-row"><div class="mini-icon">${ic('trending')}</div><div class="mini-text"><strong>${esc(exFor(r.id).name)}</strong><span>${totalTxt(r)}, ${r.last.sets} set${r.last.sets===1?'':'s'}, ${esc(fmtDate(r.last.date))}</span><span>${stateTxt(r)}</span></div><div class="mini-right pb-right" style="color:var(--mint)">${bestTxt(r)}<small>best set</small></div></div>`).join('');
+};
 const streaks=()=>{
  /* Schedule comes from planDays() (active program aware), not a
     hardcoded Mon-Thu+Sat. Required days break a streak when missed
@@ -6343,17 +6390,24 @@ function coachPRText(prs){
  return 'New record — '+(labels[pick.type]||'personal record')+(val?' '+val:'')+more+'.';
 }
 /* Set rows with true array indices (inputs/toggle need no translation),
-   warm-ups labelled W and numbered apart, working sets numbered 1..n,
-   rep targets as placeholders only — Done still needs typed reps, so a
-   target is never logged as if it happened. */
+   warm-ups labelled W and numbered apart, working sets numbered 1..n.
+   v122: the reps placeholder mirrors the previous session's reps for
+   that set — the same done working sets Fill from last time copies —
+   so the grey number is what was actually done, set by set (6/7/5,
+   never a flat target wearing last time's clothes). The coach target
+   stays only as the fallback for a set with no last time to mirror.
+   A placeholder is still never a value: Done needs typed reps, so a
+   hint is never logged as if it happened. */
 function coachSetRowsHtml(item,record,s){
  const h=coachIsEditing(s)?null:coachHintOf(record);
+ const prevDone=coachIsEditing(s)?[]:_doneSets(lastForExercise(item.id,s?s.id:undefined)?.exercise);
  let wN=0,workN=0,dN=0;
  const mainTotal=_workingSets(record).length;
  return (record.sets||[]).map((t,j)=>{
   const warm=_isWarmup(t),drop=_isDrop(t),fail=t.type==='failure';
   const n=warm?++wN:drop?++dN:++workN;
-  const target=!warm&&!drop&&h&&Array.isArray(h.targets)?h.targets[workN-1]:null;
+  const lastReps=!warm&&!drop&&prevDone[workN-1]&&Number(prevDone[workN-1].reps)>0?prevDone[workN-1].reps:null;
+  const target=!warm&&!drop?(lastReps!=null?lastReps:(h&&Array.isArray(h.targets)?h.targets[workN-1]:null)):null;
   const pr=!warm&&!drop&&t.done&&coachPRsFor(item.id,t,record,s,j).length;
   /* v53: the 5/3/1 top set is labelled with its minimum — the reps typed
      there are the AMRAP evidence the training-max sheet later reads. */
@@ -10920,7 +10974,7 @@ function renderWorkout(){const s=state.draft;if(!s)return renderPlan();const day
    the focused member to close it, tap another member to move the
    focus to it. That suppression was the only one of its kind in the
    app (swept for the same defect class, 2026-12-18). */
-function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder"${_phWait(e.images&&e.images[0],'thumb',esc(e.name)+' demonstration')}>${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">${'ABCD'[_pair.findIndex(x=>x.id===item.id)]}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img ${_phSrc(img)} alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} No photo yet — use the form cue${e.video?' and the form video':''} in this card.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}</div>${record.swappedFrom?`<div class="swapback-row"><p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers.</p><button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></div>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are targets — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure. To do one set fewer today, swipe left on a set you have not done and tap Remove. It changes today only — your plan still shows the full sets next time.</p></details></div>`:''}</article>`}
+function renderExercise(item,i,s){const e=exFor(item.id),record=s.exercises.find(x=>x.id===item.id)||{id:item.id,sets:[]},done=_doneSets(record).length,_workN=_workingSets(record).length,all=_workN>0&&done===_workN,_pair=_v54Pair(s,item.id),open=expanded===item.id||Boolean(_pair&&_pair.some(x=>x.id===expanded));const restSec=effectiveRestSec(s,item);return `<article class="exercise-card ${open?'expanded':''} ${all?'complete':''} ${_pair?'v54-ss':''}" id="exercise-${esc(item.id)}"><div class="exercise-head" data-action="expand-${esc(item.id)}" role="button" tabindex="0" aria-expanded="${open}">${imgFor(e)?`<img class="thumb" src="${imgFor(e)}" alt="${esc(e.name)} demonstration" decoding="async">`:`<div class="thumb thumb-placeholder"${_phWait(e.images&&e.images[0],'thumb',esc(e.name)+' demonstration')}>${ic('camera')}</div>`}<div class="exercise-info"><h3>${i+1}. ${esc(e.name)}${_pair?`<span class="v54-ss-tag">${'ABCD'[_pair.findIndex(x=>x.id===item.id)]}</span>`:''}</h3><p class="ex-meta"><span>${esc(item.reps)}</span><span>${esc(item.rest)} rest</span><span>${esc(muscleLabel(item.id))}</span></p><div class="setcount">${all?'✓ Complete':done+'/'+_workN+' sets'}</div></div><div class="chevron">${open?ic('chevup'):ic('chevdown')}</div></div>${open?`<div class="exercise-body">${_v54SupersetBannerHtml(item,s)}${e.images.length?`<div class="photo-grid">${e.images.map((img,j)=>`<figure class="photo"><img ${_phSrc(img)} alt="${esc(e.name)} reference position ${j+1}" loading="lazy" decoding="async" width="480" height="320"><figcaption>Position ${j+1}</figcaption></figure>`).join('')}</div>`:`<div class="photo-placeholder big">${ic('camera')} No photo yet — use the form cue${e.video?' and the form video':''} in this card.</div>`}<div class="cue"><strong style="color:var(--mint)">FORM CUE</strong><br>${esc(e.tip)}</div>${coachSetupNoteHtml(item)}${e.variation?`<p class="warn">${ic('alert')} ${esc(e.variation)}</p>`:''}${e.note?`<p class="warn">${ic('info')} ${esc(e.note)}</p>`:''}${mediaBadge(e)}<div class="exercise-actions">${e.video?`<a class="btn secondary smallbtn" href="${esc(e.video)}" target="_blank" rel="noopener noreferrer">${ic('play')} Watch form video</a>`:`<span class="muted small">Video coming soon</span>`}</div>${record.swappedFrom?`<div class="swapback-row"><p class="hint">Swapped from ${esc(exFor(record.swappedFrom).name)} — same muscle, this exercise\u2019s own numbers.</p><button class="btn ghost smallbtn" data-action="swap-back-${esc(item.id)}">Swap back</button></div>`:''}${coachHintHtml(item,record,s)}${coachPlateauLineHtml(item,s)}<p class="previous">${esc(previousText(item.id))}</p>${coachExerciseToolsHtml(item,record,s)}${coachIsEditing(s)?'':`<div class="rest-row"><span class="rest-label">${_pair?'Shared rest after each round:':'Rest after each set:'}</span><span class="segmented rest-seg" role="group" aria-label="Rest time for ${esc(e.name)}">${[60,90,120,180].map(sec=>`<button class="${restSec===sec?'selected':''}" data-action="rest-set-${esc(item.id)}-${sec}">${sec===60?'60 sec':sec===90?'90 sec':sec===120?'2 min':'3 min'}</button>`).join('')}</span></div>${coachRestHtml(item,record,s)}`}<div class="tablewrap"><table class="sets-table"><thead><tr><th>SET</th><th>${_v53Timed(item.id)?'ADDED ('+unit()+')':'WEIGHT ('+unit()+')'}</th><th>${_v53Timed(item.id)?'SECONDS':'REPS'}</th><th>DONE</th></tr></thead><tbody>${coachSetRowsHtml(item,record,s)}</tbody></table></div>${_v62SetLegend(record)}${coachSetToolsHtml(item,record,s)}${coachEffortHtml(item,record,s)}<details class="info-more"><summary>Logging tips</summary><p>For dumbbells, enter the weight of one dumbbell. For bodyweight, use 0 or leave weight blank. Tap “Fill from last time” to fill blank weights and reps from your previous session. It never overwrites numbers you typed. Grey rep numbers are last time's reps for that set (the target, if there is no last time) — type what you actually did. Warm-up sets (W1, W2) never count toward sets, records or weight suggestions, and tapping one removes it. Drop sets (D1) count toward sets only; Max is a main set taken to failure. To do one set fewer today, swipe left on a set you have not done and tap Remove. It changes today only — your plan still shows the full sets next time.</p></details></div>`:''}</article>`}
 let _foodUndo=null; /* v59 QA BUG-27: one stray tap is undoable */
 let _historyLimit=40; /* v59 QA BUG-34: 540 sessions rendered every row (~1s). Recent first, more on tap. */
 function healthHistoryLineHtml(s){
@@ -10974,7 +11028,7 @@ function renderProgress(){
  const vals=coachChartVals(progressExercise);
  const options=APP.exercises.map(e=>`<option value="${esc(e.id)}" ${progressExercise===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
  const e1=coachChartMode!=='heaviest'&&coachOn();
- return `<div class="eyebrow">YOUR NUMBERS</div><h1 class="page-title" style="margin-top:7px">Proof of progress.</h1><p class="sub">See how your consistency and working weights improve over time.</p><div class="statgrid">${stat('Workouts',sessions.length,'All time')}${stat('Sets',setCount,'Working sets')}${stat('Cardio',totalCardio()+' min','All time')}${stat('This week',weekSessions(),'Workouts')}</div>${heatCardHtml()}${coachInsightsProgressHtml()}<section class="card"><div class="cardhead"><h3>${ic('dumbbell')} Core Strength Score</h3><span class="tag">${coreScore().ready?coreScore().score+' / 100':'—'}</span></div>${coreScore().ready?`<p class="sub">Your last two sessions vs four weeks ago. 50 means holding steady.</p><div class="statrow" style="margin-top:12px">${coreScore().rows.map(r=>`<div class="statitem"><span>${esc(exFor(r.id).name)}</span><strong>${r.imp>=0?'+':''}${r.imp}%</strong></div>`).join('')}</div>`:`<p class="sub">Log an ab workout to start your score — it compares your recent ab sessions with four weeks ago, up or down.</p>`}</section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Strength trend</h3></div><div class="chart-controls"><select id="progress-exercise" class="settings-input" aria-label="Exercise for progress chart">${options}</select>${coachOn()?`<span class="segmented" role="group" aria-label="Chart metric"><button class="${e1?'selected':''}" data-action="coach-chart-e1rm">Est. 1-rep max</button><button class="${e1?'':'selected'}" data-action="coach-chart-heaviest">Heaviest set</button></span>`:''}</div><div class="chart-legend"><span>${e1?'Best estimated 1-rep max each session, in '+unit():'Heaviest working set each session, in '+unit()}</span></div>${vals.length?lineChart(vals,unit()):`<div class="empty" style="margin-top:14px"><p>${e1?'No 1–10 rep weighted sets for this exercise yet — try the Heaviest set view, or log it in a workout.':'Log this exercise in a workout to see your progress chart.'}</p></div>`}<p class="hint">Warm-ups and bodyweight-only sets are left out.</p><details class="info-more"><summary>How this chart works</summary><p>Weights are logged per implement, so dumbbell numbers are per dumbbell. Est. 1-rep max uses working sets of 1–10 reps. The line is zoomed to your own numbers so small gains are visible — it does not start at zero.</p></details>${coachRecordsHtml(progressExercise)}<div class="actions" style="margin-top:14px"><button class="btn secondary smallbtn" data-action="expage-${esc(progressExercise)}">Full history and records</button></div></section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Personal bests</h3><span class="tag gray">YOUR BEST LIFTS</span></div>${coachPersonalBestsHtml()}</section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Weekly volume</h3><span class="tag gray">LAST 7 DAYS</span></div>${coachVolumeHtml()}</section>${healthProgressCardHtml()}${_v99LoadCardHtml()}`}
+ return `<div class="eyebrow">YOUR NUMBERS</div><h1 class="page-title" style="margin-top:7px">Proof of progress.</h1><p class="sub">See how your consistency and working weights improve over time.</p><div class="statgrid">${stat('Workouts',sessions.length,'All time')}${stat('Sets',setCount,'Working sets')}${stat('Cardio',totalCardio()+' min','All time')}${stat('This week',weekSessions(),'Workouts')}</div>${heatCardHtml()}${coachInsightsProgressHtml()}<section class="card"><div class="cardhead"><h3>${ic('dumbbell')} Core progress</h3><span class="tag gray">LAST 4 WEEKS</span></div>${coreProgressHtml()}</section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Strength trend</h3></div><div class="chart-controls"><select id="progress-exercise" class="settings-input" aria-label="Exercise for progress chart">${options}</select>${coachOn()?`<span class="segmented" role="group" aria-label="Chart metric"><button class="${e1?'selected':''}" data-action="coach-chart-e1rm">Est. 1-rep max</button><button class="${e1?'':'selected'}" data-action="coach-chart-heaviest">Heaviest set</button></span>`:''}</div><div class="chart-legend"><span>${e1?'Best estimated 1-rep max each session, in '+unit():'Heaviest working set each session, in '+unit()}</span></div>${vals.length?lineChart(vals,unit()):`<div class="empty" style="margin-top:14px"><p>${e1?'No 1–10 rep weighted sets for this exercise yet — try the Heaviest set view, or log it in a workout.':'Log this exercise in a workout to see your progress chart.'}</p></div>`}<p class="hint">Warm-ups and bodyweight-only sets are left out.</p><details class="info-more"><summary>How this chart works</summary><p>Weights are logged per implement, so dumbbell numbers are per dumbbell. Est. 1-rep max uses working sets of 1–10 reps. The line is zoomed to your own numbers so small gains are visible — it does not start at zero.</p></details>${coachRecordsHtml(progressExercise)}<div class="actions" style="margin-top:14px"><button class="btn secondary smallbtn" data-action="expage-${esc(progressExercise)}">Full history and records</button></div></section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Personal bests</h3><span class="tag gray">YOUR BEST LIFTS</span></div>${coachPersonalBestsHtml()}</section><section class="card" style="margin-top:16px"><div class="cardhead"><h3>Weekly volume</h3><span class="tag gray">LAST 7 DAYS</span></div>${coachVolumeHtml()}</section>${healthProgressCardHtml()}${_v99LoadCardHtml()}`}
 /* ===== v72: exercise library filters, multi-select faceted search =====
    A real-phone report, with a screenshot: Legs, Upper back and Multi-muscle
    all lit at once, no warning, and an empty library. Two bugs in one
@@ -12790,7 +12844,7 @@ const _v70Store=new Map();let _v70N=0;
 const V70_KEEP=/how importing works|where to find the file|matched exercises|what is in each file/i;
 const V70_REGISTRY={
  'Recovery estimate':['How recovery is estimated','<p>A rough read on how fresh a muscle is, from the hard sets you logged recently. A heads-up, never a gate.</p><p>Fresh, probably ready, likely still recovering, cooked: words on purpose, because nobody can measure muscle recovery from a log. It never blocks or cuts a workout.</p>'],
- 'Core Strength Score':['What the core score means','<p>Your last two ab sessions against four weeks ago. 50 means holding steady, above is progress, below is a dip. It can go down, because a score that cannot is not a measurement.</p>'],
+ 'Core progress':['How core progress works','<p>Each core exercise shows its last two sessions side by side \u2014 best set, total reps or total work, and the dates \u2014 instead of a single score. Most core work is bodyweight, so the honest signals are reps, sets and hold time. Holding at the top of your rep range counts as holding, not zero.</p>'],
  'Personal bests':['About personal bests','<p>Your best yet on a lift: heaviest set, best estimated 1-rep max, or most reps. The first time you log a lift sets the baseline.</p><p>Main sets only. Warm-ups and drop sets never set a record, and estimated 1-rep max uses sets of 1 to 10 reps, where the standard equations are most reliable.</p>'],
  'Streak':['How the streak counts','<p>Training days you actually logged. Rest days, rest weeks and pauses never break it, because recovery is part of the program, not a miss.</p>'],
  'Body & recovery':['About body and recovery','<p>Your own trends from check-ins, sleep and weigh-ins, on this device only. No readiness score and no medical claims: a one-line heads-up at most, and it never blocks a workout.</p>'],
@@ -13300,7 +13354,7 @@ if(action==='swap-plan-reset'){const m=modal;modal=null;if(m&&m.type==='swap'&&m
 if(action.startsWith('swap-back-')){const id=action.slice(10);const s=state.draft;if(!s)return;const rec=s.exercises.find(x=>x.id===id);if(!rec||!rec.swappedFrom)return;requestWorkoutSwap(id,rec.swappedFrom,{back:true});return}
 if(action.startsWith('swap-plan-')){const rest=action.slice(10);let id=null,dayId=rest;for(const k of Object.keys(EX).sort((a,b)=>b.length-a.length)){if(rest.endsWith('-'+k)){id=k;dayId=rest.slice(0,rest.length-k.length-1);break}}if(!id){const parts=rest.split('-');id=parts.pop();dayId=parts.join('-')}const _d=anyDayById(dayId);const _i=_d?_d.exercises.findIndex(x=>x.id===id):-1;const _shown=(_d&&_i>=0)?applyPlanSwaps(dayId,_d.exercises)[_i].id:id;modal={type:'swap',exerciseId:_shown,originalId:id,context:'plan',dayId};renderModal();return}
 if(action.startsWith('swap-')){const id=action.slice(5);modal={type:'swap',exerciseId:id,originalId:id,context:'workout'};renderModal();return}
-if(action.startsWith('fill-prev-')){const id=action.slice(10);const s=state.draft;if(!s)return;const prev=lastForExercise(id,s.id);if(!prev){showToast('No previous log for this exercise yet.');return}const rec=s.exercises.find(x=>x.id===id);if(!rec)return;const done=_doneSets(prev.exercise);_workingSets(rec).forEach((t,i)=>{const p=done[i];if(!p)return;if(t.weightLb==null)t.weightLb=p.weightLb;if(t.reps==null||t.reps==='')t.reps=p.reps});delete rec.coach;save(); /* v45: working rows only, and the suggestion no longer describes these numbers */render();showToast('Filled from last time \u2014 adjust any set, then tick Done.');return}
+if(action.startsWith('fill-prev-')){const id=action.slice(10);const s=state.draft;if(!s)return;const prev=lastForExercise(id,s.id);if(!prev){showToast('No previous log for this exercise yet.');return}const rec=s.exercises.find(x=>x.id===id);if(!rec)return;const done=_doneSets(prev.exercise);/* v122: snapshot first — the sets AND the coach hint (the fill deletes it) — deep-copied before anything changes, so the toast's Undo can put both back exactly. The snapshot lives only in this closure: Undo lives only while its toast lives, the standing toast rule (the textarea-clear and hide-swap Undo toasts work the same way). The filled state's fingerprint travels with it: if the sets or the hint changed after the fill, Undo declines rather than stomping newer work — the trim-undo rule. */const snap={sets:JSON.parse(JSON.stringify(rec.sets||[])),hasCoach:Object.prototype.hasOwnProperty.call(rec,'coach'),coach:rec.coach===undefined?undefined:JSON.parse(JSON.stringify(rec.coach))};_workingSets(rec).forEach((t,i)=>{const p=done[i];if(!p)return;if(t.weightLb==null)t.weightLb=p.weightLb;if(t.reps==null||t.reps==='')t.reps=p.reps});delete rec.coach;save(); /* v45: working rows only, and the suggestion no longer describes these numbers */render();const filledKey=JSON.stringify({sets:rec.sets||[],coach:Object.prototype.hasOwnProperty.call(rec,'coach')});showToast('Filled from last time \u2014 adjust any set, then tick Done.',{actionLabel:'Undo',onAction:()=>{const rec2=state.draft&&state.draft.exercises.find(x=>x.id===id);if(!rec2){showToast('That workout is no longer open, so there is nothing to undo.');return}if(JSON.stringify({sets:rec2.sets||[],coach:Object.prototype.hasOwnProperty.call(rec2,'coach')})!==filledKey){showToast('You have changed sets since filling, so undo would throw work away \u2014 the filled sets stay.');return}rec2.sets=JSON.parse(JSON.stringify(snap.sets));if(snap.hasCoach)rec2.coach=JSON.parse(JSON.stringify(snap.coach));else delete rec2.coach;save();render();showToast('Fill undone \u2014 the sets are back as they were.')}});return}
 if(action.startsWith('rest-set-')){const parts=action.slice(9).split('-');const sec=Number(parts.pop());const id=parts.join('-');const s=state.draft;if(!s)return;if(!s.restOverrides)s.restOverrides={};const _pair=_v54Pair(s,id);(_pair||[{id}]).forEach(x=>{s.restOverrides[x.id]=sec});save();render();showToast('Rest set to '+(sec>=120?(sec/60)+' min':sec+' sec')+(_pair?(_pair.length>2?' after each round of the superset.':' after each paired round.'):' after each set of '+exFor(id).name+'.'));return}
 if(action==='repeat-last'){if(state.draft){modal={type:'repeat-last'};renderModal();return}repeatLastWorkout();return}
 if(action.startsWith('water-size-')){const ml=Number(action.slice(11));if(![250,350,500].includes(ml))return;const t=todayNutrition();t.waterSizeMl=ml;saveNutrition();render();showToast('Glass size set to '+ml+' ml.');return}
