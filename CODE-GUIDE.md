@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v122. This guide explains the systems, the
+*Written against app version v123. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v122-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v123-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,31 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v123 — the plate calculator reaches plate-loaded
+machines (owner, 2026-12-23).** The Plates per side row
+in an exercise's More options sheet used to render only
+for Barbell exercises, so on Leg press — mid-workout,
+owner screenshot — there was no way to open the
+calculator at all, even though the coach already speaks
+of leg press load as plates "on top" of the sled and the
+weight is logged that way. The row now also appears for
+exactly the six plate-loaded machines (leg press, leg
+press calf raise, hack squat, pendulum squat, belt
+squat, seated calf raise), gated on an explicit id list
+— every other Machine exercise in the library is
+pin-loaded and stays out. For those six the calculator
+runs in a plates mode: Coach.platesPerSide with a 0 lb
+bar and no collars (verified in coach.js first: num(0)
+is 0, not null, so the Settings bar weight never leaks
+in), the Settings still supplying the plate
+denominations. The line under the title says the load
+is plates only and that the sled itself is not counted,
+matching how the weight is logged; the empty state
+reads "No plates needed." Set chips, the steppers and
+the closest-option hint run on the same code paths, and
+Barbell mode renders byte-for-byte as v122. No data
+shape changes; coach.js and the photo store are
+byte-identical to v122, and the stylesheet is untouched.
 **v122 — the grey numbers are last time's, and Fill can
 be undone (owner, 2026-12-22).** Two changes in the set
 rows. First, the reps placeholder: it used to be the
