@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v125. This guide explains the systems, the
+*Written against app version v126. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v125-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v126-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,50 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v126 — the defect round: three pairs that swapped
+their own equipment (owner, 2026-12-24).** The owner
+photographed the shipped overhead cable triceps
+extension pair on his phone: Position 1 holds a rope
+behind the head, Position 2 holds a wide bar overhead,
+and the cable connects to nothing. A class census of
+all 204 shipped pairs (implement identity between
+positions; cable path hand to pulley to machine)
+confirmed exactly three defective pairs:
+overhead-cable-triceps-ext (rope in one position, rigid
+bar in the other; the pair was also drawn on the high
+pulley where its own form video specifies the rope on
+the LOW pulley, lifter facing away),
+cable-front-raise (straight bar in one position, twin
+loop grips in the other) and standing-calf-raise (the
+machine itself changes between frames). Four further
+pairs are ambiguous at shipped resolution (the
+attachment cannot be positively traced, nothing
+contradicts it) and are left untouched, recorded in the
+round report. All three fixes came from existing
+December candidates, not fresh generation — fresh
+generation produced this swap class twice — and each
+passed the full per-pair gates (geometry against the
+form video, identity on enlarged crops, anomaly, seam).
+Exactly six photo values change for the three pairs;
+the other 402 are byte-identical to v125 at that point.
+Two standing gates are new this round: a numeric
+edge-strip scan (bright full-height edge columns, the
+artifact found on five December pairs) now runs over
+all 408 store values, and any fix round re-scans the
+pairs it itself ships. The new scan earned its place
+on its first run: it confirmed 9 further strips on
+shipped frames (barbell standing calf raise both
+frames, close-grip bench press both frames, landmine
+row 0, seated calf raise 0, clean and press 0,
+incline dumbbell curl 0, plank 1) — flat 251-254
+master bands the older seam scan had adjudicated as
+studio wall at shipped scale. A repair round fixed
+all 9 before v126 shipped, by per-row replication of
+the strip columns from the adjacent clean column on
+each master (the defect round's own precedented
+method), so in total 15 photo values differ from
+v125 and 393 are byte-identical. No code, data-shape
+or coach changes: user data is untouched.
 **v125 — the photo round lands: every pair re-judged,
 87 replaced (owner, 2026-12-23).** The owner reported
 unrealistic anomalies in shipped pairs, so all 204 pairs
