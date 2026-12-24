@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v124. This guide explains the systems, the
+*Written against app version v125. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v124-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v125-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,28 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v125 — the photo round lands: every pair re-judged,
+87 replaced (owner, 2026-12-23).** The owner reported
+unrealistic anomalies in shipped pairs, so all 204 pairs
+were re-judged from scratch against their form videos
+under the standing gates (form, identity on enlarged
+crops, equipment physics, semantic claims). 117 passed
+as shipped; 87 pairs were replaced in the isolated photo
+round and are integrated here: 71 regenerated or
+re-picked pairs derived byte-exactly from the round's
+masters, 4 seam-repaired pairs, and 12 original pairs
+that had shipped in reverse order, restored to
+start-then-peak. 42 of the replaced pairs were
+originals, so the store's honest split is now 63
+exercises with original photographs and 141 with
+created pairs — the store header, the Library footer
+and Settings > About say so plainly. Bulgarian split
+squat's new pair is the dumbbell variation its card
+names, so its "Guide shows barbell variation" tip
+sentence and its variation warning are removed. No
+code, data-shape or coach changes: user data is
+untouched, and the other 235 photo values are
+byte-identical to v124.
 **v124 — the plate calculator learns how each machine
 loads (owner, 2026-12-23).** v123 gave all six
 plate-loaded machines the leg-press treatment, and the
