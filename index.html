@@ -1212,7 +1212,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-to
  font-size:13px;font-weight:650;color:var(--muted2);pointer-events:none}.field-unit:has(input:not(:placeholder-shown))>i{right:46px}
 /* Log sleep: one quiet secondary button and a line saying what it is for.
    Prominent enough to find, never a nag -- no badge, no colour alarm. */
-.sleep-log-row{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.sleep-log-row .btn{min-height:44px;flex:none}.sleep-log-row p{flex:1;min-width:150px;margin:0}.sleep-now-row{display:flex;align-items:center;gap:8px;margin-top:8px}.sleep-now-row p{flex:1;min-width:0;margin:0}.sleep-now-row .dismiss-text{flex:none;padding-right:2px}.sleep-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.sleep-fields .field{min-width:0}.sleep-sheet .health-seg{margin-top:8px}
+.sleep-log-row{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.sleep-log-row .btn{min-height:44px;flex:none}.sleep-log-row p{flex:1;min-width:150px;margin:0}.sleep-now-row{display:flex;align-items:center;gap:8px;margin-top:8px}.sleep-now-row p{flex:1;min-width:0;margin:0;max-width:none}.sleep-now-row .dismiss-text{flex:none;padding-right:2px}.sleep-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.sleep-fields .field{min-width:0}.sleep-sheet .health-seg{margin-top:8px}
 /* The sleep tile is the edit button: same tile, an honest Edit in the
    corner, the whole 44px-plus tile as the target. */
 button.hstat{font:inherit;color:var(--text);text-align:left;cursor:pointer;width:100%;
@@ -1659,7 +1659,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 @media(max-width:560px){.diet-protein{grid-column:1/-1;grid-template-columns:46px repeat(3,minmax(72px,1fr))}}
 .heat-ex-row .btn,.d2-quick .btn{white-space:nowrap}
 @media(max-width:360px){.d2-quick{grid-template-columns:minmax(0,1fr)}.btn.health-manual-btn{white-space:nowrap;padding-left:8px;padding-right:8px;font-size:13px}}
-.rescue-row--danger .rescue-row-ic{background:var(--danger-soft);color:var(--red)}.rescue-row--danger b{color:var(--red)}.swap-showall{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:8px;padding:10px 14px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--mint);font:inherit;font-weight:700;cursor:pointer}.v118-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}.v118-name{font-weight:700;color:var(--text);font-size:var(--fs-body-sm);white-space:nowrap}.v118-foldbtn{padding:4px 6px}.v118-body{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}.coach-hint{flex-direction:column;align-items:stretch;gap:6px}.coach-hint .v118-body{align-items:flex-start;flex-wrap:nowrap}.v118-foldrow{flex-direction:row;align-items:center;justify-content:space-between;min-height:44px;flex-wrap:nowrap;padding-top:0;padding-bottom:0}
+.rescue-row--danger .rescue-row-ic{background:var(--danger-soft);color:var(--red)}.rescue-row--danger b{color:var(--red)}.swap-showall{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:8px;padding:10px 14px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--mint);font:inherit;font-weight:700;cursor:pointer}.v118-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}.v118-name{font-weight:700;color:var(--text);font-size:var(--fs-body-sm);white-space:nowrap}.v118-foldbtn{padding:4px 6px}.v118-body{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}.coach-hint{flex-direction:column;align-items:stretch;gap:6px}.coach-hint .v118-body{align-items:flex-start;flex-wrap:nowrap}.v118-foldrow{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:44px;flex-wrap:nowrap;padding-top:0;padding-bottom:0}
 /* ===== v119 styling audit =====
    Rescue bar: the session-timing card's actions are a true
    pair — one treatment (secondary, in the markup), one height
@@ -1713,7 +1713,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 .builder-picker-card{display:flex;flex-direction:column;max-height:calc(100vh - 132px);max-height:calc(100dvh - 132px)}.builder-picker-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}.builder-picker-foot{margin-top:10px}
 
 /* ===== v128: tightening (audit census, 2026-12-23) ===== */
-.target-line{display:flex;align-items:center;gap:2px;margin-top:8px;font-weight:700;font-size:var(--fs-body-sm);color:var(--text)}.v128-formrow{margin:12px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.v128-formrow.v118-foldrow{padding-top:0;padding-bottom:0}.v128-formrow .photo-grid{margin-top:10px}.rescue-banner-row+.rescue-banner-row{margin-top:12px;padding-top:12px;border-top:1px solid var(--warn-line)}.statgrid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.target-line{display:flex;align-items:center;gap:2px;margin-top:8px;font-weight:700;font-size:var(--fs-body-sm);color:var(--text)}.v128-formrow{margin:12px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.v128-formrow.v118-foldrow{padding-top:0;padding-bottom:0;padding-left:14px;padding-right:14px}.v128-formrow .photo-grid{margin-top:10px}.rescue-banner-row+.rescue-banner-row{margin-top:12px;padding-top:12px;border-top:1px solid var(--warn-line)}.statgrid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:720px){.statgrid--3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .guide-grid{grid-template-columns:minmax(0,1fr)}.guide-card{padding:0;overflow:hidden}.guide-row-head{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:10px 12px;background:none;border:0;color:var(--text);text-align:left;cursor:pointer;font:inherit}.guide-thumb{width:64px;height:48px;object-fit:cover;border-radius:8px;flex:none;background:var(--photo-bg)}.guide-thumb--none{display:grid;place-items:center;color:var(--muted2)}.guide-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.guide-row-main strong{font-size:var(--fs-reading);line-height:var(--lh-tight)}.guide-row-chev{flex:none;color:var(--muted2);transition:transform .18s ease}.guide-card.open .guide-row-chev{transform:rotate(180deg)}.guide-row-body{padding:0 14px 14px;border-top:1px solid var(--line)}
 </style></head><body>
@@ -1724,7 +1724,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v128';
+const APP_VERSION='v129';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.

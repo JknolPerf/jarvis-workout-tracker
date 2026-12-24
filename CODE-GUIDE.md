@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v128. This guide explains the systems, the
+*Written against app version v129. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v128-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v129-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,7 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v129 — disclosure rows aligned, and the full-audit fixes (owner, 2026-12-24).** Every label + Show/Hide row now shares one anatomy: label left, action at the right edge. `.v118-foldrow` declares `display:flex` itself instead of borrowing it from its host — the Form row's host (`.v128-formrow`) is a plain block, so its Show sat inline after the label, 225px short of the right edge (the owner's screenshot); the Form folded row's horizontal padding also matches the family at 14px now. The sleep / check-in summary rows (`.sleep-now-row`) no longer cap their label at 62ch: on wide screens the cap stopped the flex:1 label at ~461px and Edit / Edit sleep parked mid-row. The round also ran a full audit of every screen (both themes, 320-1440px, worst-case populated states); its record lives in the goal workspace (`full-audit-2026-12-24`). The gate gains `v129-audit-tests`, which measures these rows' action positions at phone and desktop widths so the class cannot drift back.
 **v128 — the tightening: one line for the target, one
 banner for pain, and the design-spec migration (owner,
 2026-12-24).** The full audit of 2026-12-23 graded the
