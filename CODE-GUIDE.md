@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v127. This guide explains the systems, the
+*Written against app version v128. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v127-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v128-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,68 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v128 — the tightening: one line for the target, one
+banner for pain, and the design-spec migration (owner,
+2026-12-24).** The full audit of 2026-12-23 graded the
+app 8.5/10 and named phone density as the gap; v128 is
+the audit's tightening list plus the first funded steps
+of the design-spec migration. On the workout card, the
+old coach billboard is gone: one target line sits above
+the set table ('Target 60 lb × 6–8') with the reasoning
+behind the existing ⓘ tap, the Last line moves up under
+the card head, and form help (photos, cue, form video)
+becomes one foldable Form row — expanded by default only
+for an exercise with no logged history. The rest picker
+moves into More options, the set-type legend shows each
+type only until it has been used once, and the logging
+tips card is cut (its text lives in the Settings
+glossary). Two audit defects land here: un-completing a
+set now stops the rest timer (D6), and pain flags render
+as ONE banner with a row per flagged area instead of
+stacking (D7). The same scroll economy runs app-wide:
+the Home stat grid drops its fourth tile, today's food
+keeps its actions and drops two tiles, the recovery card
+shows three areas, the workout check-in folds to a
+summary line once answered, the exercise Guide becomes
+tappable rows (204 cards at 90,975 px became rows at
+19,984 px), Programs list cards lose their prose and the
+active program leaves the list for a marker, Diet's meal
+ideas fold into the log rows' swaps, meal templates and
+the plan library collapse behind details (the fasting
+card keeps its full clinician caution on the card — the
+audit's trim of it was reverted in-gate: safety text is
+never folded, per the standing rule the v70 suite pins),
+Health tucks its guides behind the
+import info once data exists and caps the bodyweight
+list at three rows behind Show more, and the Plan page's
+'How to progress' card is a heading whose rules live
+behind the ⓘ. The migration, in the spec's order and
+only where the round could fund it from deletions:
+duplicate rules consolidated with identical-render proof
+(the stylesheet ends smaller than v127's despite the new
+code), the --sp token set closed (0/40/48 added), card
+radius onto --radius, modal padding 24/16, the 46 px
+button height deleted (44/48 by context, the
+--btn-h-compact token removed), chip padding 0 12, stat
+padding onto --pad-tile, font weights onto the
+sanctioned five, fractional font sizes onto the type
+roles, and exact line-heights onto the three --lh-*
+tokens. Named deferrals, each with its census in the
+build notes: the --fs-* alias rename, spacing var()
+swaps, the line-height collapse beyond exact matches,
+inline-style conversion, breakpoint-tail folds, and
+input/select heights at 46 px. The card's old Logging
+tips fold is gone; its operational sentences (filling
+in weights, the swipe-to-remove gesture) live in the
+Settings glossary as the 'Filling in weights' and
+'Removing a set' entries. Two gate catches landed
+in the same build: the target line now speaks seconds
+for a first-time timed hold and reps for a first-time
+bodyweight exercise (it said "start light" for both),
+and the Diet folds name their sections
+(data-section-fold) because the layout classifier had
+mapped every d2-details fold to Your details. The photo
+store is untouched: zero of 408 values differ from v127.
 **v127 — the equipment picker: one exercise, two
 implements, two sets of books (owner, 2026-12-24).**
 Seven exercises can honestly be trained with more
