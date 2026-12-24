@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v123. This guide explains the systems, the
+*Written against app version v124. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v123-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v124-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,30 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v124 — the plate calculator learns how each machine
+loads (owner, 2026-12-23).** v123 gave all six
+plate-loaded machines the leg-press treatment, and the
+owner's seated calf raise screenshot showed why that is
+wrong: he loaded 2×45 + 35 = 125 lb on the machine's ONE
+front post, and the calculator answered 35/25/2.5 "per
+side" and called the machine a sled. The six now split
+by loading geometry. Leg press, leg press calf raise
+and hack squat are sleds — two posts, plates per side,
+the v123 behaviour and wording unchanged. Pendulum
+squat loads per side on a swinging arm, so its wording
+says "machine", never "sled". Belt squat and seated
+calf raise take every plate on one central post: the
+row reads "Plates to load", the calculator never halves
+and never says "per side", and its list is the whole
+load on the post (125 lb → 45, 45, 35). Single-post
+math stays inside Coach.platesPerSide: the call passes
+the target doubled with a zero bar, which makes its
+per-side answer the one-post list, and the achieved and
+exact figures are re-derived from the returned plates
+so the doubled numbers never reach the screen.
+Barbell mode renders byte-for-byte as v123. No data
+shape changes; coach.js and the photo store are
+byte-identical to v123, and the stylesheet is untouched.
 **v123 — the plate calculator reaches plate-loaded
 machines (owner, 2026-12-23).** The Plates per side row
 in an exercise's More options sheet used to render only

@@ -3166,7 +3166,7 @@ input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v123';
+const APP_VERSION='v124';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -6924,17 +6924,32 @@ function coachSwapListHtml(m,alts,inDay){
    the gate is this list, never the equip key alone. The
    sled's own weight is never counted: the coach already
    speaks of these loads as plates "on top" of the sled,
-   and the weight is logged the same way. */
-const PLATE_LOADED_MACHINE_IDS=['leg-press','leg-press-calf-raise','hack-squat','pendulum-squat','belt-squat','seated-calf-raise'];
-function _platesMode(id){if(equipKeyOf(id)==='Barbell')return 'bar';return PLATE_LOADED_MACHINE_IDS.includes(id)?'plates':null}
+   and the weight is logged the same way.
+   v124: the six load three ways, and the calculator
+   follows the machine. Sleds (leg press, leg press calf
+   raise, hack squat): two posts, a side each. Pendulum
+   squat: per side on a swinging arm — wording says
+   machine, not sled. Belt squat and seated calf raise:
+   every plate on ONE central post — no halving, no
+   "per side" anywhere. */
+const PLATE_SLED_IDS=['leg-press','leg-press-calf-raise','hack-squat'];
+const PLATE_ARM_IDS=['pendulum-squat'];
+const PLATE_SINGLE_IDS=['belt-squat','seated-calf-raise'];
+function _platesMode(id){if(equipKeyOf(id)==='Barbell')return 'bar';if(PLATE_SLED_IDS.includes(id))return 'sled';if(PLATE_ARM_IDS.includes(id))return 'arm';if(PLATE_SINGLE_IDS.includes(id))return 'single';return null}
 function coachPlatesHtml(m){
  const s=state.draft;const rec=s?.exercises.find(x=>x.id===m.exerciseId);
- const platesMode=_platesMode(m.exerciseId)==='plates';
- const work=_workingSets(rec);const target=Number(m.targetLb)>0?Number(m.targetLb):(work.find(t=>Number(t.weightLb)>0)?.weightLb||(platesMode?0:coachSettings().barLb||45));
- const cfg=coachSettings();let out=null;try{out=Coach.platesPerSide(target,platesMode?{barLb:0,collarsLb:0,unit:unit(),settings:cfg}:{barLb:cfg.barLb,collarsLb:cfg.collarsLb||0,unit:unit(),settings:cfg})}catch(e){}
+ const mode=_platesMode(m.exerciseId);const machine=mode==='sled'||mode==='arm'||mode==='single';
+ const work=_workingSets(rec);const target=Number(m.targetLb)>0?Number(m.targetLb):(work.find(t=>Number(t.weightLb)>0)?.weightLb||(machine?0:coachSettings().barLb||45));
+ const cfg=coachSettings();let out=null;try{out=Coach.platesPerSide(mode==='single'?target*2:target,machine?{barLb:0,collarsLb:0,unit:unit(),settings:cfg}:{barLb:cfg.barLb,collarsLb:cfg.collarsLb||0,unit:unit(),settings:cfg})}catch(e){}
+ /* v124: single mode doubles the target into
+    platesPerSide (zero bar), so its per-side answer IS
+    the one-post list; achieved/exact are re-derived
+    from those plates — the doubled figures never show. */
+ let disp=out;
+ if(out&&mode==='single'){const sum=out.plates.reduce((a,p)=>a+Number(p),0);const ach=unit()==='kg'?sum*2.20462262:sum;disp={plates:out.plates,achievedLb:ach,exact:Math.abs(ach-target)<0.05}}
  const step=unit()==='kg'?2.5*2.20462262:5;
- const sub=platesMode?`<p>To load ${esc(coachFmtLb(target))} of plates (the sled itself is not counted — this matches how the weight is logged).</p>`:`<p>To load ${esc(coachFmtLb(target))} total (${esc(coachFmtLb(cfg.barLb))} bar${cfg.collarsLb?' + collars':''}, from Settings).</p>`;
- return `<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Plate calculator" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${ic('layers')} Plates per side, ${esc(exFor(m.exerciseId).name)}</h2>${sub}${work.some(t=>Number(t.weightLb)>0)?`<div class="coach-chiprow">${work.map((t,i)=>Number(t.weightLb)>0?`<button class="fchip ${Math.abs(t.weightLb-target)<0.01?'selected':''}" data-action="coach-plates-set-${i}">Set ${i+1}: ${esc(coachFmtLb(t.weightLb))}</button>`:'').join('')}</div>`:''}<div class="coach-chiprow"><button class="btn ghost smallbtn" data-action="coach-plates-down">− ${unit()==='kg'?'2.5 kg':'5 lb'}</button><strong class="coach-plate-target">${esc(coachFmtLb(target))}</strong><button class="btn ghost smallbtn" data-action="coach-plates-up">+ ${unit()==='kg'?'2.5 kg':'5 lb'}</button></div>${out&&out.plates.length?`<div class="coach-plates">${out.plates.map(p=>`<span class="coach-plate">${p}</span>`).join('')}</div><p class="sub" style="text-align:center">Per side, heaviest first (${unit()}).</p>`:`<p class="sub" style="text-align:center">${platesMode?'No plates needed.':'Just the bar — no plates needed.'}</p>`}${out&&!out.exact?`<p class="hint">Your available plates cannot make ${esc(coachFmtLb(target))} exactly. This loads ${esc(coachFmtLb(out.achievedLb))}, the closest option.</p>`:''}<div class="modal-buttons">${button('Done','cancel-modal','smallbtn')}</div></div></div>`;
+ const sub=mode==='sled'?`<p>To load ${esc(coachFmtLb(target))} of plates (the sled itself is not counted — this matches how the weight is logged).</p>`:mode==='arm'?`<p>To load ${esc(coachFmtLb(target))} of plates (the machine itself is not counted — this matches how the weight is logged).</p>`:mode==='single'?`<p>To load ${esc(coachFmtLb(target))} of plates — all of it goes on the one post. The machine itself is not counted, matching how the weight is logged.</p>`:`<p>To load ${esc(coachFmtLb(target))} total (${esc(coachFmtLb(cfg.barLb))} bar${cfg.collarsLb?' + collars':''}, from Settings).</p>`;
+ return `<div class="overlay" role="presentation" data-action="cancel-modal"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Plate calculator" data-action="noop"><div class="sheet-head"><div class="sheet-grab"></div><button class="sheet-close" data-action="cancel-modal" aria-label="Close">${ic('x')}</button></div><h2>${ic('layers')} ${mode==='single'?'Plates to load':'Plates per side'}, ${esc(exFor(m.exerciseId).name)}</h2>${sub}${work.some(t=>Number(t.weightLb)>0)?`<div class="coach-chiprow">${work.map((t,i)=>Number(t.weightLb)>0?`<button class="fchip ${Math.abs(t.weightLb-target)<0.01?'selected':''}" data-action="coach-plates-set-${i}">Set ${i+1}: ${esc(coachFmtLb(t.weightLb))}</button>`:'').join('')}</div>`:''}<div class="coach-chiprow"><button class="btn ghost smallbtn" data-action="coach-plates-down">− ${unit()==='kg'?'2.5 kg':'5 lb'}</button><strong class="coach-plate-target">${esc(coachFmtLb(target))}</strong><button class="btn ghost smallbtn" data-action="coach-plates-up">+ ${unit()==='kg'?'2.5 kg':'5 lb'}</button></div>${disp&&disp.plates.length?`<div class="coach-plates">${disp.plates.map(p=>`<span class="coach-plate">${p}</span>`).join('')}</div><p class="sub" style="text-align:center">${mode==='single'?'On the post':'Per side'}, heaviest first (${unit()}).</p>`:`<p class="sub" style="text-align:center">${machine?'No plates needed.':'Just the bar — no plates needed.'}</p>`}${disp&&!disp.exact?`<p class="hint">Your available plates cannot make ${esc(coachFmtLb(target))} exactly. This loads ${esc(coachFmtLb(disp.achievedLb))}, the closest option.</p>`:''}<div class="modal-buttons">${button('Done','cancel-modal','smallbtn')}</div></div></div>`;
 }
 function coachTrimPlanNow(s){
  const cfg=coachSettings();
@@ -8013,7 +8028,7 @@ function coachAction(action,target){
  if(action.startsWith('coach-plates-set-')){const i=Number(action.slice(17));const rec=s?.exercises.find(x=>x.id===modal?.exerciseId);
   const t=_workingSets(rec)[i];if(modal&&t&&Number(t.weightLb)>0){modal.targetLb=t.weightLb;renderModal()}return true}
  if(action==='coach-plates-up'||action==='coach-plates-down'){if(!modal)return true;
-  const rec=s?.exercises.find(x=>x.id===modal.exerciseId);const cur=Number(modal.targetLb)>0?Number(modal.targetLb):(_workingSets(rec).find(t=>Number(t.weightLb)>0)?.weightLb||(_platesMode(modal.exerciseId)==='plates'?0:cfg.barLb||45));
+  const rec=s?.exercises.find(x=>x.id===modal.exerciseId);const cur=Number(modal.targetLb)>0?Number(modal.targetLb):(_workingSets(rec).find(t=>Number(t.weightLb)>0)?.weightLb||(_platesMode(modal.exerciseId)&&_platesMode(modal.exerciseId)!=='bar'?0:cfg.barLb||45));
   const step=unit()==='kg'?2.5*2.20462262:5;modal.targetLb=Math.max(0,cur+(action==='coach-plates-up'?step:-step));renderModal();return true}
  if(action.startsWith('coach-plates-')){const id=action.slice(13);const rec=s?.exercises.find(x=>x.id===id);
   const first=_workingSets(rec).find(t=>Number(t.weightLb)>0);
@@ -11839,7 +11854,9 @@ function _v62ExerciseOptionsHtml(m){
    :rescueRow('coach-warmup-'+item.id,'flame','Add warm-up sets','Light sets that ramp up to your first work set.',''));
   const platesMode=_platesMode(item.id);
   if(platesMode==='bar')rows.push(rescueRow('coach-plates-'+item.id,'layers','Plates per side','What to load on each end of the bar.',''));
-  else if(platesMode==='plates')rows.push(rescueRow('coach-plates-'+item.id,'layers','Plates per side','What to load on each side. The sled itself is not counted.',''));
+  else if(platesMode==='sled')rows.push(rescueRow('coach-plates-'+item.id,'layers','Plates per side','What to load on each side. The sled itself is not counted.',''));
+  else if(platesMode==='arm')rows.push(rescueRow('coach-plates-'+item.id,'layers','Plates per side','What to load on each side. The machine itself is not counted.',''));
+  else if(platesMode==='single')rows.push(rescueRow('coach-plates-'+item.id,'layers','Plates to load','Every plate goes on the one post.',''));
  }
  if(item.abs)rows.push(rescueRow('abs-remove-'+item.id,'trash','Remove','Take this exercise out of today’s workout.','').replace('class="swap-row rescue-row"','class="swap-row rescue-row rescue-row--danger"'));
  else if(item.added===true)rows.push(rescueRow('heat-remove-'+item.id,'trash','Remove','Take this exercise out of today’s workout.','').replace('class="swap-row rescue-row"','class="swap-row rescue-row rescue-row--danger"'));
