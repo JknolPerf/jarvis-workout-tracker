@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v126. This guide explains the systems, the
+*Written against app version v127. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v126-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v127-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -1341,6 +1341,47 @@ card stays where the tap landed (M49); and toast settle — expiry
 is a wall-clock timestamp, so a toast shown before the phone
 locks finishes on return instead of resurrecting, and anything
 queued before the hide is dropped (M50).
+**v127 — the equipment picker: one exercise, two
+implements, two sets of books (owner, 2026-12-24).**
+Seven exercises can honestly be trained with more
+than one implement — Bulgarian split squat, skullcrusher,
+chest-supported row, farmer's walk, barbell hip thrust,
+preacher curl and upright row — and until now the app
+kept one set of numbers for each, so a dumbbell best
+and a barbell best silently mixed. The research verdict
+behind the design: Strong, Hevy, Fitbod and JEFIT all
+keep separate entries per implement, and per-person
+ratios between implements vary too much to convert, so
+v127 never converts a load. A session record may carry
+an optional `equipUsed` stamp; the effective implement
+is the stamp when valid, else the exercise's library
+tag, and unstamped legacy history resolves to the tag
+at read time — no stored data is rewritten, and the
+import cleaner keeps the stamp only when it names one
+of the exercise's own options. Coach targets, plateau
+detection, increments, warm-ups, records, PRs and the
+strength chart all filter by implement (the chart draws
+one labelled line per implement and never joins across
+a switch); volume stays pooled. The first session with
+an implement has no target number — a plain-language
+start-light card instead. The Last line names its
+implement and says where the other implement's numbers
+live. The picker itself is one chip row ("Using today")
+inside the existing More options sheet — no new card
+section, nothing always-on — and the plate calculator
+follows the pick (a dumbbell or trap-bar pick has no
+plate row). Changing the pick before any set is done
+re-reads the exercise from the new implement; after
+sets are logged it re-labels the session and the logged
+sets are never split. Three audit ride-alongs land in
+the same round: the swap row's "The sets stay" copy
+(D2 — only the slot's prescription stays; the rows are
+the new exercise's own), the finish summary's PR count
+(D4 — PRs are now merged across all of a session's sets
+instead of keeping only the best set's), and the pace
+line naming the aim when the estimate already equals
+it (D5). The photo store is untouched: zero of 408
+values differ from v126.
 **v126 — the defect round: three pairs that swapped
 their own equipment (owner, 2026-12-24).** The owner
 photographed the shipped overhead cable triceps

@@ -603,6 +603,20 @@
       var rec = arr(s.exercises).filter(isObj)
         .find(function (e) { return e.id === exerciseId; });
       if (!rec) return;
+      /* v127: the equipment picker. An exposure's implement is the
+         record's own equipUsed stamp when it carries one, else the
+         caller's equipDefault (the exercise's library tag) — legacy
+         history has no stamp, and the tag is what it meant. When the
+         caller names an implement (opts.equip), exposures trained
+         with any other implement are not comparable and drop out:
+         targets, records, PRs, plateaus and strength lines are all
+         per implement, and loads are never converted between them.
+         Volume never comes through here with an equip filter, so
+         tonnage stays pooled. */
+      var equip = rec.equipUsed != null && String(rec.equipUsed) !== ''
+        ? String(rec.equipUsed)
+        : (opts.equipDefault != null ? String(opts.equipDefault) : null);
+      if (opts.equip != null && equip !== String(opts.equip)) return;
       var sets = doneWorkingSets(rec.sets);
       if (!sets.length) return;
       out.push({
@@ -610,6 +624,7 @@
            the chip as stored. sets = volume view (drops in),
            gatingSets = progression/PR/e1RM view (drops out). */
         rir: rirOf(rec),
+        equip: equip,
         loggedRir: cleanRir(rec.rir),
         failure: sets.some(function (st) { return setType(st) === 'failure'; }),
         gatingSets: doneGatingSets(rec.sets).map(cleanSetView),
@@ -627,7 +642,8 @@
 
   /* ---------- records & PRs (spec 3.2) ---------- */
   function exerciseRecords(sessions, exerciseId, opts) {
-    var exps = exposuresFor(sessions, exerciseId);
+    var exps = exposuresFor(sessions, exerciseId,
+      isObj(opts) ? { equip: opts.equip, equipDefault: opts.equipDefault } : {});
     /* v94: assisted work is scored on effective load when a
        bodyweight is known, on least help when it is not. */
     var assisted = ASSISTED_IDS.indexOf(exerciseId) >= 0;
@@ -804,7 +820,8 @@
        truth. */
     var assistedS = ASSISTED_IDS.indexOf(exerciseId) >= 0;
     var sbw = assistedS ? assistedBw(opts) : null;
-    return exposuresFor(sessions, exerciseId).map(function (ex) {
+    return exposuresFor(sessions, exerciseId,
+      isObj(opts) ? { equip: opts.equip, equipDefault: opts.equipDefault } : {}).map(function (ex) {
       var best = null, heavy = null;
       var gating = ex.gatingSets || ex.sets; // drops move no strength line
       gating.forEach(function (s) {
@@ -917,7 +934,8 @@
               .map(cleanSetView) };
         }).filter(function (h) { return h.sets.length; })
         .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
-      : exposuresFor(input.sessions, id, { skipExempt: true })
+      : exposuresFor(input.sessions, id, { skipExempt: true,
+          equip: input.equip, equipDefault: input.equipDefault })
           .map(function (h) { h.sets = h.gatingSets || h.sets; return h; })
           .filter(function (h) { return h.sets.length; }); // a drop-only day decides nothing
     /* Never progress off a future-dated log. */
@@ -2032,7 +2050,8 @@
        without a bodyweight there is no line to judge. */
     var pAssisted = ASSISTED_IDS.indexOf(exerciseId) >= 0;
     var pBw = pAssisted ? assistedBw(opts) : null;
-    var exps = exposuresFor(sessions, exerciseId, { skipExempt: true })
+    var exps = exposuresFor(sessions, exerciseId, { skipExempt: true,
+      equip: opts.equip, equipDefault: opts.equipDefault })
       .filter(function (h) { return h.date <= todayKey; });
     var valid = [];
     exps.forEach(function (ex) {
@@ -2157,6 +2176,16 @@
       var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; });
       if (byExercise[id] != null) o.adherencePct = byExercise[id];
       if (isObj(idsOrSwapInfo) && isObj(idsOrSwapInfo[id])) o.meta = idsOrSwapInfo[id];
+      /* v127: a picker exercise is plateau-judged on the implement in
+         effect for it (opts.equipById, resolved by the UI from the
+         draft pick or the last-used implement); the suggestion maths
+         then reads that implement's increments too. */
+      var eb = isObj(opts.equipById) ? opts.equipById[id] : null;
+      if (isObj(eb)) {
+        o.equip = eb.equip; o.equipDefault = eb.equipDefault;
+        if (eb.equip != null && isObj(o.meta))
+          o.meta = Object.assign({}, o.meta, { equipKey: eb.equip });
+      }
       return plateauFor(sessions, id, o);
     });
     if (opts.onlyFlagged) results = results.filter(function (r) { return r.flagged; });
