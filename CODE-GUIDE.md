@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v129. This guide explains the systems, the
+*Written against app version v130. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v129-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v130-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2599,3 +2599,59 @@ the top; a closing action row is deliberately not pinned to the
 foot, because the gate's card-void rule forbids the gap a pin
 would open (a pin layer was built and cut by that exhibit
 inside this round).
+
+**v130 — skip the deload week (owner, 2026-12-28).** The owner
+opened Week 6 of his program — a scheduled deload — and asked
+why the sets were gone (squat 3→2, leg curl 2→1) and then for
+a way to skip a deload he does not want. The base program was
+never touched: a scheduled deload halves template sets and
+eases fallback prefill loads to about 60% at draft creation.
+v130 adds the skip. It lives on the program run
+(`run.deloadSkips`, week numbers, cleaned in `_cleanRun`
+with absent-stays-absent, so it survives reload and backup and
+belongs to the run it was made on), and `effDeloadWeek()` is
+the one effective-deload decision every active-run consumer
+routes through — draft generation, the Plan banner, the
+workout pill, the Home day estimate, the coach context
+(deloadThis/deloadNext) and the date-edit re-weeking — while
+`isDeloadWeek()` stays the schedule truth (a skipped week is
+still a scheduled deload; that is what Restore restores). The
+action is the canonical in-flow text action (`.dismiss-text`:
+accent, no fill, no underline, fade-only press, 44px) in the
+two places the deload state is already surfaced: the Plan
+banner and the workout pill area; after a skip both offer
+Restore in the same place, and the Programs card note agrees.
+Skipping converts the draft already open in that week: the
+template rebuilds exactly as `makeDraft` builds a normal
+week's (shared `tmWaveFor()` for TM work), each record's
+undone plain sets rebuild from the coach's suggestion or the
+last NON-deload performance at full load
+(`lastNonDeloadForExercise()` — a deload week's eased numbers
+must not become the baseline), and a set already marked done
+is never touched, byte-identical in place; user-shaped rows
+(typed warm-up/drop/failure, rows past the template) keep
+their shape, and an exercise swapped in mid-session keeps its
+template entry. Restore does NOT un-convert: the converted
+draft keeps training as a normal workout, and only drafts
+started afterwards deload again. One in-round catch, made by
+the new gate leg on its first run: the action first shipped
+as `.btn.ghost.smallbtn`, whose final cascade in plain page
+flow is the v92 sheet-button treatment (muted colour, 1px
+border) — measured live and corrected to `.dismiss-text`
+before the gate. The gate gains `v130-deload-skip-tests`,
+which pins the whole behaviour against a fixture mirroring
+the owner's real Week 5 log (the deload draft must ease his
+squat to 115/125 and his leg curl to 70 — the numbers on his
+phone). index.html grows +8,119 B net for the feature; the
+index budget is raised deliberately to 1,390,000 with the
+reason recorded in the size-budget note, and the stylesheet
+gains one rule (.deload-action-row, +47 B) inside its budget.
+Same round, added on the owner's word: standing calf raise is
+done on a Smith machine and its logged weight is plates only,
+so it gains a plate mode (`PLATE_SMITH_IDS`, mode `smith`) —
+plates per side through `platesPerSide` with a zero bar and
+no collars, machine-not-counted copy, and no bar weight named
+anywhere. This exercise only: the global bar setting and
+every other exercise's mode are untouched, and no stored data
+changes — the logged number already meant plates total. The
+gate gains `v130-calf-tests` for it.
