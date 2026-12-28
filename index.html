@@ -1527,7 +1527,11 @@ html[data-theme] .coach-swap-row .coach-unhide:active{background:transparent;opa
 section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border-color:var(--line)}
 /* v87: swap-back note and button get their own row; a
    placeholder steps aside while its field is focused. */
-.swapback-row{display:flex;align-items:center;gap:12px;margin-top:8px}.swapback-row .hint{margin-top:0;flex:1 1 auto;min-width:0}input:focus::placeholder,textarea:focus::placeholder{opacity:0}
+.swapback-row{display:flex;align-items:center;gap:12px;margin-top:8px}.swapback-row .hint{margin-top:0;flex:1 1 auto;min-width:0}
+/* v131: the row's button never shrinks and never wraps — the
+   note takes the squeeze instead (owner screenshot 2026-12-28:
+   "Swap back" on two lines in a 69px pill). M104 guards it. */
+.swapback-row .btn{flex:0 0 auto;white-space:nowrap}input:focus::placeholder,textarea:focus::placeholder{opacity:0}
 /* v89: one card border system (see the v75 layer note). Guarded by M42. */
 /* v92: desktop composition + hover (owner, 2026-12-15).
    Rules live at 1200px and up (1280px for Settings), where
@@ -1724,7 +1728,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v130';
+const APP_VERSION='v131';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.

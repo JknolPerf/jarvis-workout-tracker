@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v130. This guide explains the systems, the
+*Written against app version v131. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v130-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v131-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2655,3 +2655,32 @@ anywhere. This exercise only: the global bar setting and
 every other exercise's mode are untouched, and no stored data
 changes — the logged number already meant plates total. The
 gate gains `v130-calf-tests` for it.
+
+**v131 — Swap back never wraps (owner, 2026-12-28).** The
+owner's screenshot from a live workout: after swapping
+Standing calf raise for Barbell standing calf raise, the
+card's "Swap back" button sat squeezed beside the
+"Swapped from …" note with its label on two lines — the
+standing rule (CTAs never wrap, 2026-12-21) broken in the
+one state the M85 census never renders. Root cause,
+measured: in `.swapback-row` the note is `flex:1 1 auto`
+and the button computed `flex-shrink:1` with
+`white-space:normal`, so the note starved it to its
+min-content width (the longest word, 69px) and the label
+wrapped inside the 44px height. M39 (v87) passed throughout:
+it measures the button box against the note's text lines,
+and a label wrapping inside the button's own box intersects
+nothing. The fix is one rule — `.swapback-row .btn` is
+`flex:0 0 auto; white-space:nowrap`, the treatment the
+swap sheet's filter button already uses — so the note wraps
+beside a one-line button at every width. The gate gains
+exhibit M104, the conditional-states census: M85's own probe
+driven over the states M85 never populates (a swapped
+exercise — the owner's exact swap — a drop set added, the
+last set flagged to failure, a coach-adjusted card, a
+scheduled deload week, a superset pair, coach warm-ups), at
+390/320 and at the 94% metric margin, both themes. It fails
+on v130 (the Swap back violation, named) and passes here.
+The census rule is recorded in design-standards.md: the
+one-line census must include conditional states, the
+swapped-exercise state named first.
