@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v131. This guide explains the systems, the
+*Written against app version v132. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v131-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v132-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2684,3 +2684,33 @@ on v130 (the Swap back violation, named) and passes here.
 The census rule is recorded in design-standards.md: the
 one-line census must include conditional states, the
 swapped-exercise state named first.
+
+**v132 — The two approved photo pairs ship (owner, 2026-12-28).**
+Leg curl returns to its original Free Exercise DB pair,
+byte-for-byte from the v99 store: its created finish frame
+showed the legs underneath the roller — leg-extension
+geometry on a leg curl, the defect the owner caught from
+his phone after the v125 round had passed the pair. The
+enlarged-crop re-judgement (the pad stays behind the
+calves in BOTH original frames) and the pad-and-roller
+class sweep over 14 contact exercises — leg curl the only
+failure — are recorded in the pilot notes
+(hidden_files/leg-curl-pilot/PILOT-NOTES.md). Standing calf
+raise takes the Smith machine pair built to the owner's
+own reference photograph of a real Smith machine and
+approved frame by frame across five pilot rounds: the bar
+behind the head on the shoulders, exactly one loading
+sleeve at each end of the bar, Position 1's heels dropped
+below the step into the stretch, Position 2 up on the
+toes. Its equipment line now reads "Smith machine"
+(display string only — equipKey stays 'Machine'; the
+Smith plate mode resolves through PLATE_SMITH_IDS, and
+the calf suite and the plate census prove the calculator
+still answers plates per side, 160 lb = 45 + 35 a side).
+The photo split becomes 64 original-pair / 140
+created-pair. The gate gains exhibit M105, the photo
+pins: the four shipped values must decode byte-identically
+to the approved source files, and none of the rejected
+pilot pairs (Smith v1/v3/v4, the superseded v5 Position 1)
+may ever ship in their place. It fails on v131 and passes
+here.
