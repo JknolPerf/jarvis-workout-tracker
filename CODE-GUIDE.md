@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v134. This guide explains the systems, the
+*Written against app version v135. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v134-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v135-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2848,3 +2848,64 @@ torn writes on save), and the M117/M118 round-trip census
 — every state-mutating action family and the
 newest-feature combination matrix, each performed on
 lived-in state, saved, cold-reloaded and compared.
+
+**v135 — the damage notice fires once (owner, 2026-12-29).**
+The owner's report on v134: "Data stays but this keeps
+popping up." The rescue had worked — 20 workouts salvaged,
+1 unreadable record kept aside — but a damaged-data popup
+kept appearing on later opens. The audit (repros in the
+round notes, including his exact sequence rebuilt through
+a v133 boot) cleared the data paths first: the cleaned
+payload IS persisted by the salvage, at small and at
+near-quota sizes, and the dropped record never re-enters
+it. The defect was in the notice itself. The boot notice
+had two branches sharing one key (`KEY+'-corrupt-notified'`)
+with incompatible "already reported" signatures: the v134
+recovery branch wrote `'v134:'+kind+':'+length`, the legacy
+branch compared `length:hash`. After a salvage wrote its
+format, the next clean boot's legacy branch saw a mismatch
+and raised its pre-v134 text — "the app started clean…
+import a backup" — while the intact data sat on screen,
+then overwrote the key back to its own format, so the two
+branches could invalidate each other indefinitely (and the
+false text pointed at the very backup holding the poisoned
+record). v135 gives the notice one discipline. Two ledgers,
+both written only by the notice block: `'-corrupt-notified'`
+holds the damaged copy's `_asideId` (byte length plus the
+same 31-multiply hash the pre-v134 notice used) and
+`'-dropped-notified'` holds the salvage's `_droppedSig`
+(one token per unreadable record — its id, else a hash of
+its stored text — sorted and hashed). Markers from older
+versions are honoured: a pre-v134 marker IS an `_asideId`,
+and a `'v134:<kind>:<length>'` marker counts as reported
+for the same copy and kind, so upgrading mid-sequence is
+silent. A salvage notice is keyed to its dropped set:
+re-salvaging the same set — because the cleaned payload
+could not be persisted — computes the same signature and
+stays silent while the records stay excluded in-session;
+a genuinely new damaged record changes the set and is
+reported, once. A load with no recovery raises no damage
+popup while sessions loaded; the legacy notice survives
+only for its one true residue — the app started clean AND
+a damaged copy sits aside that no version has reported.
+Two consistency fixes ride along: the empty-yield salvage
+(the path the owner's phone took) now writes its dropped
+records to `'-dropped'` like every other salvage path, and
+Settings > Your data now names what was kept aside —
+"Kept aside: the workout from Tue, Dec 23 (Upper A) could
+not be read, so it is not in your history." — read from
+whatever the dropped copy still carries (`_droppedInfo`:
+date, then day name, then first exercise name), with an
+honest "its details could not be read either" when nothing
+is readable. For a copy set aside before v135 — the
+owner's own, whose unreadable record exists only inside
+the damaged copy because the old empty-yield path wrote
+no `-dropped` — `_droppedInfo` reads the record back out
+of the damaged copy, description only, nothing written. No v134 guarantee changes: verified writes,
+the rolling backup, the empty-overwrite guard and the
+recovery merge are untouched, and the notice texts are
+byte-identical to v134. Exhibits M119–M122 pin the round:
+salvage-notice-once over two cold opens, the same under
+near-quota storage, a second damaged record earning
+exactly one new notice, and the Settings description —
+M119 fails on v134 bytes.

@@ -1728,7 +1728,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v134';
+const APP_VERSION='v135';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3282,7 +3282,7 @@ if(_rawBackup!=null){
   const _lg=_readLastGood();
   if(_lg){state=_lg.state;_bootRecovery={kind:'lastgood',at:_lg.at}}
   else{const _sv=_salvageFromRaw(_rawBackup);
-   if(_sv){state=_sv.state;_bootRecovery={kind:'salvage',kept:_sv.kept,dropped:(_sv.dropped||[]).length};if(_sv.dropped&&_sv.dropped.length){try{localStorage.setItem(KEY+'-dropped',JSON.stringify(_sv.dropped.slice(0,500)))}catch(_){}}}
+   if(_sv){state=_sv.state;_bootRecovery={kind:'salvage',kept:_sv.kept,dropped:(_sv.dropped||[]).length,dsig:_droppedSig(_sv.dropped)};if(_sv.dropped&&_sv.dropped.length){try{localStorage.setItem(KEY+'-dropped',JSON.stringify(_sv.dropped.slice(0,500)))}catch(_){}}}
    else{state=defaultState();_bootRecovery={kind:'damaged'}}}
  }
 }
@@ -3426,6 +3426,54 @@ const uniqueId=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomU
    section is what made normalizeState throw, the fallback keeps
    history plus defaults and then re-admits each major section
    through the normalizer one at a time. */
+/* v135: one identity for a kept-aside copy — its byte
+   length plus the same 31-multiply hash the pre-v134
+   notice used, so a copy an older version already
+   reported is recognised as reported whatever format
+   its stored marker is in. */
+function _asideId(raw){if(!raw)return '0:0';let h=0;for(let i=0;i<raw.length;i++)h=(h*31+raw.charCodeAt(i))|0;return raw.length+':'+h}
+/* v135: the identity of one salvage's set of unreadable
+   records: one token per record — its id when it has
+   one, else a hash of its stored text — sorted and
+   hashed. Re-salvaging the same set (because the
+   cleaned payload could not be persisted) yields the
+   same signature, so the set is reported once, not on
+   every open; a genuinely new damaged record changes
+   the set and is reported — once. */
+function _droppedSig(dropped){
+ const toks=(dropped||[]).map(r=>{try{
+  if(r&&typeof r.id==='string'&&r.id)return 'i:'+r.id;
+  return 'h:'+_fnv(JSON.stringify(r)||'');
+ }catch(e){return 'h:0'}}).sort();
+ return toks.length+':'+_fnv(toks.join('|'));
+}
+/* v135: what the kept-aside records were, in plain
+   words, for Settings. A dropped record often still
+   carries a readable date or day even though the
+   record as a whole failed cleaning; both come back
+   escaped, ready to print. */
+function _droppedInfo(){
+ let arr=[];try{const d=localStorage.getItem(KEY+'-dropped');if(d){const p=JSON.parse(d);if(Array.isArray(p))arr=p}}catch(e){}
+ if(!arr.length){
+  /* A copy set aside before v135 may hold the unreadable
+     records only inside the damaged copy itself (the
+     empty-yield salvage wrote no '-dropped'): read them
+     back out of it for the description only — nothing
+     is written, and only records that still fail
+     cleaning are described. */
+  try{const raw=localStorage.getItem(KEY+'-corrupt');if(raw){const sv=_salvageFromRaw(raw);if(sv&&sv.dropped&&sv.dropped.length)arr=sv.dropped}}catch(e){}
+ }
+ return arr.map(rec=>{
+  let when='',name='';
+  if(_isObj(rec)){
+   if(typeof rec.date==='string'&&_isRealDate(rec.date))when=fmtDate(rec.date);
+   if(typeof rec.dayName==='string'&&rec.dayName.trim())name=rec.dayName.trim();
+   if(!name&&typeof rec.dayId==='string'&&rec.dayId){const dy=anyDayById(rec.dayId);if(dy&&dy.name)name=dy.name}
+   if(!name&&Array.isArray(rec.exercises)){for(const ex of rec.exercises){if(ex&&typeof ex.id==='string'){const ef=exFor(ex.id);if(ef&&ef.name){name=ef.name;break}}}}
+  }
+  return {when:esc(when),name:esc(name)};
+ });
+}
 function _quarantineAside(raw){try{if(raw)localStorage.setItem(KEY+'-corrupt',raw)}catch(_){}}
 function _salvageState(parsed){
  if(!_isObj(parsed)||!Array.isArray(parsed.sessions)||!parsed.sessions.length||parsed.sessions.length>50000)return null;
@@ -3485,7 +3533,7 @@ function _finishSalvage(salv,raw){
  state=salv.state;
  _quarantineAside(raw);
  if(salv.dropped&&salv.dropped.length){try{localStorage.setItem(KEY+'-dropped',JSON.stringify(salv.dropped.slice(0,500)))}catch(_){}}
- _bootRecovery={kind:'salvage',kept:salv.kept,dropped:(salv.dropped||[]).length};
+ _bootRecovery={kind:'salvage',kept:salv.kept,dropped:(salv.dropped||[]).length,dsig:_droppedSig(salv.dropped)};
  save();
 }
 function _restoreLastGood(raw){
@@ -3570,7 +3618,7 @@ if(!_bootRecovery&&!(state.sessions&&state.sessions.length)){
   if(_lg3&&_lg3.state.sessions.length){state=_lg3.state;_bootRecovery={kind:'lastgood',at:_lg3.at};save()}
   else{let _craw=null;try{_craw=localStorage.getItem(KEY+'-corrupt')}catch(e){}
    const _sv3=_craw?_salvageFromRaw(_craw):null;
-   if(_sv3&&_sv3.state.sessions.length){state=_sv3.state;_bootRecovery={kind:'salvage',kept:_sv3.kept,dropped:(_sv3.dropped||[]).length};save()}}
+   if(_sv3&&_sv3.state.sessions.length){state=_sv3.state;if(_sv3.dropped&&_sv3.dropped.length){try{localStorage.setItem(KEY+'-dropped',JSON.stringify(_sv3.dropped.slice(0,500)))}catch(_){}}_bootRecovery={kind:'salvage',kept:_sv3.kept,dropped:(_sv3.dropped||[]).length,dsig:_droppedSig(_sv3.dropped)};save()}}
  }
 }
 try{nutrition=normalizeNutrition(nutrition)}catch(e){nutrition=defaultNutrition()}
@@ -11265,7 +11313,21 @@ function renderSettings(){
      <p>A full backup holds workouts, programs, diet, fasting, coach settings, your menu bar and menu order, measurements and your health data: check-ins, sleep, heart rate, HRV, steps, weigh-ins and body details.</p>
      <p>Sending a backup to someone? Use the version without health data: workouts, programs, diet and settings travel; health, measurements and body details do not. A CSV is workouts only, for a spreadsheet.</p></details>
     <div class="actions actions--stack">${button('Back up my data','export','actions-wide')}${button('Restore from backup','import','secondary')}${button('Spreadsheet (CSV)','export-csv','secondary')}${button('Back up without health data','health-export-no-health','secondary actions-wide')}${(()=>{let has=false;try{has=Boolean(localStorage.getItem(KEY+'-corrupt')||localStorage.getItem(KEY+'-dropped'))}catch(e){}return has?button('Recover kept-aside data','recover-kept-aside','secondary actions-wide'):''})()}</div>
-    ${(()=>{let has=false;try{has=Boolean(localStorage.getItem(KEY+'-corrupt')||localStorage.getItem(KEY+'-dropped'))}catch(e){}return has?'<p class="hint">A damaged copy of your data was kept aside on this device. Recovering brings back any workouts from it that are missing here \u2014 nothing already in your history is changed.</p>':''})()}
+    ${(()=>{try{
+     const _hasC=!!localStorage.getItem(KEY+'-corrupt'),_hasD=!!localStorage.getItem(KEY+'-dropped');
+     if(!_hasC&&!_hasD)return '';
+     const _info=_droppedInfo();
+     if(!_info.length)return '<p class="hint">A damaged copy of your data was kept aside on this device. Recovering brings back any workouts from it that are missing here \u2014 nothing already in your history is changed.</p>';
+     const _lines=_info.slice(0,3).map(d=>{
+      if(d.when&&d.name)return '<p class="hint">Kept aside: the workout from '+d.when+' ('+d.name+') could not be read, so it is not in your history.</p>';
+      if(d.when)return '<p class="hint">Kept aside: the workout from '+d.when+' could not be read, so it is not in your history.</p>';
+      if(d.name)return '<p class="hint">Kept aside: the '+d.name+' workout could not be read, so it is not in your history.</p>';
+      return '<p class="hint">Kept aside: one workout could not be read, and its details could not be read either, so it is not in your history.</p>';
+     });
+     if(_info.length>3)_lines.push('<p class="hint">And '+(_info.length-3)+' more workout'+(_info.length-3===1?' is':'s are')+' kept aside.</p>');
+     _lines.push('<p class="hint">The kept-aside copies stay on this device. Recovering brings back any workouts from them that are missing here \u2014 nothing already in your history is changed.</p>');
+     return _lines.join('');
+    }catch(e){return ''}})()}
     ${_isAppleTouch()?'<p class="hint">Exports open the share sheet, and you choose where the file goes.</p>':''}
     <p class="hint">Importing replaces the history and settings on this browser, after confirmation.</p></div>`);
  const about=setGroup('About',
@@ -13139,23 +13201,65 @@ applyTheme();render();_v71SchedulePhotos();
    v134: the heal now reports what it actually did — salvaged the
    payload, restored the rolling backup copy, or (last resort)
    started clean — in plain words, once per distinct damaged copy. */
+/* v44: if the boot self-heal (or an older version) set a damaged copy
+   aside under KEY+'-corrupt', say so once per distinct damaged copy
+   instead of silently starting clean. The copy itself is left alone.
+   v134: the heal now reports what it actually did — salvaged the
+   payload, restored the rolling backup copy, or (last resort)
+   started clean — in plain words, once per distinct damaged copy.
+   v135: once means once. Two ledgers now, both written only here:
+   '-corrupt-notified' holds the damaged copy's _asideId and
+   '-dropped-notified' the salvage's _droppedSig, and markers left
+   by older versions are honoured in both (the pre-v134 marker is
+   an _asideId; a v134 marker names the kind and the copy's byte
+   length). On v134 the recovery branch and the legacy branch kept
+   different signatures in the one key, so each invalidated the
+   other: the open after a salvage always raised the old "started
+   clean" popup even though the data had loaded intact. A salvage
+   is keyed to its set of unreadable records, so re-salvaging the
+   same set — its cleaned payload unpersistable — stays silent,
+   and a load with no recovery never raises a damage popup while
+   the data on screen is intact. */
 try{
  if(_bootRecovery){
   const _c=localStorage.getItem(KEY+'-corrupt')||'';
-  const _sig='v134:'+_bootRecovery.kind+':'+_c.length;
-  if(localStorage.getItem(KEY+'-corrupt-notified')!==_sig){
-   localStorage.setItem(KEY+'-corrupt-notified',_sig);
-   if(_bootRecovery.kind==='lastgood'){
-    const _when=_bootRecovery.at?new Date(_bootRecovery.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
-    showToast('Your saved data was damaged, so the app restored its backup copy'+(_when?' from '+_when:'')+'. Anything logged after that copy was made is not in it. The damaged copy was kept aside, and Settings has a recovery option that may bring back more.');
-   }else if(_bootRecovery.kind==='salvage'){
+  const _cid=_asideId(_c);
+  let _old='';try{_old=localStorage.getItem(KEY+'-corrupt-notified')||''}catch(e){}
+  const _oldV134=_old==='v134:'+_bootRecovery.kind+':'+_c.length;
+  if(_bootRecovery.kind==='salvage'){
+   let _oldD='';try{_oldD=localStorage.getItem(KEY+'-dropped-notified')||''}catch(e){}
+   const _dsig=_bootRecovery.dsig||'';
+   const _reported=(_dsig&&_oldD===_dsig)||_old===_cid||_oldV134;
+   try{localStorage.setItem(KEY+'-corrupt-notified',_cid)}catch(e){}
+   if(_dsig){try{localStorage.setItem(KEY+'-dropped-notified',_dsig)}catch(e){}}
+   if(!_reported){
     showToast('Some of your saved data was damaged. Everything the app could read is loaded: '+_bootRecovery.kept+' workout'+(_bootRecovery.kept===1?'':'s')+' kept'+(_bootRecovery.dropped?(', and '+_bootRecovery.dropped+' could not be read and ')+(_bootRecovery.dropped===1?'was':'were')+' kept aside':'')+'.');
-   }else{
-    showToast('Your saved data was damaged, so the app started clean. The damaged copy was kept aside \u2014 import a backup from Settings to restore your history, or try the recovery option there.');
+   }
+  }else if(_old!==_cid){
+   try{localStorage.setItem(KEY+'-corrupt-notified',_cid)}catch(e){}
+   if(!_oldV134){
+    if(_bootRecovery.kind==='lastgood'){
+     const _when=_bootRecovery.at?new Date(_bootRecovery.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+     showToast('Your saved data was damaged, so the app restored its backup copy'+(_when?' from '+_when:'')+'. Anything logged after that copy was made is not in it. The damaged copy was kept aside, and Settings has a recovery option that may bring back more.');
+    }else{
+     showToast('Your saved data was damaged, so the app started clean. The damaged copy was kept aside \u2014 import a backup from Settings to restore your history, or try the recovery option there.');
+    }
    }
   }
  }else{
-  const _c=localStorage.getItem(KEY+'-corrupt');if(_c){let _h=0;for(let i=0;i<_c.length;i++)_h=(_h*31+_c.charCodeAt(i))|0;const _sig=_c.length+':'+_h;if(localStorage.getItem(KEY+'-corrupt-notified')!==_sig){localStorage.setItem(KEY+'-corrupt-notified',_sig);showToast('Your saved data was damaged, so the app started clean. The damaged copy was kept aside \u2014 import a backup from Settings to restore your history.')}}
+  const _c=localStorage.getItem(KEY+'-corrupt');
+  if(_c){
+   const _cid=_asideId(_c);
+   let _old='';try{_old=localStorage.getItem(KEY+'-corrupt-notified')||''}catch(e){}
+   const _oldV134=_old.indexOf('v134:')===0&&_old.split(':')[2]===String(_c.length);
+   if(_old!==_cid){
+    if(_oldV134){try{localStorage.setItem(KEY+'-corrupt-notified',_cid)}catch(e){}}
+    if(!(state.sessions&&state.sessions.length)&&!_oldV134){
+     try{localStorage.setItem(KEY+'-corrupt-notified',_cid)}catch(e){}
+     showToast('Your saved data was damaged, so the app started clean. The damaged copy was kept aside \u2014 import a backup from Settings to restore your history, or try the recovery option there.');
+    }
+   }
+  }
  }
 }catch(e){}
 function showUpdateBar(){const el=document.getElementById('updatebar');if(el)el.classList.add('visible')}
