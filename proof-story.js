@@ -495,8 +495,12 @@
       st.tonnageLb += volumeLb(s, c.unit);
       var cardio = Number(s.cardioMin);
       if (Number.isFinite(cardio) && cardio > 0) st.cardioMin += cardio;
-      /* v59 QA BUG-11: over four hours is a draft left open, not training */
-      if (s.durationMin != null && Number.isFinite(Number(s.durationMin)) && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240) {
+      /* v59 QA BUG-11: over four hours is a draft left open, not training.
+         v134: the read-side cap is 24 hours, matching saneDurationMin —
+         finishNow still refuses to RECORD an automatic duration over
+         240, so a value above it can only be one the user typed or
+         corrected by hand, and a corrected duration counts here too. */
+      if (s.durationMin != null && Number.isFinite(Number(s.durationMin)) && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 1440) {
         st.durationMin += Number(s.durationMin); st.durationSessions++;
       }
       (s.exercises || []).forEach(function (e) {
@@ -910,12 +914,14 @@
       /* Duration and cardio minutes are training facts the lifter
          typed about the session. Effort, RPE, energy, notes and
          check-ins are not, and none of them are read here. */
-      var mins = (s.durationMin != null && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 240)
+      var mins = (s.durationMin != null && Number(s.durationMin) >= 1 && Number(s.durationMin) <= 1440)
         ? Math.round(Number(s.durationMin)) : null;
       /* v96: the stat band. A cardio-only session runs Cardio in
          the band instead of zeros (design §3.3); everything else
          keeps the established membership — Time only inside the
-         1–240 minute sanity window, Cardio in its place otherwise. */
+         sanity window (1–240 minutes as recorded automatically;
+         v134: up to 24 hours where the user corrected it by hand),
+         Cardio in its place otherwise. */
       var stats;
       if (t.workingSets === 0 && t.reps === 0 && cardioMin > 0) {
         stats = [{ label: 'Cardio', value: cardioMin + ' min' }];

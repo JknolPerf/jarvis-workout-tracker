@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v133. This guide explains the systems, the
+*Written against app version v134. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v133-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v134-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2755,3 +2755,96 @@ no-ops, the skip→restore→skip round trip, and the banner
 and pill labels after every action); the new cases fail on
 v132 and pass here. index.html grows +4,745 B; no budget
 moves.
+
+**v134 — data loss made impossible by construction, and
+durations editable in history (owner, 2026-12-29).** The
+owner's report: the app showed the damaged-data toast and
+started clean; his whole history was gone from the app. He
+restored his own backup file, but the most recent workout
+was not in it, so he re-entered it by hand — and the
+re-entry, started and finished within minutes, showed a
+3-minute duration. The investigation (reproduced on v133
+bytes, exhibit file in the round notes) found the loss was
+a design property, not bad luck: the boot path had exactly
+two answers to a damaged payload — an empty state — and the
+first save() afterwards overwrote the stored copy. One bad
+record was enough: `normalizeState` throws on the first
+session `_cleanSession` rejects (an impossible date, a
+dayId or exercise id failing the slug rule, a session whose
+exercises were all removed — a state the app itself can
+write, by finishing a workout after removing every
+exercise with cardio logged), and the heal answered the
+throw with `defaultState()`. A payload that parsed without
+a sessions array failed even more quietly: no quarantine,
+no toast, gone at the first save. v134 rebuilds the boot
+as a ladder. (1) Salvage-first: `_salvageState` cleans the
+parsed payload record by record — a failing session is set
+aside under `KEY+'-dropped'`, never fatal — and the
+survivors go through the full `normalizeState`; if another
+section made the normalizer throw, history plus defaults
+is kept and each major section is re-admitted through the
+normalizer one at a time. A payload that never parsed gets
+record-level salvage of the raw text (`_extractSessionObjects`,
+a brace-matching, string-aware scan). (2) Verified writes and a rolling backup (the standing
+save-integrity rule, set 2026-12-29): a save is not done
+when `setItem` returns — `save()` reads the payload back
+and only then counts it, recording a checksum and length
+beside it (`KEY+'-meta'`, FNV-1a). The previous verified
+payload rotates into `KEY+'-lastgood'` (a raw payload
+string, with its own side meta in `KEY+'-lastgood-meta'`)
+on EVERY verified save, so the backup is never more than
+one change behind; when there is no usable previous, the
+backup takes the just-verified payload itself. The only
+good copy is never overwritten by an unverified write:
+if the read-back mismatches, the save retries after
+freeing expendable copies in order (`'-dropped'`, then
+`'-corrupt'`, then the backup slot), and if it still
+cannot verify it restores the previous verified payload
+live, sets `storageOK=false` (never latching — the next
+save runs the full path again) and says so in plain words
+("Saving failed — your latest changes are not stored
+yet…"). At boot, the live payload's checksum is verified
+before it is trusted; a mismatch quarantines the bytes
+and restores the backup automatically, with a toast
+naming it and its date. The `'-corrupt'` quarantine stays
+as the third line, and a boot that would otherwise yield
+an empty state while a fuller kept-aside or backup copy
+exists restores the fuller copy instead (a verified,
+intentional empty — a confirmed import — is trusted, and
+delete-all removes every copy so nothing resurrects).
+The payload format under `KEY` itself is unchanged, so
+older readers and backups stay compatible. (3)
+Empty-overwrite guard: `save()` refuses to overwrite a
+stored payload holding sessions with a zero-session state,
+unless `_saveIntentional` is set — only a user-confirmed
+import sets it (delete-all removes the keys itself and
+never saves). (4) Recovery:
+Settings > Your data gains **Recover kept-aside data**
+(shown only when a kept-aside copy exists), which merges
+every session from `'-corrupt'` (whole-parse or
+record-level) and `'-dropped'` whose id is not already in
+history — ids preserved, nothing overwritten, on-device
+only. That is the path that may restore the workout the
+owner lost: his damaged copy should still be on his device.
+(5) Duration editing: history detail gains a Duration row
+(label left, Edit at the right edge, the disclosure-row
+anatomy) opening an inline editor — whole minutes, 1 to
+1,440, a bad value stays in the field with the reason
+under it. The stored value is `session.durationMin`, the
+one number every duration surface reads, and the read caps
+are unified at 24 hours (`saneDurationMin` was 360;
+proof-story's share/stats caps were 240 — `finishNow`
+still refuses to RECORD an automatic duration over 240,
+so a larger value is always one the user typed or
+corrected). Permanent exhibits M106–M118 pin the whole
+round: corrupt-payload load, poisoned-record load,
+normalize-hostile state (fails on v133, passes here),
+last-known-good round trip, the empty-overwrite guard
+(delete-all and import proven live beside it), the
+recovery merge, the duration edit across surfaces, the
+verified-write exhibits (truncation of the live payload
+at 25/50/75%, a damaged backup copy, both copies damaged,
+torn writes on save), and the M117/M118 round-trip census
+— every state-mutating action family and the
+newest-feature combination matrix, each performed on
+lived-in state, saved, cold-reloaded and compared.
