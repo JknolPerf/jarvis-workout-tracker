@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v132. This guide explains the systems, the
+*Written against app version v133. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v132-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v133-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2714,3 +2714,44 @@ to the approved source files, and none of the rejected
 pilot pairs (Smith v1/v3/v4, the superseded v5 Position 1)
 may ever ship in their place. It fails on v131 and passes
 here.
+
+**v133 — Restore deload week restores the open workout
+(owner, 2026-12-28).** The owner's report, with his Week 6
+screenshot: "Restore deload week doesnt restore it but skip
+deload works." v130's Restore only removed the week from
+`run.deloadSkips` — re-arming the deload for future drafts —
+and never un-converted the draft the skip had converted, so
+the open workout kept its full sets and loads while the
+button above it promised a restore. The limitation was
+disclosed at ship time, but the label and its placement on
+the open workout promised otherwise; the owner's reading is
+the spec. Reproduction on the v132 code pinned it exactly:
+the tap clears the skip and the banner/pill labels flip
+back, from both placements — only the draft is untouched.
+The fix is `restoreDeloadDraft(week)`, the mirror of
+`convertDeloadDraft`: the open draft of the week becomes a
+deload draft again, built the way `makeDraft` builds one
+(template counts halved, TM lifts keep their wave, undone
+plain sets re-prefilled from the last NON-deload
+performance at the deload's 60% loads), so the restored
+draft is indistinguishable from a never-skipped one. The
+hard rule is the skip's own: a set already marked done is
+never altered or removed — byte-identical, in place, all of
+them kept even past the deload count; only undone plain
+rows are rebuilt or trimmed, and user-shaped rows keep
+their shape. Abs records re-prefill as `addAbsExercise`
+prefills inside a deload session. One new draft field,
+`deloadBornSkipped` (stamped by `makeDraft`, cleaned
+boolean-or-absent in `_cleanSession`): a workout STARTED
+while the week was skipped was never a deload draft, so
+Restore leaves it and only re-arms the week; a draft
+converted before v133 carries no stamp and restores on its
+state alone — the owner's own Week 6 draft included. The
+deload-skip gate leg is extended with the restore cases
+(the converted draft returns to the owner's numbers —
+squat 115/125, leg curl 70 — done sets byte-identical,
+more-done-than-deload kept, no-draft and born-skipped
+no-ops, the skip→restore→skip round trip, and the banner
+and pill labels after every action); the new cases fail on
+v132 and pass here. index.html grows +4,745 B; no budget
+moves.

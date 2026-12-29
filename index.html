@@ -1728,7 +1728,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v132';
+const APP_VERSION='v133';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -2444,6 +2444,7 @@ function _cleanSession(s,isDraft){
  /* v53: reactive-deload flag anticipated for v54 (coach.js already keeps
     deload sessions out of progression); boolean-or-absent, never prose. */
  if(s.deload===true)out.deload=true;else delete out.deload;
+ if(s.deloadBornSkipped===true)out.deloadBornSkipped=true;else delete out.deloadBornSkipped; /* v133: a draft born under a deload skip (Restore must not convert it); boolean-or-absent, same rule as deload above */
  if(out.programDeload!==undefined)out.programDeload=Boolean(out.programDeload);
  /* v53: rest overrides were only shape-checked — slug keys, whole seconds
     0-1800 (0 is a real choice), capped, absent when empty. */
@@ -4031,7 +4032,7 @@ function makeDraft(id){
   }
   return y});
  return {id:uniqueId(),dayId:id,programId:prog?prog.id:null,programRunId:prog?(state.programRun?.id||null):null,
-  programName:prog?prog.name:null,programWeek:prog?week:null,programDeload:Boolean(deload),...(reactive?{deload:true,adjustment:{v:1,kinds:['deload'],note:'Easier week — coach suggestion, main lifts kept, progression frozen.',dropped:[],pain:[]}}:{}),
+  programName:prog?prog.name:null,programWeek:prog?week:null,programDeload:Boolean(deload),...(prog&&isDeloadWeek(prog,week)&&!deload?{deloadBornSkipped:true}:{}),...(reactive?{deload:true,adjustment:{v:1,kinds:['deload'],note:'Easier week — coach suggestion, main lifts kept, progression frozen.',dropped:[],pain:[]}}:{}),
   dayName:day.name,dayFocus:day.focus,dayCardio:day.cardio,dayExercises:adapted,date:todayLocal(),startedAt:Date.now(),finishedAt:null,cardioMin:'',cardioRpe:'',notes:'',energy:'',restEndsAt:0,absExercises:[],
   exercises:adapted.map(x=>{
    const tmW=tmFor(x);
@@ -4068,9 +4069,10 @@ function makeDraft(id){
    draft mid-session is not in the day template, so its template
    entry stays as it is; its record still re-prefills below. Abs
    records re-prefill too, under the new non-deload state their
-   addAbsExercise prefill now sees. Restoring the deload does NOT
-   un-convert: the converted draft keeps training as a normal
-   workout, and only drafts started afterwards deload again. */
+   addAbsExercise prefill now sees. (In v130, Restore did NOT
+   un-convert — the converted draft kept its full sets and loads
+   and only drafts started afterwards deloaded. v133 corrects
+   that: see restoreDeloadDraft below.) */
 function convertDeloadDraft(week){
  const s=state.draft,run=state.programRun;
  if(!s||!run||s.programRunId!==run.id||Number(s.programWeek)!==week||!s.programDeload)return false;
@@ -4101,6 +4103,72 @@ function convertDeloadDraft(week){
    out.push(o||{weightLb:null,reps:null,done:false})}
   rec.sets=out;
   if(hint)rec.coach=hint;else delete rec.coach;
+ }
+ return true;
+}
+
+/* v133: Restore un-converts. The mirror of convertDeloadDraft:
+   the open draft of a skipped deload week becomes a deload
+   draft again, built the way makeDraft builds one — template
+   set counts halved (training-max lifts keep their wave),
+   undone plain sets re-prefilled from the last NON-deload
+   performance at the deload's 60% loads — so the restored
+   draft is the draft the skip converted, back again. A set
+   already marked done is never altered or removed: it stays
+   byte-identical, in place, and if more sets are done than
+   the deload prescribes they all stay; only undone plain
+   rows are rebuilt or trimmed to the deload count, and a
+   user-shaped row (warm-up, drop, failure) keeps its shape,
+   exactly as the forward conversion treated it. Abs records
+   re-prefill under the deload state, the way addAbsExercise
+   prefills inside a deload session: last performance, full
+   loads, no coach hint — a deload draft never carries one.
+   A draft STARTED while the week was skipped (stamped
+   deloadBornSkipped in makeDraft) was never a deload draft
+   and is not converted; Restore only re-arms the week for
+   it. A draft converted before v133 carries no stamp and
+   restores on its state alone. */
+function restoreDeloadDraft(week){
+ const s=state.draft,run=state.programRun;
+ if(!s||!run||s.programRunId!==run.id||Number(s.programWeek)!==week||s.programDeload||s.deloadBornSkipped)return false;
+ if(state.sessions.some(x=>x.id===s.id))return false; /* a history edit is history, never a draft to restore */
+ const prog=programById(run.programId);if(!prog)return false;
+ s.programDeload=true;
+ const day=dayTemplateForWorkout(s.dayId);
+ if(day){const cycle=((week-1)%4)+1;const fresh=new Map(applyPlanSwaps(s.dayId,day.exercises).map(x=>[x.id,x]));
+  s.dayExercises=(s.dayExercises||[]).map(y=>{const src=fresh.get(y.id);if(!src)return y;const z={...y};
+   if(src.tm){const wave={1:{low:5,high:5,reps:'5, 5, 5+'},2:{low:3,high:3,reps:'3, 3, 3+'},3:{low:1,high:5,reps:'5, 3, 1+'},4:{low:5,high:5,reps:'5, 5, 5'}}[cycle];z.sets=3;z.low=wave.low;z.high=wave.high;z.reps=wave.reps}
+   else{z.sets=Math.max(1,Math.ceil((Number(src.sets)||1)/2));z.low=src.low;z.high=src.high;z.reps=/^\d+\s*×/.test(String(src.reps||''))?String(src.reps).replace(/^\d+/,String(z.sets)):(z.sets+' × '+src.low+'–'+src.high)}
+   return z})}
+ const dayTpl=id=>(s.dayExercises||[]).find(x=>x.id===id);
+ const tplOf=id=>dayTpl(id)||(s.absExercises||[]).find(x=>x.id===id);
+ for(const rec of s.exercises){
+  const tpl=tplOf(rec.id);if(!tpl)continue;
+  const T=Math.round(Number(tpl.sets)||0);if(!(T>=1))continue;
+  const pick=equipOptionsOf(rec.id)?(rec.equipUsed&&equipOptionsOf(rec.id).includes(rec.equipUsed)?rec.equipUsed:defaultEquipFor(rec.id,s.id)):null;
+  let fresh;
+  if(dayTpl(rec.id)){
+   const tmW=tmWaveFor(tpl,prog,week);const prevDone=_doneSets(lastNonDeloadForExercise(rec.id,s.id,pick||undefined)?.exercise);
+   fresh=Array.from({length:T},(_,i)=>{let w=tmW?(tmW[i]??tmW[tmW.length-1]):(prevDone[i]?.weightLb??null);
+    if(!tmW&&Number(w)>0)w=Math.max(unit()==='kg'?2.5*2.20462262:5,_v53LoadableLb(w*0.6));
+    if(unit()==='kg'&&!tmW&&Number(w)>0)w=_v53LoadableLb(w);
+    return {weightLb:w,reps:null,done:false}});
+  }else{
+   const prevDone=_doneSets(lastForExercise(rec.id,s.id,pick||undefined)?.exercise);
+   fresh=Array.from({length:T},(_,i)=>({weightLb:prevDone[i]?.weightLb??null,reps:null,done:false}));
+  }
+  const old=Array.isArray(rec.sets)?rec.sets:[];
+  const donePlain=old.reduce((n,o)=>n+(o&&o.done&&!o.type?1:0),0);
+  let slots=Math.max(0,T-donePlain),fi=donePlain;
+  const out=[];
+  for(const o of old){
+   if(o&&(o.done||o.type)){out.push(o);continue} /* done or user-shaped: untouched */
+   if(slots>0&&fi<fresh.length){out.push(fresh[fi++]);slots--;continue}
+   /* a plain set the deload does not prescribe, not yet done: dropped — it holds no logged work */
+  }
+  while(slots>0&&fi<fresh.length){out.push(fresh[fi++]);slots--}
+  rec.sets=out;
+  delete rec.coach;
  }
  return true;
 }
@@ -12298,7 +12366,7 @@ if(action==='history-more'){_historyLimit+=60;render();return}if(action==='histo
 if(action.startsWith('abs-add-')){const id=action.slice(8);if(addAbsExercise(id)){render();renderModal();showToast('Added '+exFor(id).name+' to Abs.')}return}if(action==='abs-clear-all'){const s=state.draft;if(s&&(s.absExercises||[]).length){const anyDone=(s.absExercises||[]).some(t=>{const rec=s.exercises.find(x=>x.id===t.id);return rec&&rec.sets.some(x=>x.done)});if(anyDone){modal={type:'abs-clear'};renderModal()}else{clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}}return}
 if(action.startsWith('abs-remove-')){const id=action.slice(11);const s=state.draft;if(s){const rec=s.exercises.find(x=>x.id===id);if(rec&&rec.sets.some(t=>t.done)){modal={type:'abs-remove',id};renderModal()}else{removeAbsExercise(id);render();showToast('Removed '+exFor(id).name+' from Abs.')}}return}if(action.startsWith('dietplan-view-')){const p=dietPlanById(action.slice(14));if(p){dietPlanDetail=p.id;const ap=activeDietPlan();dietPlanWeeksSel=ap&&ap.planId===p.id?ap.weeks:8;render();window.scrollTo(0,0)}return}if(action==='dietplan-goto-details'){dietPlanDetail=null;render();setTimeout(()=>{const _el=document.querySelector('[data-profile="weight"]');if(_el){const _d=_el.closest('details');if(_d)_d.open=true;_el.scrollIntoView({block:'center'});_el.focus({preventScroll:true})}},60);return}if(action==='dietplan-back'){dietPlanDetail=null;render();window.scrollTo(0,0);return}if(action.startsWith('dietplan-weeks-')){const v=action.slice(15);dietPlanWeeksSel=v==='ongoing'?null:Number(v);render();return}if(action.startsWith('dietplan-start-')){const p=dietPlanById(action.slice(15));if(!p)return;const t=dietPlanTargets(p);if(!t){showToast(dietProfileError()||'Enter your weight in Your details first — plan targets are calculated from it.');return}nutrition.dietPlan={planId:p.id,startDate:todayLocal(),weeks:dietPlanWeeksSel};applyDietPlanTargets(p,t);dietPlanDetail=null;render();showToast('Diet plan started: '+p.name+' — ~'+t.protein+' g protein, '+t.calorieText+' calories.');return}if(action==='dietplan-restart'){if(!activeDietPlan())return;modal={type:'dietplan-restart'};renderModal();return}if(action==='dietplan-end'){if(!activeDietPlan())return;modal={type:'dietplan-end'};renderModal();return}if(action.startsWith('diet-tick-')){const m=action.slice(10);if(!MEALS.includes(m))return;const t=todayNutrition();if(t.meals[m]){if(t.foods.some(f=>f.meal===m)||(t.proteinLog||[]).some(x=>x.m===m)||(Number(t.proteinByMeal[m])||0)>0){showToast('That meal has food or protein logged — remove it first if you did not eat it.');return}t.meals[m]=false}else{breakFastIfActive();t.meals[m]=true}saveNutrition();render();return}if(action==='diet-protein-undo'){const t=todayNutrition();const log=Array.isArray(t.proteinLog)?t.proteinLog:[];const q=log[log.length-1];let fi=-1;t.foods.forEach((f,i)=>{if(fi<0||(Number(f.at)||0)>=(Number(t.foods[fi].at)||0))fi=i});const f=fi>=0?t.foods[fi]:null;if(f&&(!q||(Number(f.at)||0)>=(Number(q.at)||0))){t.foods.splice(fi,1);dBumpProtein(t,f.meal,-(Number(f.protein)||0));dUntickIfEmpty(t,f.meal)}else if(q){log.pop();dBumpProtein(t,q.m,-(Number(q.amt)||0));dUntickIfEmpty(t,q.m)}else return;delete t.complete;saveNutrition();render();return}if(action.startsWith('diet-protein-')){const parts=action.slice(13).split('-');const amt=Number(parts.pop());const m=parts.join('-');if(!MEALS.includes(m)||!(amt>0&&amt<=300))return;breakFastIfActive();const t=todayNutrition();if(!Array.isArray(t.proteinLog))t.proteinLog=[];delete t.complete;t.proteinLog.push({m,amt,at:dLogAt(t)});dBumpProtein(t,m,amt);t.meals[m]=true;saveNutrition();render();return}if(action==='diet-water-plus'){const t=todayNutrition();const sz=[250,350,500].includes(t.waterSizeMl)?t.waterSizeMl:250;const added=Math.min(sz,6000-(Number(t.waterMl)||0));if(added>0){t.waterMl=(Number(t.waterMl)||0)+added;if(!Array.isArray(t.waterLog))t.waterLog=[];t.waterLog.push({ml:added,at:Date.now()});t.waterGlasses=dWaterGlasses(t)}saveNutrition();render();return}if(action==='diet-water-minus'){const t=todayNutrition();const log=Array.isArray(t.waterLog)?t.waterLog:[];let ml;if(log.length){const e=log.pop();ml=Number(e&&typeof e==='object'?e.ml:e)||0}else ml=[250,350,500].includes(t.waterSizeMl)?t.waterSizeMl:250;t.waterMl=Math.max(0,(Number(t.waterMl)||0)-ml);t.waterGlasses=dWaterGlasses(t);saveNutrition();render();return}if(action==='diet-calc'){const _e=dietProfileError();if(_e){showToast(_e);return}const c=applyCalculatedTargets();if(!c){showToast('Enter your weight first, then tap Work out my targets.');return}render();showToast('Starting targets set: ~'+c.protein+' g protein, '+c.calorieText+' calories.');return}if(action==='diet-use-calc'){const _e=dietProfileError();if(_e){showToast(_e);return}const c=applyCalculatedTargets();if(!c){showToast('Enter your weight first.');return}render();showToast('Targets updated from your details.');return}if(action==='diet-profile-clear'){dietProfile=defaultProfile();saveProfile();nutrition.manualTargets=false;nutrition.proteinTargetG=null;nutrition.calorieTarget='';nutrition.calcKey='';nutrition.dietPlan=null;nutrition.carbTargetG=null;nutrition.fatTargetG=null;saveNutrition();render();showToast('Diet details cleared.');return}if(action.startsWith('program-view-')){programDetail=action.slice(13);navigate('programs');return}if(action==='program-switch'){programDetail=null;render();const _el=document.getElementById('program-list');if(_el)_el.scrollIntoView({behavior:'smooth',block:'start'});showToast('Pick a program below — your history and weights carry over.');return}if(action==='program-back'){programDetail=null;render();return}if(action.startsWith('program-start-')){const pid=action.slice(14);const p=programById(pid);if(!p)return;if(state.draft){showToast('Finish or discard your workout in progress first, then switch programs.');return}/* v59 QA BUG-06: abandoning a live run asks first, naming the week at stake. A first program and 5/3/1 (its TM sheet is the confirm) stay one tap. */if(state.programRun&&p.id!=='531'&&state.programRun.programId!==pid){modal={type:'program-switch',pid};renderModal();return}_doProgramStart(pid);return}if(action==='program-complete'){if(!state.programRun)return;state.programRuns.push({...state.programRun,status:'completed',endedAt:todayLocal()});const pid=state.programRun.programId;state.programRun=null;save();showToast('Program complete — restart it or switch to a new one.');programDetail=pid;navigate('programs');return}if(action==='program-restart'){if(!state.programRun)return;if(state.draft){showToast('Finish or discard your workout in progress first, then restart the program.');return}if(state.programRun.programId==='531'){modal={type:'coach-tm',mode:'restart'};renderModal();return}/* v59 QA BUG-05: restart confirms before Week N becomes Week 1 */modal={type:'program-restart'};renderModal();return}if(action==='program-pause'){if(state.programRun){state.programRun.status='paused';state.programRun.pausedAt=todayLocal();save();render()}return}if(action==='program-resume'){if(state.programRun){const p=state.programRun;if(_validDateStr(p.pausedAt)){const days=Math.max(0,_daysBetween(p.pausedAt,todayLocal()));if(days>0){p.pausedDays=(Number(p.pausedDays)||0)+days;p.pauseIntervals=[...(Array.isArray(p.pauseIntervals)?p.pauseIntervals:[]),{from:p.pausedAt,to:todayLocal()}]}}p.pausedAt=null;p.status='active';save();render()}return}if(action==='deload-skip'||action==='deload-restore'){const run=state.programRun;const week=Number((target.dataset||{}).week);const prog=run?programById(run.programId):null;if(!run||!prog||!Number.isInteger(week)||!isDeloadWeek(prog,week))return;
  if(action==='deload-skip'){if(deloadSkipped(run,week))return;run.deloadSkips=[...new Set([...(Array.isArray(run.deloadSkips)?run.deloadSkips:[]),week])].sort((a,b)=>a-b);const converted=convertDeloadDraft(week);save();render();showToast(converted?'Deload week skipped — this workout is back to full sets and normal weights. Sets you already logged are unchanged.':'Deload week skipped — this week trains as a normal week.');return}
- if(!deloadSkipped(run,week))return;run.deloadSkips=run.deloadSkips.filter(w=>w!==week);if(!run.deloadSkips.length)delete run.deloadSkips;save();render();showToast('Deload week restored — workouts you start now will be deloads again. The workout already open stays as it is.');return}if(action==='unit-lb'||action==='unit-kg'){const _u=action.slice(5);/* v59 QA BUG-14: a default 45 lb bar becomes a default 20 kg bar (and back); a bar typed by hand is left alone */const _cfg=coachSettings();if(_u==='kg'&&Math.abs((_cfg.barLb||45)-45)<0.01)_cfg.barLb=20*2.20462262;else if(_u==='lb'&&Math.abs((_cfg.barLb||0)-20*2.20462262)<0.01)_cfg.barLb=45;state.units=_u;save();render();return}if(action==='sound-on'||action==='sound-off'){state.sound=action==='sound-on';save();render();return}if(action==='vibrate-on'||action==='vibrate-off'){state.restVibrate=action==='vibrate-on';save();render();return}if(action.startsWith('v99-effort-')){const v=Number(action.slice(11));const s=state.sessions.find(x=>x.id===target.dataset.id);if(s&&Number.isInteger(v)&&v>=1&&v<=10){if(s.effort===v)delete s.effort;else s.effort=v;save();render()}return}if(action==='export'){exportBackup();return}if(action==='export-csv'){exportCSV();return}if(action==='file-fallback-copy'){const _t=_fileFallback&&_fileFallback.text;if(!_t){showToast('There is no file waiting to copy.');return}const _fail=()=>showToast('Copying did not work here — open the file instead and save it from there.');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(_t).then(()=>showToast('File contents copied. Paste them into a note or a file and keep them private.'),_fail);else _fail();return}if(action==='noop')return;
+ if(!deloadSkipped(run,week))return;run.deloadSkips=run.deloadSkips.filter(w=>w!==week);if(!run.deloadSkips.length)delete run.deloadSkips;const restored=restoreDeloadDraft(week);save();render();showToast(restored?'Deload week restored — this workout is a deload again: fewer sets and lighter weights. Sets you already logged are unchanged.':state.draft&&state.draft.programRunId===run.id&&Number(state.draft.programWeek)===week?'Deload week restored — the workout already open was started while the deload was skipped, so it stays as it is. Workouts you start now will be deloads.':'Deload week restored — workouts you start now will be deloads again.');return}if(action==='unit-lb'||action==='unit-kg'){const _u=action.slice(5);/* v59 QA BUG-14: a default 45 lb bar becomes a default 20 kg bar (and back); a bar typed by hand is left alone */const _cfg=coachSettings();if(_u==='kg'&&Math.abs((_cfg.barLb||45)-45)<0.01)_cfg.barLb=20*2.20462262;else if(_u==='lb'&&Math.abs((_cfg.barLb||0)-20*2.20462262)<0.01)_cfg.barLb=45;state.units=_u;save();render();return}if(action==='sound-on'||action==='sound-off'){state.sound=action==='sound-on';save();render();return}if(action==='vibrate-on'||action==='vibrate-off'){state.restVibrate=action==='vibrate-on';save();render();return}if(action.startsWith('v99-effort-')){const v=Number(action.slice(11));const s=state.sessions.find(x=>x.id===target.dataset.id);if(s&&Number.isInteger(v)&&v>=1&&v<=10){if(s.effort===v)delete s.effort;else s.effort=v;save();render()}return}if(action==='export'){exportBackup();return}if(action==='export-csv'){exportCSV();return}if(action==='file-fallback-copy'){const _t=_fileFallback&&_fileFallback.text;if(!_t){showToast('There is no file waiting to copy.');return}const _fail=()=>showToast('Copying did not work here — open the file instead and save it from there.');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(_t).then(()=>showToast('File contents copied. Paste them into a note or a file and keep them private.'),_fail);else _fail();return}if(action==='noop')return;
 if(action==='swap-plan-reset'){const m=modal;modal=null;if(m&&m.type==='swap'&&m.context==='plan'){if(state.planSwaps?.[m.dayId])delete state.planSwaps[m.dayId][m.originalId];save();render();showToast('Back to the original: '+exFor(m.originalId).name+'.')}return}if(action==='swap-show-all'){if(modal&&modal.type==='swap'){modal.showAll=true;renderModal()}return}if(action==='swap-show-exact'){if(modal&&modal.type==='swap'){modal.showAll=false;renderModal()}return}if(action==='swap-show-list'){if(modal&&modal.type==='swap'){modal.listAll=true;renderModal()}return}if(action.startsWith('swap-to-')){const nid=action.slice(8);const m=modal;modal=null;if(!m||m.type!=='swap')return;if(m.context==='builder'&&builderDraft){const exs=builderDraft.days[m.dayIdx]?.exercises;const rec=exs?.find(x=>x.id===m.exerciseId);if(rec)rec.id=nid;render();showToast('Swapped to '+exFor(nid).name+' — same muscle, same prescription.');return}if(m.context==='plan'){if(!EX[nid]){render();return}const _day=anyDayById(m.dayId);if(_day&&applyPlanSwaps(m.dayId,_day.exercises).some((x,i)=>_day.exercises[i].id!==m.originalId&&x.id===nid)){render();showToast(exFor(nid).name+' is already in this day — a day can only log each exercise once.');return}if(!state.planSwaps)state.planSwaps={};if(!state.planSwaps[m.dayId])state.planSwaps[m.dayId]={};if(nid===m.originalId)delete state.planSwaps[m.dayId][m.originalId];else state.planSwaps[m.dayId][m.originalId]=nid;save();render();showToast('Swapped in your plan — next '+(_day?.weekday||'workout')+' will use '+exFor(nid).name+'.');return}requestWorkoutSwap(m.exerciseId,nid);return}
 if(action.startsWith('swap-back-')){const id=action.slice(10);const s=state.draft;if(!s)return;const rec=s.exercises.find(x=>x.id===id);if(!rec||!rec.swappedFrom)return;requestWorkoutSwap(id,rec.swappedFrom,{back:true});return}
 if(action.startsWith('swap-plan-')){const rest=action.slice(10);let id=null,dayId=rest;for(const k of Object.keys(EX).sort((a,b)=>b.length-a.length)){if(rest.endsWith('-'+k)){id=k;dayId=rest.slice(0,rest.length-k.length-1);break}}if(!id){const parts=rest.split('-');id=parts.pop();dayId=parts.join('-')}const _d=anyDayById(dayId);const _i=_d?_d.exercises.findIndex(x=>x.id===id):-1;const _shown=(_d&&_i>=0)?applyPlanSwaps(dayId,_d.exercises)[_i].id:id;modal={type:'swap',exerciseId:_shown,originalId:id,context:'plan',dayId};renderModal();return}
