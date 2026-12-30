@@ -1728,7 +1728,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v137';
+const APP_VERSION='v138';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3389,6 +3389,19 @@ function _verifiedBody(key,metaKey){
  const m=_readMeta(metaKey);if(!m)return undefined;
  return (m.len===raw.length&&m.sum===_fnv(raw))?raw:null;
 }
+/* v138: the toast queue state lives above the storage layer.
+   save() announces through showToast — the samples banner, the
+   quota-relief and failure notices — and save() runs DURING the
+   boot load (the heal save, the salvage ladder). While this
+   declaration sat with the toast machinery far below the boot
+   block, any save()-path toast in that window hit the temporal
+   dead zone and the ReferenceError escaped as a failed load —
+   on a full origin it halted script evaluation entirely: a
+   blank app. Rule 12 covers state as well as helpers: anything
+   the boot path can touch is initialized before the boot block
+   runs. (The toast functions themselves stay below — function
+   declarations hoist, and the #toast element is static HTML.) */
+let _toastQ=[],_toastBusy=false,_toastFinish=null,_toastExpiresAt=0,_toastHiddenAt=0;
 /* ===== v137: the watch samples live in their own store =====
    The health sample stores (minute-level energy, per-minute
    heart rate, the watch workouts and their session links) are
@@ -3417,6 +3430,10 @@ function _verifiedBody(key,metaKey){
    the legacy layout and the split completes on a later save. */
 const SAMPLE_FIELDS=['energy','hrMin','workouts','links','detached'];
 let _samplesStale=false,_samplesDamaged=false,_samplesRefs=null;
+/* v138: set once the boot samples load (further down, above
+   the heal) has run; until then a save must not retire the
+   samples store — see _samplesCommit. */
+let _samplesBootLoaded=false;
 function _samplesPick(h){if(!_isObj(h))return null;let o=null;for(const f of SAMPLE_FIELDS)if(h[f]!==undefined){(o=o||{})[f]=h[f]}return o}
 function _stateForMain(){const h=state.health;if(!_isObj(h)||!_samplesPick(h))return state;const c={...h};for(const f of SAMPLE_FIELDS)delete c[f];return {...state,health:c}}
 /* Commit the samples store. True when the store holds the
@@ -3425,11 +3442,18 @@ function _stateForMain(){const h=state.health;if(!_isObj(h)||!_samplesPick(h))re
    then keeps the combined layout for this save. Unchanged
    samples are not rewritten: the cleaners always produce new
    arrays, so reference equality is content equality here. */
-function _samplesCommit(){
+function _samplesCommit(opts){const _quiet=!!(opts&&opts.quiet);
  const pick=_samplesPick(_isObj(state.health)?state.health:null);
  let hasKey=false;try{hasKey=localStorage.getItem(KEY+'-samples')!=null}catch(e){}
  if(!pick){
   if(!hasKey){_samplesStale=false;return true}
+  /* v138: until the boot samples load has run, an empty pick
+     means "not loaded yet", never "removed" — a save in that
+     window (the salvage ladder, the heal, the recovery
+     reconciliation) leaves the store untouched. Deliberate
+     removals (delete-all, removing the watch workouts) all
+     happen after the load. */
+  if(!_samplesBootLoaded)return true;
   try{localStorage.removeItem(KEY+'-samples');localStorage.removeItem(KEY+'-samples-meta');_samplesRefs=null;_samplesStale=false;return true}
   catch(e){_samplesStale=true;return false}
  }
@@ -3438,8 +3462,70 @@ function _samplesCommit(){
  const body=JSON.stringify({version:1,...pick});
  const attempt=()=>{localStorage.setItem(KEY+'-samples',body);if(localStorage.getItem(KEY+'-samples')!==body)throw Error('read-back mismatch');_writeMeta(KEY+'-samples-meta',body)};
  try{attempt()}
- catch(e){try{localStorage.removeItem(KEY+'-samples-corrupt');attempt()}catch(_){if(!_samplesStale)showToast('Your watch samples could not be saved just now \u2014 storage is nearly full. Your workouts are saved, and the samples stay in the app until a save lands them.');_samplesStale=true;return false}}
+ catch(e){try{localStorage.removeItem(KEY+'-samples-corrupt');attempt()}catch(_){if(!_quiet&&!_samplesStale)showToast('Your watch samples could not be saved just now \u2014 storage is nearly full. Your workouts are saved, and the samples stay in the app until a save lands them.');_samplesStale=true;return false}}
  _samplesRefs=refs;_samplesStale=false;return true;
+}
+/* v138: the samples announcement lives in one place. save()
+   runs the samples commit quietly and announces here — once
+   per stale episode, and only AFTER any migration sequence
+   has had its chance to land the write: a failure the
+   sequence is about to repair is never announced first. */
+function _announceSamples(wasStale){
+ if(_samplesStale&&!wasStale){try{showToast('Your watch samples could not be saved just now \u2014 storage is nearly full. Your workouts are saved, and the samples stay in the app until a save lands them.')}catch(e){}}
+}
+/* The split form of a stored payload: the same state with the
+   sample fields stripped from its health section, or null when
+   the payload carries no inline samples (already split, or no
+   health section at all). */
+function _splitFormOf(body){
+ if(typeof body!=='string')return null;
+ try{const p=JSON.parse(body);if(!_isObj(p)||!_isObj(p.health)||!_samplesPick(p.health))return null;
+  const h={...p.health};for(const f of SAMPLE_FIELDS)delete h[f];
+  const s=JSON.stringify({...p,health:h});return typeof s==='string'?s:null}catch(e){return null}
+}
+/* v138: the sequenced split migration. v137 committed the
+   samples store FIRST and wrote the split main only when that
+   landed — on a full origin the samples write needs the very
+   room the split frees, so the migration could never start:
+   main, rolling backup and kept-aside copy at ~1.19 MB each,
+   the ~1.15 MB samples write failing on every save, the
+   banner never clearing. The sequence frees the room in the
+   order the next step needs, verifying each step before the
+   next begins:
+   1. the split main (~51 KB) over the legacy main — from
+      here on the workouts are stored in the new layout,
+      whatever happens next;
+   2. the samples store into the freed room;
+   3. the rolling backup retires its legacy twin (the split
+      form of the previous payload — the same history, one
+      change behind, in the new layout) — once the samples
+      store has verified, so a combined copy survives until
+      the split is whole. If step 2 cannot land even after
+      step 1, the rotation runs early as relief (freeing the
+      second twin) and step 2 retries; if it still cannot
+      land, the save is complete for the workouts, the
+      samples stay in memory with the banner up, and every
+      later save retries.
+   '-corrupt' is never touched: after the split there is
+   room to keep it, and it may hold the only copy of an
+   unreadable record. A boot interrupted between steps still
+   loads whole: after step 1 the samples survive in the
+   backup's legacy copy, which the boot reads as their
+   fallback (see the boot block); after step 2 the store is
+   their authority.
+   Returns true when this save's main write and rotation were
+   performed here; false when even step 1 could not land —
+   the caller then keeps the legacy combined write. */
+function _migrateSplit(splitStr,prevBody){
+ try{localStorage.setItem(KEY,splitStr);if(localStorage.getItem(KEY)!==splitStr)throw Error('read-back mismatch');_writeMeta(KEY+'-meta',splitStr)}
+ catch(e){return false}
+ storageOK=true;
+ const rotBody=_splitFormOf(prevBody)||splitStr;
+ const rotate=()=>{try{localStorage.setItem(KEY+'-lastgood',rotBody);_writeMeta(KEY+'-lastgood-meta',rotBody);const mm=_readMeta(KEY+'-lastgood-meta');_backupStale=!(mm&&mm.len===rotBody.length)}catch(e){_backupStale=true}};
+ if(_samplesCommit({quiet:true})){rotate();return true}
+ rotate();
+ _samplesCommit({quiet:true});
+ return true;
 }
 const save=()=>{
  let str=null;try{str=JSON.stringify(state)}catch(e){str=null}
@@ -3453,19 +3539,41 @@ const save=()=>{
   if(stored>0)return;
  }
  _saveIntentional=false;
- /* v137: the samples store commits before the main write, and
-    the main payload takes its split form only when that commit
-    landed; otherwise this save keeps the combined layout. */
- if(_samplesCommit()){try{const _ss=JSON.stringify(_stateForMain());if(typeof _ss==='string')str=_ss}catch(e){}}
  /* The previous payload counts as the rolling backup only if it
     verifies (or, written before v134, at least parses as a state
     with a sessions array). A damaged current payload is never
-    rotated into the backup slot. */
+    rotated into the backup slot. It is read before anything in
+    this save writes: the v138 migration sequence and the
+    rotation both need the stored payload as it was. */
  let prevBody=null,prevMeta=null;
  try{const vb=_verifiedBody(KEY,KEY+'-meta');
   if(typeof vb==='string'){prevBody=vb;prevMeta=_readMeta(KEY+'-meta')}
   else if(vb===undefined){const cur=localStorage.getItem(KEY);if(cur){const p=JSON.parse(cur);if(p&&Array.isArray(p.sessions))prevBody=cur}}
  }catch(e){}
+ /* v137: the samples store commits before the main write, and
+    the main payload takes its split form only when that commit
+    landed. v138: the commit runs quietly and the announcement
+    is made once, after any migration sequence has had its
+    chance to land the write (see _announceSamples); a commit
+    that cannot land on a still-combined origin runs the
+    sequenced migration (see _migrateSplit) instead of leaving
+    the split unstartable. Once the split HAS landed, the main
+    payload never reverts to the combined layout: a samples
+    write that fails later leaves the samples in memory with
+    the banner up, while the workouts keep their small
+    verified payload — the un-migratable state is never
+    re-entered. */
+ const _staleBefore=_samplesStale;
+ let _splitStr=null;try{const _ss=JSON.stringify(_stateForMain());if(typeof _ss==='string')_splitStr=_ss}catch(e){}
+ let _storeBefore=false;try{_storeBefore=localStorage.getItem(KEY+'-samples')!=null}catch(e){}
+ const _committed=_samplesCommit({quiet:true});
+ let _storeNow=_storeBefore;try{_storeNow=localStorage.getItem(KEY+'-samples')!=null}catch(e){}
+ if(_committed){if(_splitStr!=null)str=_splitStr}
+ else if(_storeBefore){if(_splitStr!=null)str=_splitStr}
+ else if(_splitStr!=null&&_samplesPick(_isObj(state.health)?state.health:null)){
+  if(_migrateSplit(_splitStr,prevBody)){_announceSamples(_staleBefore);return}
+ }
+ _announceSamples(_staleBefore);
  const attempt=()=>{localStorage.setItem(KEY,str);return localStorage.getItem(KEY)===str};
  const finishSave=()=>{
   _writeMeta(KEY+'-meta',str);
@@ -3474,7 +3582,14 @@ const save=()=>{
      first save ever, or the previous payload was the damaged
      one — the backup takes the just-verified payload itself, so
      a verified backup exists after every verified save. */
-  const rotBody=(prevBody&&prevBody!==str)?prevBody:str;
+  /* v138: on the save that creates the samples store (the
+     layout transition), the backup rotates in the NEW layout
+     — the split form of the previous payload — so the
+     migration completes within one save cycle and no combined
+     twin is left for the footprint to carry. It is the same
+     history, one change behind, as the rotation has always
+     held it. */
+  const rotBody=(_committed&&!_storeBefore&&_storeNow)?(_splitFormOf(prevBody)||str):((prevBody&&prevBody!==str)?prevBody:str);
   try{localStorage.setItem(KEY+'-lastgood',rotBody);let _rotBad=false;
    if(rotBody===prevBody&&prevMeta){try{localStorage.setItem(KEY+'-lastgood-meta',JSON.stringify(prevMeta))}catch(e){_rotBad=true}}
    else{_writeMeta(KEY+'-lastgood-meta',rotBody);const _after=_readMeta(KEY+'-lastgood-meta');if(!_after||_after.len!==rotBody.length)_rotBad=true}
@@ -3769,6 +3884,68 @@ function recoverKeptAside(){
  if(committed)showToast('Recovered '+found.length+' workout'+(found.length===1?'':'s')+' from the kept-aside copy. Your existing history was not changed.');
  else showToast('Your workout'+(found.length===1?' was':'s were')+' found, but saving failed, so '+(found.length===1?'it is':'they are')+' not stored yet. The app will finish restoring '+(found.length===1?'it':'them')+' when it next opens \u2014 freeing up space on this device helps.');
 }
+/* v138: this load runs BEFORE the boot heal and the
+   recovery reconciliation further down. Both can save,
+   and a save that runs while the samples are still
+   unloaded reads their absence as a deliberate removal
+   — on a split-layout boot the heal save deleted the
+   samples store before this block ever read it, and
+   rotated the backup's legacy copy away before the
+   fallback below could read that. Order is the fix:
+   load first, then heal. (_samplesCommit also refuses
+   to retire the store before this load has run.) */
+/* v137: load the watch samples from their own store. A store
+   that verifies is the authority for the sample fields (the
+   main payload no longer carries them); a store with no meta
+   is read the way pre-meta main payloads are read — parsed
+   and cleaned; a store whose checksum disagrees is kept
+   aside under '-samples-corrupt', named in Settings, and the
+   main payload's inline copy (a legacy layout) is the
+   fallback. When no store exists yet and the payload carried
+   the samples inline, one save writes the split layout —
+   expand-and-contract: the legacy copy stays authoritative
+   until the split verifies. */
+let _samplesKeySeen=false;
+try{
+ const _svb=_verifiedBody(KEY+'-samples',KEY+'-samples-meta');
+ let _sraw=null;if(_svb===null||_svb===undefined){try{_sraw=localStorage.getItem(KEY+'-samples')}catch(e){}}
+ _samplesKeySeen=(typeof _svb==='string')||_sraw!=null;
+ const _sbody=(typeof _svb==='string')?_svb:(_svb===undefined?_sraw:null);
+ if(typeof _sbody==='string'){
+  const _sp=JSON.parse(_sbody);
+  if(_sp&&typeof _sp==='object'){
+   const _clean=_healthClean({version:1,days:{},energy:_sp.energy,hrMin:_sp.hrMin,workouts:_sp.workouts,links:_sp.links,detached:_sp.detached});
+   if(!_isObj(state.health))state.health=_healthDefault();
+   for(const f of SAMPLE_FIELDS){if(_clean[f]===undefined)delete state.health[f];else state.health[f]=_clean[f]}
+   if(typeof _svb==='string'){const _now=_samplesPick(state.health);if(_now)_samplesRefs=SAMPLE_FIELDS.map(f=>_now[f])}
+  }
+ }else if(_svb===null&&_sraw!=null){
+  try{localStorage.setItem(KEY+'-samples-corrupt',_sraw)}catch(e){}
+  try{localStorage.removeItem(KEY+'-samples');localStorage.removeItem(KEY+'-samples-meta')}catch(e){}
+  _samplesDamaged=true;
+ }
+}catch(e){}
+_samplesBootLoaded=true;
+/* v138: an interrupted sequenced migration can leave the
+   main payload in split form with no samples store yet — the
+   samples then survive only in the rolling backup's legacy
+   combined copy. Until a samples store exists, that copy is
+   the samples' fallback (the same authority order as the main
+   payload's own inline copy, one step further back). A store
+   that EXISTS but failed its checksum is the damage case
+   above, not this one: it stays quarantined and is never
+   papered over from the backup. */
+try{
+ if(!_samplesKeySeen&&!_samplesPick(_isObj(state.health)?state.health:null)){
+  let _lgb=null;const _vb2=_verifiedBody(KEY+'-lastgood',KEY+'-lastgood-meta');
+  if(typeof _vb2==='string')_lgb=_vb2;
+  else if(_vb2===undefined){try{_lgb=localStorage.getItem(KEY+'-lastgood')}catch(e){}}
+  if(_lgb){const _lp=JSON.parse(_lgb);const _pk=_samplesPick(_lp&&_isObj(_lp.health)?_lp.health:null);
+   if(_pk){const _clean=_healthClean({version:1,days:{},energy:_pk.energy,hrMin:_pk.hrMin,workouts:_pk.workouts,links:_pk.links,detached:_pk.detached});
+    if(!_isObj(state.health))state.health=_healthDefault();
+    for(const f of SAMPLE_FIELDS){if(_clean[f]===undefined)delete state.health[f];else state.health[f]=_clean[f]}}}
+ }
+}catch(e){}
 /* v44 boot self-heal: whatever shape is in storage — original-app data,
    an intermediate version, a half-migrated import, hand-edited JSON — is
    converted to the current valid shape before the first render, so an
@@ -3867,37 +4044,6 @@ try{
    }
    if(_lost.length)_reconciledLostN=_lost.length;
   }else _ledgerWrite([]);
- }
-}catch(e){}
-/* v137: load the watch samples from their own store. A store
-   that verifies is the authority for the sample fields (the
-   main payload no longer carries them); a store with no meta
-   is read the way pre-meta main payloads are read — parsed
-   and cleaned; a store whose checksum disagrees is kept
-   aside under '-samples-corrupt', named in Settings, and the
-   main payload's inline copy (a legacy layout) is the
-   fallback. When no store exists yet and the payload carried
-   the samples inline, one save writes the split layout —
-   expand-and-contract: the legacy copy stays authoritative
-   until the split verifies. */
-let _samplesKeySeen=false;
-try{
- const _svb=_verifiedBody(KEY+'-samples',KEY+'-samples-meta');
- let _sraw=null;if(_svb===null||_svb===undefined){try{_sraw=localStorage.getItem(KEY+'-samples')}catch(e){}}
- _samplesKeySeen=(typeof _svb==='string')||_sraw!=null;
- const _sbody=(typeof _svb==='string')?_svb:(_svb===undefined?_sraw:null);
- if(typeof _sbody==='string'){
-  const _sp=JSON.parse(_sbody);
-  if(_sp&&typeof _sp==='object'){
-   const _clean=_healthClean({version:1,days:{},energy:_sp.energy,hrMin:_sp.hrMin,workouts:_sp.workouts,links:_sp.links,detached:_sp.detached});
-   if(!_isObj(state.health))state.health=_healthDefault();
-   for(const f of SAMPLE_FIELDS){if(_clean[f]===undefined)delete state.health[f];else state.health[f]=_clean[f]}
-   if(typeof _svb==='string'){const _now=_samplesPick(state.health);if(_now)_samplesRefs=SAMPLE_FIELDS.map(f=>_now[f])}
-  }
- }else if(_svb===null&&_sraw!=null){
-  try{localStorage.setItem(KEY+'-samples-corrupt',_sraw)}catch(e){}
-  try{localStorage.removeItem(KEY+'-samples');localStorage.removeItem(KEY+'-samples-meta')}catch(e){}
-  _samplesDamaged=true;
  }
 }catch(e){}
 try{if(!_samplesKeySeen&&_samplesPick(_isObj(state.health)?state.health:null))save()}catch(e){}
@@ -4354,7 +4500,6 @@ const button=(label,action,variant='',extra='')=>`<button class="btn ${variant}"
    and a stripe, Undo is a real 44px button, and it sits above the tab bar
    and safe area in a surface that contrasts with the cards in both themes.
    Blocking field errors do not live here at all any more (inline, above). */
-let _toastQ=[],_toastBusy=false,_toastFinish=null,_toastExpiresAt=0,_toastHiddenAt=0;
 function _toastSettle(){
  if(_toastHiddenAt){_toastQ=_toastQ.filter(i=>i.enqueuedAt>_toastHiddenAt);_toastHiddenAt=0}
  if(_toastFinish&&_toastExpiresAt&&Date.now()>=_toastExpiresAt){const f=_toastFinish;_toastExpiresAt=0;f()}

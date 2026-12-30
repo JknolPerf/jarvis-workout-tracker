@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v137. This guide explains the systems, the
+*Written against app version v138. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v137-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v138-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -3101,3 +3101,78 @@ backup whose session carries an equipUsed record), and
 deload (r5) revised / (r7) new. The index budget is
 raised on the record to 1,440,000 (see the v137 size
 note); the stylesheet and photo store do not change.
+
+**v138 — the migration learns to sequence (owner,
+2026-12-29).** The owner's report on v137: no damage
+popup and no missing workout — the loop stayed cured —
+but Settings carried the new samples banner: "Your watch
+samples could not be saved just now — storage is nearly
+full." The v137 split could not complete on his phone:
+the origin still held the legacy layout at full size
+(combined main, rolling backup and kept-aside copy at
+~1.19 MB each, ≈3.6 MB), and writing the ~1.15 MB samples
+store needed headroom that only the split itself would
+free. The move needed the room before it could free it,
+so every save retried the samples write, failed on
+quota, kept the combined layout, and the banner stayed.
+Two fixes. (1) The migration is sequenced inside save()
+(_migrateSplit): the samples commit runs quietly; when it
+cannot land on a still-combined origin, step 1 writes and
+read-back-verifies the small split main (~51 KB), freeing
+~1.14 MB by itself; step 2 writes the samples store into
+the freed room; step 3 rotates the rolling backup to the
+split form of the previous payload, retiring the second
+legacy twin. If step 2 cannot land even after step 1,
+the rotation runs early as relief and step 2 retries; if
+it still cannot land, the workouts are stored in the new
+layout, the samples stay in memory with the banner up,
+and every later save retries. The announcement is made
+once, afterwards (_announceSamples), never before the
+sequence has had its chance. '-corrupt' is never touched
+by the migration — after the split there is room to keep
+it (the projected post-migration footprint is ≈2.5 MB),
+and on the owner's phone it still holds the only copy of
+the one unreadable v134-era record. Every step boundary
+boots whole: after step 1 the samples survive in the
+backup's legacy copy, which the boot now reads as their
+fallback until a samples store exists (a store that
+exists but fails its checksum stays quarantined — the
+fallback never papers over damage). The save that
+creates the store also rotates the backup in the new
+layout, so the migration completes within one save cycle
+on roomy origins too; and once a store exists, the main
+payload never reverts to the combined layout — a later
+samples failure leaves the samples in memory with the
+banner up instead of re-entering the un-migratable
+state. (2) A second defect of the v137 class, found by
+the reproduction probe: the toast queue's state (a let)
+sat with the toast machinery ~1,000 lines below the boot
+block, so any save()-path toast during the boot heal or
+the salvage ladder hit the temporal dead zone — the
+ReferenceError escaped as a failed load, the heal's
+try/catch misread it as a cleaning failure and re-ran the
+salvage ladder, whose own save threw again uncaught and
+halted script evaluation: a blank app. On the owner's
+phone the first samples-failing save happened to be the
+guarded one, so he saw the banner instead. The
+declaration now sits above the storage layer (rule 12
+covers state as well as helpers). (3) The gate's
+step-boundary exhibit then caught the boot's own
+ordering: the samples load sat below the heal and the
+recovery reconciliation, both of which can save — and a
+save that runs while the samples are still unloaded
+reads their absence as a deliberate removal, so a heal
+save on a split-layout boot deleted the samples store
+before the load ever read it (and rotated the backup's
+legacy copy away before the fallback above could read
+that). The load and the fallback now run before the
+heal, and _samplesCommit refuses to retire the store
+until the boot load has run. Exhibits: M138–M141 in
+the dataloss suite (the full legacy origin at the
+owner's real sizes under a tight quota, the step-boundary
+boots, the relief step under fault injection, and
+recover → reopen of an equipUsed session under the full
+origin), donor 53 (a genuine v137 backup). The index
+budget is raised on the record to 1,450,000 (see the
+v138 size note); the stylesheet and photo store do not
+change.
