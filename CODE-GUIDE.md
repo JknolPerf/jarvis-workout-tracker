@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v136. This guide explains the systems, the
+*Written against app version v137. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v136-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v137-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -3010,3 +3010,94 @@ v134/v135 guarantee changes: verified writes, the
 rolling backup, the empty-overwrite guard, salvage-first
 load and the notice-once discipline all stand, and the
 salvage/lastgood notice texts are byte-identical to v135.
+
+**v137 — the loop is named, and the samples move out
+(owner, 2026-12-29).** The owner's report on v136: "It
+keeps removing todays workout." The v136 audit had cleared
+every in-code admission class and inferred a platform
+durability loss; v137 opened with the owner's own backup
+export as the diagnostic fixture (structure and sizes
+only — the file never enters the repo or the gate) and
+reproduced the loop end-to-end in the harness. The
+mechanism is a temporal dead zone. `_cleanSession` calls
+`equipOptionsOf(rec.id)` for any exercise record carrying
+an `equipUsed` value; `equipOptionsOf` was a `const` arrow
+function defined at line ~4177 of the file, while the boot
+block that runs the cleaner during script evaluation sits
+at lines ~3260–3820. During boot the const is uninitialized,
+the call throws a ReferenceError, the per-record try/catch
+in the one admission converts the throw into a refusal, the
+strict whole-file normalizer throws, and the heal salvages
+without the record — on EVERY open. Post-boot (recovery,
+import) the const is initialized and the same record admits
+cleanly, which is the exact shape of the reported loop:
+recover brings it back, reopen removes it. Of the owner's
+21 sessions exactly one carried an `equipUsed` record
+(chest-supported-row, 'Machine', set by the v125 equipment
+picker), which is why exactly one workout vanished. The
+"damaged data" notice he saw was this bug's symptom, not
+damage: the record was structurally clean in his export.
+Three fixes. (1) `EQUIP_OPTIONS` and `equipOptionsOf` now
+live above the storage layer (the helper as a hoisted
+function declaration), with the standing rule recorded at
+the definition: anything the boot path calls must be a
+function declaration or a const defined above the boot
+block. A static census of the boot closure found no other
+live hazard of the class; exhibits M131/M132 pin the
+behavior (a branch-census payload — one session per
+cleaner branch that consults ambient helpers — must
+survive cold boots whole). (2) The samples split: the
+health sample stores (energy, hrMin, workouts, links,
+detached — about 96% of the payload by bytes, ~1.1 MB
+against ~55 KB of history) move to their own storage key,
+`KEY+'-samples'`, with its own meta and read-back-verified
+writes (`_samplesCommit`). In memory nothing changes —
+`state.health` is whole and every health surface reads it
+as before; the main payload's health section keeps the
+small fields (days, lastImportAt), and the export still
+serializes the whole state. A save writes the samples
+store first and writes the main payload in split form
+only when the samples copy just verified; a save whose
+samples write cannot land keeps the legacy combined
+layout for that save. Migration is expand-and-contract:
+a boot with no samples store reads the samples from the
+main payload's inline copy (every pre-v137 layout) and
+one save writes the split; a boot interrupted
+mid-migration still finds the samples inline. A samples
+store whose checksum disagrees is kept aside under
+`KEY+'-samples-corrupt'` and named in Settings, with the
+inline copy as fallback. The guarantee tiering is
+deliberate and recorded: the samples are derived data
+with an outside source of truth (they re-import from the
+health export; the daily aggregates stay in the protected
+main payload), so the samples store carries verified
+writes and a kept-aside copy but no rolling backup of
+its own. Unchanged samples are not rewritten (the
+cleaners always produce new arrays, so reference equality
+is the change test). (3) The explicit-tap round, from the
+owner's second report the same evening ("This skip
+deload button and restore does nothing"): the v133
+born-skipped stamp vetoed `restoreDeloadDraft` for every
+caller, so the owner's own Restore tap on the open draft
+changed nothing and the toast explained why. The stamp
+now vetoes only background callers (the default);
+`restoreDeloadDraft(week, explicit)` with the tap's
+`true` converts the open draft like any other — undone
+sets re-prefilled at deload counts and loads, done sets
+byte-identical — clears the stamp, and the confirmation
+copy says what changed, including the remaining-sets
+wording when some sets were already logged. The same
+defect class was then swept for: a confirmed history
+deletion that removes the last workout was being refused
+by the empty-overwrite guard (the save silently never
+landed; the workout returned at the next open) — the
+delete path now flags its save intentional, like the
+import path always has. Exhibits: M131–M137 in the
+dataloss suite (the loop at the real payload anatomy on
+a synthetic replica, the split, the interrupted
+migration, samples damage, delete-last, the downgrade
+boot), census health cases, donor 52 (a genuine v136
+backup whose session carries an equipUsed record), and
+deload (r5) revised / (r7) new. The index budget is
+raised on the record to 1,440,000 (see the v137 size
+note); the stylesheet and photo store do not change.
