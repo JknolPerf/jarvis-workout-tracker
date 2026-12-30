@@ -1,6 +1,6 @@
 # Forge Workout Tracker — code guide
 
-*Written against app version v135. This guide explains the systems, the
+*Written against app version v136. This guide explains the systems, the
 reasons behind them, and the traps. The code itself carries the detail:
 most blocks open with a comment saying what broke once and why the code
 looks the way it does. Read this first, then read the block you care about.*
@@ -1057,7 +1057,7 @@ synonym "Match phone" it shipped with.
 
 `service-worker.js` is small and every line is a decision:
 
-- `CACHE` is versioned (`forge-tracker-v135-jarvis`) and must be bumped in
+- `CACHE` is versioned (`forge-tracker-v136-jarvis`) and must be bumped in
   step with `APP_VERSION`. `ASSETS` lists the app's own files; a new file
   that is not listed is not available offline.
 - **Install** caches each asset with individual failure tolerated — one
@@ -2909,3 +2909,104 @@ salvage-notice-once over two cold opens, the same under
 near-quota storage, a second damaged record earning
 exactly one new notice, and the Settings description —
 M119 fails on v134 bytes.
+
+**v136 — the data layer gets one lifecycle (owner, 2026-12-29).**
+The owner's report on v135: "It removes my recent workout,
+then I do keep-aside data, it brings it back, then when I
+close and open the app it removes again. Again and again."
+His direction with it: "Rework whatever you need to
+perfect it." The audit came first (repros in the round
+notes). Every record class from the v134 census was run
+through recover → save → cold reload on the v135 bytes,
+the cleaner's idempotency was proven directly
+(clean(clean(x)) ≡ clean(x) over the profile, the donors
+and mutated variants), and the text-extraction path was
+proven equivalent to JSON.parse on the kept-aside copies:
+in a desktop engine the v135 merge, the salvage and the
+load all reach the same verdicts, and what the merge
+admits, persists. What the v135 design could not do is
+DETECT a commit that is acknowledged in-session but not
+durable — a write the platform loses between the save and
+the next open (an unflushed write on close, storage
+pressure at the moment of saving): the merge reported
+success without ever reading the stored payload back, so
+a lost commit looked exactly like a recovery that never
+happened, forever. v136 rebuilds the data layer around
+one lifecycle, in five parts.
+
+(1) **One admission.** `_admitSessions(list)` is the only
+judge of whether a stored record may enter history. The
+boot salvage, the backup import (through `normalizeState`,
+whose policy stays strict — a refused record refuses the
+whole file), the kept-aside recovery and the boot
+reconciliation all take its verdicts, admitted and refused
+alike, so the doors can never drift apart again. (2)
+**Recovery is a transaction with a retained result.**
+`recoverKeptAside` merges through the one admission,
+commits through `save()`, and then verifies the commit by
+reading the stored payload back and finding the recovered
+ids in it (`_verifyStoredIds`). The outcome is written to
+the recovery ledger (`KEY+'-recovered'`: per recovered
+session, its id, a fingerprint of the cleaned record as
+merged, the identity of the kept-aside copies it came
+from, and whether the commit verified) either way. An
+uncommitted recovery is reported as "not stored yet" —
+never as success — and if the failed save's relief ladder
+spent the kept-aside copies, the recovered records
+themselves are written back into safekeeping under
+`'-dropped'` first, so a failed recovery never costs the
+only other copy of what it found. Records the admission
+refuses are reported as unreadable ("could not be read
+well enough to bring back"), never folded into "already
+in your history"; `_droppedInfo` likewise describes only
+records that still fail admission and are not already in
+history. (3) **Boot reconciliation.** A write can be
+acknowledged in-session and still be gone at the next
+open; the ledger is the retained result that lets the
+next boot replay the recovery. Replay is exact: the
+record must still sit in the kept-aside copies, still
+pass the one admission, and still match the fingerprint
+the merge recorded — the same id under a changed record
+is a different operation and is never force-applied (the
+Stripe idempotency rule). A completed replay is reported
+once ("The app finished restoring…"); an entry whose
+record is gone or changed is concluded, reported once,
+and pruned. Pruning is the tombstone discipline: deleting
+a workout in History removes its ledger entry, a
+confirmed import clears the ledger, and delete-all
+removes the key with every other `forge-` key, so a
+finished recovery can never resurrect a workout the user
+has since removed on purpose. (4) **The rolling backup
+may not fail silently.** `finishSave`'s rotation write
+was swallowed whole when storage pressure made it throw:
+the backup copy could sit stale while every save
+reported success. It now sets `_backupStale`, and
+Settings > Your data says so in plain words ("Your
+backup copy on this device could not be updated just
+now — storage is nearly full…") until a later save
+updates it again. (5) **No stored format changed.** The
+main payload is byte-compatible with every version back
+to v121 — the round's only storage addition is the one
+new key, which older builds ignore and delete-all's
+prefix sweep already removes (expand-only, in the F1
+sense: no contract phase is owed because nothing stored
+changed shape).
+
+The failure classes, named the Berenson way — what this
+design eliminates by construction, what it detects and
+survives with data preserved, and what it cannot
+eliminate — are enumerated in the round notes
+(hidden_files/v136-build/notes.md) with the gate exhibit
+proving each claim. Exhibits M123–M130 pin the round:
+recovery surviving a cold reload for every admittable
+record class, the merge under quota pressure with the
+relief ladder engaged, three recover/reload cycles
+stable and idempotent, the lost-commit reconciliation
+(M126 — the loop class; it fails on v135 bytes), the
+delete-after-recovery tombstone, the honest refusal, the
+fault-injected uncommitted save completing at the next
+boot, and the backup-staleness line in Settings. No
+v134/v135 guarantee changes: verified writes, the
+rolling backup, the empty-overwrite guard, salvage-first
+load and the notice-once discipline all stand, and the
+salvage/lastgood notice texts are byte-identical to v135.

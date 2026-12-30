@@ -1728,7 +1728,7 @@ section.cardio-box .exercise-card:not(.complete){background:var(--panel2);border
 <script src="./switcher.js"></script>
 <script>
 'use strict';
-const APP_VERSION='v135';
+const APP_VERSION='v136';
 /* =====================================================================
    The inline script, in systems. Grep "=====" for the banner comments;
    each one states the rules of its block and the bug that taught them.
@@ -3037,12 +3037,16 @@ function _cleanPlanSwaps(v){
 function normalizeState(data){
  if(!_isObj(data)||!Array.isArray(data.sessions))throw Error('No workout history in this file.');
  if(data.sessions.length>50000)throw Error('That backup is too large to be a Forge backup.');
- const sessions=[];
- for(const s of data.sessions){
-  const clean=_cleanSession(s,false);
-  if(!clean)throw Error('A workout in this backup is damaged, so nothing was imported.');
-  sessions.push(clean);
- }
+ /* v136: the per-record verdicts come from the one canonical
+    admission (_admitSessions, with the salvage machinery
+    below). This door's POLICY stays strict — a backup with a
+    damaged workout is refused whole — but the standard that
+    judges each record is the same standard the boot salvage
+    and the kept-aside recovery apply, so the three doors can
+    never drift apart again. */
+ const _adm=_admitSessions(data.sessions);
+ if(_adm.refused.length)throw Error('A workout in this backup is damaged, so nothing was imported.');
+ const sessions=_adm.admitted;
  /* v71: history edit/delete are by id, so two finished sessions may
     never share one -- the first keeps it, later copies are regenerated,
     and no workout is dropped for a clerical collision. The draft is
@@ -3331,6 +3335,11 @@ function _setVolumeLb(x,id){/* v63 one honest tonnage rule, everywhere: external
    purpose. Delete-all needs no flag: it removes the keys itself
    and never calls save(). */
 let _saveIntentional=false;
+/* v136: set when a verified save could not also update the
+   rolling backup copy (storage pressure) — the backup may be
+   behind, and Settings says so instead of letting the
+   guarantee fail silently. */
+let _backupStale=false;
 /* ===== v134 verified writes and rolling backup =====
    Standing rule (2026-12-29): the data and its backup are updated
    dynamically and verified, so corruption can never present as an
@@ -3388,9 +3397,10 @@ const save=()=>{
      one — the backup takes the just-verified payload itself, so
      a verified backup exists after every verified save. */
   const rotBody=(prevBody&&prevBody!==str)?prevBody:str;
-  try{localStorage.setItem(KEY+'-lastgood',rotBody);
-   if(rotBody===prevBody&&prevMeta){try{localStorage.setItem(KEY+'-lastgood-meta',JSON.stringify(prevMeta))}catch(e){}}
-   else _writeMeta(KEY+'-lastgood-meta',rotBody)}catch(e){}
+  try{localStorage.setItem(KEY+'-lastgood',rotBody);let _rotBad=false;
+   if(rotBody===prevBody&&prevMeta){try{localStorage.setItem(KEY+'-lastgood-meta',JSON.stringify(prevMeta))}catch(e){_rotBad=true}}
+   else{_writeMeta(KEY+'-lastgood-meta',rotBody);const _after=_readMeta(KEY+'-lastgood-meta');if(!_after||_after.len!==rotBody.length)_rotBad=true}
+   _backupStale=_rotBad}catch(e){_backupStale=true /* v136: a backup copy that could not be updated is said out loud in Settings, never silently stale (the silent-backup-failure anti-pattern) */}
   storageOK=true;
  };
  try{if(!attempt())throw Error('read-back mismatch');finishSave()}
@@ -3463,6 +3473,27 @@ function _droppedInfo(){
      cleaning are described. */
   try{const raw=localStorage.getItem(KEY+'-corrupt');if(raw){const sv=_salvageFromRaw(raw);if(sv&&sv.dropped&&sv.dropped.length)arr=sv.dropped}}catch(e){}
  }
+ /* v136: only records that still fail the one admission
+    are described as unreadable. A record that passes —
+    including a recovered record an uncommitted save put
+    back into safekeeping — is never described as lost. */
+ if(arr.length)arr=arr.filter(rec=>{let c=null;try{c=_cleanSession(rec,false)}catch(e){}return !c});
+ /* v136: a record whose cleaned form is already in history
+    is not "kept aside and missing" — it was restored (the
+    merge keeps the raw copy aside untouched). Describing it
+    as missing would be false, so it is not described. */
+ if(arr.length){const _hist=Array.isArray(state.sessions)?state.sessions:[];
+  arr=arr.filter(rec=>{if(!_isObj(rec))return true;
+   let c=null;try{c=_cleanSession(rec,false)}catch(e){}
+   if(c&&_hist.some(s=>s.id===c.id))return false;
+   /* NOT the raw id: the damaged twin of a healthy workout
+      shares its id, and it still could not be read — it is
+      still described (M122). Only the same workout in
+      readable form (same date, same day, a shared exercise)
+      counts as already in history. */
+   const _fe=Array.isArray(rec.exercises)&&rec.exercises[0]&&typeof rec.exercises[0].id==='string'?rec.exercises[0].id:null;
+   if(_fe&&_hist.some(s=>s.date===rec.date&&s.dayId===rec.dayId&&Array.isArray(s.exercises)&&s.exercises.some(x=>x.id===_fe)))return false;
+   return true})}
  return arr.map(rec=>{
   let when='',name='';
   if(_isObj(rec)){
@@ -3475,11 +3506,27 @@ function _droppedInfo(){
  });
 }
 function _quarantineAside(raw){try{if(raw)localStorage.setItem(KEY+'-corrupt',raw)}catch(_){}}
+/* v136: THE one admission standard. Every door that lets a
+   stored workout into history — the boot salvage, the backup
+   import (through normalizeState), the kept-aside recovery,
+   and the boot reconciliation — judges records here, so a
+   record can never be admissible at one door and refused at
+   another. Returns both halves of the verdict: the cleaned
+   sessions that may enter, and the raw records that may not,
+   so every caller can account for what it refused instead of
+   dropping it silently. Policies differ per door (import
+   refuses the whole file when anything is refused; salvage
+   and recovery keep the refused aside) — the standard does
+   not. */
+function _admitSessions(list){
+ const admitted=[],refused=[];
+ if(Array.isArray(list))for(const s of list){let c=null;try{c=_cleanSession(s,false)}catch(e){c=null}
+  if(c)admitted.push(c);else refused.push(s)}
+ return {admitted,refused};
+}
 function _salvageState(parsed){
  if(!_isObj(parsed)||!Array.isArray(parsed.sessions)||!parsed.sessions.length||parsed.sessions.length>50000)return null;
- const clean=[],dropped=[];
- for(const s of parsed.sessions){let c=null;try{c=_cleanSession(s,false)}catch(e){c=null}
-  if(c)clean.push(c);else dropped.push(s)}
+ const {admitted:clean,refused:dropped}=_admitSessions(parsed.sessions);
  if(!clean.length)return null;
  let out=null;
  try{out=normalizeState({...parsed,sessions:clean}).state}catch(e){
@@ -3542,32 +3589,107 @@ function _restoreLastGood(raw){
  state=lg.state;_bootRecovery={kind:'lastgood',at:lg.at};save();
  return true;
 }
-/* v134: recovery from the kept-aside copies (Settings > Your data).
-   Reads the quarantined payload under KEY+'-corrupt' — whole if it
-   parses, record by record if it does not — plus any records the
-   boot salvage set aside under KEY+'-dropped', and merges in every
-   session whose id is not already in history. Existing sessions
-   are never overwritten, ids are preserved, and everything happens
-   on this device only, like every other data flow in the app. */
+/* v136: recovery from the kept-aside copies (Settings > Your
+   data), rebuilt as a transaction with a retained result.
+   v134/v135's merge mutated history, saved, and reported
+   success without ever checking that the stored payload held
+   the recovered workouts — a commit the platform acknowledged
+   in-session but lost before the next open (an unflushed
+   write on close, storage pressure at the moment of the
+   save) read exactly like the owner's 2026-12-29 loop: the
+   workout returns when recovered and is gone on the next
+   open, again and again, with no surface able to say why.
+   Now: the merge is judged by the one admission
+   (_admitSessions), committed through save(), and VERIFIED
+   by reading the stored payload back and finding the
+   recovered ids in it. The outcome is recorded in the
+   recovery ledger either way, and an uncommitted recovery
+   is reported as not stored yet — never as success — and
+   completed by the boot reconciliation below. Records the
+   admission refuses are reported as unreadable, never
+   folded into "already in your history". Existing sessions
+   are never overwritten, ids are preserved, and everything
+   happens on this device only. */
+function _asideCandidates(){
+ const list=[];let corruptRaw=null,droppedRaw=null;
+ try{corruptRaw=localStorage.getItem(KEY+'-corrupt')}catch(e){}
+ if(corruptRaw){let p=null;try{p=JSON.parse(corruptRaw)}catch(e){}
+  if(_isObj(p)&&Array.isArray(p.sessions))list.push(...p.sessions);
+  else list.push(..._extractSessionObjects(corruptRaw))}
+ try{droppedRaw=localStorage.getItem(KEY+'-dropped')}catch(e){}
+ if(droppedRaw){try{const arr=JSON.parse(droppedRaw);if(Array.isArray(arr))list.push(...arr)}catch(e){}}
+ return {list,corruptRaw,droppedRaw};
+}
+/* The recovery ledger: one entry per recovered session —
+   its id, a fingerprint of the cleaned record as merged,
+   the identity of the kept-aside copies it came from, when,
+   and whether its commit verified. This is the Stripe
+   idempotency pattern kept on-device: the operation's key
+   plus its retained result, so a later boot can replay the
+   result instead of re-deciding it, and the same id under a
+   changed record is a different operation that is never
+   force-applied. Pruning is the tombstone discipline:
+   deleting a workout removes its entry (see confirmModal),
+   a confirmed import clears the ledger, and delete-all
+   removes the key with every other forge- key — a finished
+   recovery can never resurrect a workout the user has
+   since removed on purpose. */
+function _ledgerRead(){try{const p=JSON.parse(localStorage.getItem(KEY+'-recovered')||'null');return Array.isArray(p)?p.filter(e=>_isObj(e)&&typeof e.id==='string'&&Boolean(e.id)):[]}catch(e){return[]}}
+function _ledgerWrite(entries){try{localStorage.setItem(KEY+'-recovered',JSON.stringify((entries||[]).slice(-50)))}catch(e){}}
+function _ledgerAdd(fresh,aside,committed){
+ if(!fresh.length)return;
+ const keep=_ledgerRead().filter(e=>!fresh.some(s=>s.id===e.id));
+ for(const s of fresh)keep.push({id:s.id,fp:_fnv(JSON.stringify(s)),aside,at:Date.now(),committed:committed?1:0});
+ _ledgerWrite(keep);
+}
+function _ledgerRemove(ids){if(!ids||!ids.length)return;const drop=new Set(ids);_ledgerWrite(_ledgerRead().filter(e=>!drop.has(e.id)))}
+/* The commit check: the stored payload itself, read back,
+   must hold every recovered id — the recovery counts as
+   stored only when the copy on disk says so. */
+function _verifyStoredIds(ids){
+ if(!ids.length)return true;
+ try{const raw=localStorage.getItem(KEY);if(!raw)return false;
+  const p=JSON.parse(raw);if(!_isObj(p)||!Array.isArray(p.sessions))return false;
+  const stored=new Set(p.sessions.map(s=>s&&s.id));
+  return ids.every(id=>stored.has(id))}catch(e){return false}
+}
 function recoverKeptAside(){
+ const {list,corruptRaw,droppedRaw}=_asideCandidates();
+ const {admitted,refused}=_admitSessions(list);
  const have=new Set(state.sessions.map(s=>s.id));
  const found=[];
- const consider=list=>{if(!Array.isArray(list))return;
-  for(const s of list){let c=null;try{c=_cleanSession(s,false)}catch(e){c=null}
-   if(c&&!have.has(c.id)){have.add(c.id);found.push(c)}}};
- try{const raw=localStorage.getItem(KEY+'-corrupt');
-  if(raw){let p=null;try{p=JSON.parse(raw)}catch(e){}
-   if(_isObj(p)&&Array.isArray(p.sessions))consider(p.sessions);
-   else consider(_extractSessionObjects(raw))}
- }catch(e){}
- try{const d=localStorage.getItem(KEY+'-dropped');
-  if(d){const arr=JSON.parse(d);if(Array.isArray(arr))consider(arr)}
- }catch(e){}
- if(!found.length){showToast('No missing workouts were found in the kept-aside copy \u2014 everything it holds is already in your history.');return}
+ for(const c of admitted){if(!have.has(c.id)){have.add(c.id);found.push(c)}}
+ /* A refused record whose id is already in history is not
+    missing — its readable twin is here. A refused record
+    with no twin is reported as what it is: held in the
+    kept-aside copy, not readable enough to restore. */
+ const refusedMissing=refused.filter(r=>!(_isObj(r)&&typeof r.id==='string'&&state.sessions.some(s=>s.id===r.id)));
+ if(!found.length){
+  if(refusedMissing.length)showToast('No workouts could be restored \u2014 the kept-aside copy holds '+refusedMissing.length+' workout'+(refusedMissing.length===1?'':'s')+' that could not be read well enough to bring back. '+(refusedMissing.length===1?'It is':'They are')+' still kept aside on this device.');
+  else showToast('No missing workouts were found in the kept-aside copy \u2014 everything it holds is already in your history.');
+  return;
+ }
  found.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
  state.sessions=[...state.sessions,...found];
- save();render();
- showToast('Recovered '+found.length+' workout'+(found.length===1?'':'s')+' from the kept-aside copy. Your existing history was not changed.');
+ save();
+ const committed=storageOK&&_verifyStoredIds(found.map(s=>s.id));
+ _ledgerAdd(found,_asideId(corruptRaw)+'|'+_asideId(droppedRaw),committed);
+ if(!committed){
+  /* The save's relief ladder may have spent the kept-aside
+     copies to make room — including the copy these workouts
+     came from. Put the recovered records themselves back
+     into safekeeping under '-dropped' (they are cleaned
+     sessions; the recovery and the reconciliation read
+     them from there), so an uncommitted recovery never
+     costs the only other copy of what it found. */
+  try{let kept=[];try{const d=JSON.parse(localStorage.getItem(KEY+'-dropped')||'null');if(Array.isArray(d))kept=d}catch(e){}
+   const keptIds=new Set(kept.map(r=>r&&r.id));
+   for(const s of found)if(!keptIds.has(s.id))kept.push(s);
+   localStorage.setItem(KEY+'-dropped',JSON.stringify(kept.slice(0,500)))}catch(e){}
+ }
+ render();
+ if(committed)showToast('Recovered '+found.length+' workout'+(found.length===1?'':'s')+' from the kept-aside copy. Your existing history was not changed.');
+ else showToast('Your workout'+(found.length===1?' was':'s were')+' found, but saving failed, so '+(found.length===1?'it is':'they are')+' not stored yet. The app will finish restoring '+(found.length===1?'it':'them')+' when it next opens \u2014 freeing up space on this device helps.');
 }
 /* v44 boot self-heal: whatever shape is in storage — original-app data,
    an intermediate version, a half-migrated import, hand-edited JSON — is
@@ -3621,6 +3743,54 @@ if(!_bootRecovery&&!(state.sessions&&state.sessions.length)){
    if(_sv3&&_sv3.state.sessions.length){state=_sv3.state;if(_sv3.dropped&&_sv3.dropped.length){try{localStorage.setItem(KEY+'-dropped',JSON.stringify(_sv3.dropped.slice(0,500)))}catch(_){}}_bootRecovery={kind:'salvage',kept:_sv3.kept,dropped:(_sv3.dropped||[]).length,dsig:_droppedSig(_sv3.dropped)};save()}}
  }
 }
+/* v136: boot reconciliation — a recovery whose commit did
+   not survive is completed here, from its ledger entry. A
+   write can be acknowledged in-session and still be gone at
+   the next open (the platform losing an unflushed write when
+   the app is closed, storage pressure at the moment of the
+   save): the merge was reported honestly as not stored, and
+   the ledger is the retained result that lets this boot
+   replay it. Replay is exact — the record must still be in
+   the kept-aside copies, still pass the one admission, and
+   still match the fingerprint the merge recorded; the same
+   id under a changed record is a different operation and
+   is never force-applied. An entry whose record is gone or
+   changed is concluded, reported once, and pruned; an entry
+   whose workout is already in history is simply done, and
+   the ledger keeps only live work. */
+let _reconciledN=0,_reconciledLostN=0;
+try{
+ const _entries=_ledgerRead();
+ if(_entries.length){
+  const _have=new Set(state.sessions.map(s=>s.id));
+  const _missing=_entries.filter(e=>!_have.has(e.id));
+  if(_missing.length){
+   const _adm=_admitSessions(_asideCandidates().list);
+   const _byId=new Map();for(const c of _adm.admitted)if(!_byId.has(c.id))_byId.set(c.id,c);
+   const _restored=[],_lost=[];
+   for(const e of _missing){
+    const _hit=_byId.get(e.id);
+    if(_hit&&_fnv(JSON.stringify(_hit))===e.fp)_restored.push(_hit);
+    else _lost.push(e.id);
+   }
+   /* Prune first — restored and concluded entries alike —
+      so no report below can ever fire twice. */
+   const _doneIds=new Set([..._restored.map(s=>s.id),..._lost]);
+   _ledgerWrite(_entries.filter(e=>!_doneIds.has(e.id)));
+   if(_restored.length){
+    _restored.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+    state.sessions=[...state.sessions,..._restored];
+    save();
+    if(storageOK&&_verifyStoredIds(_restored.map(s=>s.id))){_reconciledN=_restored.length;if(!_bootRecovery)_bootRecovery={kind:'reconciled',kept:_restored.length}}
+    else{/* Still not durable: the entries go back, and the
+       next boot tries again — silently, since the recovery
+       itself was already reported when it happened. */
+     const _back=_ledgerRead();for(const s of _restored)_back.push({id:s.id,fp:_fnv(JSON.stringify(s)),aside:'reconciled',at:Date.now(),committed:0});_ledgerWrite(_back)}
+   }
+   if(_lost.length)_reconciledLostN=_lost.length;
+  }else _ledgerWrite([]);
+ }
+}catch(e){}
 try{nutrition=normalizeNutrition(nutrition)}catch(e){nutrition=defaultNutrition()}
 dietProfile=normalizeProfile(dietProfile);
 const dayName=id=>DAYS[id]?.name||allPrograms().flatMap(p=>programDays(p)).find(d=>d.id===id)?.name||'Workout';
@@ -11328,6 +11498,7 @@ function renderSettings(){
      _lines.push('<p class="hint">The kept-aside copies stay on this device. Recovering brings back any workouts from them that are missing here \u2014 nothing already in your history is changed.</p>');
      return _lines.join('');
     }catch(e){return ''}})()}
+    ${(()=>{try{const _lgMissing=state.sessions&&state.sessions.length&&!localStorage.getItem(KEY+'-lastgood');return (_backupStale||_lgMissing)?'<p class="hint">Your backup copy on this device could not be updated just now \u2014 storage is nearly full \u2014 so it may be behind your latest workouts. Your workouts themselves are saved; freeing up space on this device lets the backup copy catch up.</p>':''}catch(e){return ''}})()}
     ${_isAppleTouch()?'<p class="hint">Exports open the share sheet, and you choose where the file goes.</p>':''}
     <p class="hint">Importing replaces the history and settings on this browser, after confirmation.</p></div>`);
  const about=setGroup('About',
@@ -12684,7 +12855,7 @@ function _doProgramStart(pid){const p=programById(pid);if(!p)return;if(state.dra
 function _doProgramRestart(){if(!state.programRun)return;if(state.draft){showToast('Finish or discard your workout in progress first, then restart the program.');return}const old=state.programRun;if(old.programId==='531'){modal={type:'coach-tm',mode:'restart'};renderModal();return} /* v53: proposals + confirm, never a silent bump */const p=programById(old.programId);const _weeks=p?p.weeks:old.weeks;const _finished=Boolean(_weeks&&runWeekRaw(old)>_weeks); /* v53: finished means the weeks are up, not the first day of the last one */state.programRuns.push({...old,status:_finished?'completed':'ended',endedAt:todayLocal()});const _baseTms=(old.tms&&Object.keys(old.tms).length)?old.tms:(p&&p.id==='531'?estimateTMs():{});const tms=_baseTms;state.programRun={id:uniqueId(),programId:old.programId,weeks:_weeks??null,startDate:todayLocal(),status:'active',createdAt:Date.now(),tms};save();showToast(_finished?'Program restarted — weights carried forward, not reset.':'Program restarted from Week 1 — the old run was saved as ended, not completed.');navigate('programs');}
 function _doDietPlanRestart(){const ap=activeDietPlan();if(!ap)return;nutrition.dietPlan={planId:ap.planId,startDate:todayLocal(),weeks:dietPlanDetail===ap.planId?dietPlanWeeksSel:ap.weeks};const t=dietPlanTargets(ap.plan);if(t)applyDietPlanTargets(ap.plan,t);saveNutrition();dietPlanDetail=null;render();showToast('Diet plan restarted: '+ap.plan.name);}
 function _doDietPlanEnd(){nutrition.dietPlan=null;nutrition.carbTargetG=null;nutrition.fatTargetG=null;saveNutrition();const c=applyCalculatedTargets();if(!c){nutrition.proteinTargetG=null;nutrition.calorieTarget='';nutrition.calcKey='';nutrition.manualTargets=false;saveNutrition()}dietPlanDetail=null;render();showToast(c?'Plan ended — targets are back to the plain calculator.':'Plan ended — set targets by hand or add your details to calculate.');}
-function confirmModal(){const m=modal;modal=null;if(m.type==='program-switch'){_doProgramStart(m.pid);return}if(m.type==='program-restart'){_doProgramRestart();return}if(m.type==='dietplan-restart'){_doDietPlanRestart();return}if(m.type==='dietplan-end'){_doDietPlanEnd();return}if(m.type==='builder-discard'){_builderDiscard();return}if(m.type==='switch'){state.draft=null;save();startWorkout(m.id)}else if(m.type==='discard'){state.draft=null;save();navigate('dashboard')}else if(m.type==='finish'||m.type==='finish-empty')finishNow();else if(m.type==='repeat-last'){state.draft=null;save();repeatLastWorkout()}else if(m.type==='delete-custom'){const _gone=(state.customPrograms||[]).find(p=>p.id===m.id);const _goneDays=new Set((_gone?.days||[]).map(d=>d.id));if(state.programRun&&state.programRun.programId===m.id){state.programRuns.push({...state.programRun,status:'abandoned',reason:'deleted',endedAt:todayLocal()});state.programRun=null}if(state.draft&&(state.draft.programId===m.id||_goneDays.has(state.draft.dayId)))state.draft=null;state.customPrograms=(state.customPrograms||[]).filter(p=>p.id!==m.id);save();programDetail=null;navigate('programs')}else if(m.type==='delete'){if(state.draft&&state.draft.id===historyDetail){showToast('Finish or discard your edit first \u2014 this workout is open for editing.');render()}else{state.sessions=state.sessions.filter(s=>s.id!==historyDetail);historyDetail=null;save();navigate('history')}}else if(m.type==='abs-clear'){clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}else if(m.type==='heat-remove'){removeDraftExercise(m.id);render()}else if(m.type==='abs-remove'){removeAbsExercise(m.id);render()}else if(m.type==='abs-preset-load'){const p=absPresetById(m.id);if(p){const r=applyAbsPreset(p);render();showToast(r.added?('Loaded combo \u201c'+p.name+'\u201d \u2014 '+r.added+' move'+(r.added>1?'s':'')+(r.skipped?', '+r.skipped+' skipped':'')+'.'):'Nothing from that combo could be added to this workout.')}else render()}else if(m.type==='abs-preset-delete'){state.absPresets=absPresets().filter(p=>p.id!==m.id);if(state.defaultAbsPresetId===m.id)state.defaultAbsPresetId=null;save();render();showToast('Preset deleted.')}else if(m.type==='fast-delete'){const f=fastingState();f.history=f.history.filter(h=>h.id!==m.id);saveNutrition();render()}else if(m.type==='swap-logged'){performWorkoutSwap(m.fromId,m.toId,{back:m.back})}else if(m.type==='import'){_saveIntentional=true;state=m.data;nutrition=m.nutrition||defaultNutrition();saveNutrition();dietProfile=m.dietProfile||defaultProfile();saveProfile();if(['men','women'].includes(m.standardsSet)){try{localStorage.setItem('forge-proof-standards-v1',m.standardsSet)}catch(e){}}save();historyDetail=null;programDetail=null;exerciseDetail=null;expanded=state.draft?state.draft.exercises.find(e=>_workingSets(e).some(t=>!t.done))?.id||state.draft.exercises[0]?.id:null;navigate('dashboard');showToast('Backup imported — '+state.sessions.length+' workout'+(state.sessions.length===1?'':'s')+' restored'+(m.format&&m.format!=='current'?' and converted to the current format':'')+'.')}else if(m.type==='health-weight-delete'){healthDeleteMetric(m.date,'weightLb');healthSyncProfileWeight(m.date);if(healthEditDate===m.date)healthEditDate=null;save();render();showToast('Weigh-in deleted — trend recalculated.')}else if(m.type==='health-delete-all'){state.health=_healthDefault();state.measurements={unit:null,entries:[]};try{localStorage.removeItem('forge-proof-standards-v1')}catch(e){} /* v58: measurements are body data; photos are only in delete-all + their own controls */for(const s of [...(state.sessions||[]),state.draft])_stripHealthSession(s);healthEditDate=null;save();render();showToast('Health data deleted from this device. Workouts and diet are untouched.')}else if(m.type==='health-workout-remove'){const hs=healthState();hs.workouts=(hs.workouts||[]).filter(w=>w.id!==m.wid);if(hs.links)for(const k of Object.keys(hs.links))if(hs.links[k]===m.wid)delete hs.links[k];if(hs.detached)hs.detached=hs.detached.filter(p=>p.split('|')[1]!==m.wid);if(hs.links)hs.links=_healthCleanLinks(hs.links,new Set(hs.workouts.map(w=>w.id)));save();render();showToast('Workout removed from this app. Your Apple Health data is untouched.')}else if(m.type==='delete-all'){/* v46: every key this app has ever written, including the quarantined corrupt copy (a full copy of history) and legacy filter keys. Keys are left absent — the true fresh-install state — rather than re-saved empty. The service-worker cache holds only app files, no user data, so offline keeps working. */Object.keys(localStorage).filter(k=>k.startsWith('forge-')).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});/* every key this app writes, including any future health data */state=defaultState();if(typeof ProofPhotos!=='undefined')ProofPhotos.wipe(); /* v58: IDB photos too; wipe() never save()s, keys stay absent */nutrition=defaultNutrition();dietProfile=defaultProfile();historyDetail=null;programDetail=null;exerciseDetail=null;expanded=null;builderDraft=null;builderPickerDay=null;moreOpen=false;navStack=[];navigate('dashboard');showToast('All your data on this device has been deleted.')}else render()}
+function confirmModal(){const m=modal;modal=null;if(m.type==='program-switch'){_doProgramStart(m.pid);return}if(m.type==='program-restart'){_doProgramRestart();return}if(m.type==='dietplan-restart'){_doDietPlanRestart();return}if(m.type==='dietplan-end'){_doDietPlanEnd();return}if(m.type==='builder-discard'){_builderDiscard();return}if(m.type==='switch'){state.draft=null;save();startWorkout(m.id)}else if(m.type==='discard'){state.draft=null;save();navigate('dashboard')}else if(m.type==='finish'||m.type==='finish-empty')finishNow();else if(m.type==='repeat-last'){state.draft=null;save();repeatLastWorkout()}else if(m.type==='delete-custom'){const _gone=(state.customPrograms||[]).find(p=>p.id===m.id);const _goneDays=new Set((_gone?.days||[]).map(d=>d.id));if(state.programRun&&state.programRun.programId===m.id){state.programRuns.push({...state.programRun,status:'abandoned',reason:'deleted',endedAt:todayLocal()});state.programRun=null}if(state.draft&&(state.draft.programId===m.id||_goneDays.has(state.draft.dayId)))state.draft=null;state.customPrograms=(state.customPrograms||[]).filter(p=>p.id!==m.id);save();programDetail=null;navigate('programs')}else if(m.type==='delete'){if(state.draft&&state.draft.id===historyDetail){showToast('Finish or discard your edit first \u2014 this workout is open for editing.');render()}else{state.sessions=state.sessions.filter(s=>s.id!==historyDetail);_ledgerRemove([historyDetail]);historyDetail=null;save();navigate('history')}}else if(m.type==='abs-clear'){clearAllAbs();render();showToast('All abs removed. Your saved combos and finished workouts are untouched.')}else if(m.type==='heat-remove'){removeDraftExercise(m.id);render()}else if(m.type==='abs-remove'){removeAbsExercise(m.id);render()}else if(m.type==='abs-preset-load'){const p=absPresetById(m.id);if(p){const r=applyAbsPreset(p);render();showToast(r.added?('Loaded combo \u201c'+p.name+'\u201d \u2014 '+r.added+' move'+(r.added>1?'s':'')+(r.skipped?', '+r.skipped+' skipped':'')+'.'):'Nothing from that combo could be added to this workout.')}else render()}else if(m.type==='abs-preset-delete'){state.absPresets=absPresets().filter(p=>p.id!==m.id);if(state.defaultAbsPresetId===m.id)state.defaultAbsPresetId=null;save();render();showToast('Preset deleted.')}else if(m.type==='fast-delete'){const f=fastingState();f.history=f.history.filter(h=>h.id!==m.id);saveNutrition();render()}else if(m.type==='swap-logged'){performWorkoutSwap(m.fromId,m.toId,{back:m.back})}else if(m.type==='import'){_saveIntentional=true;state=m.data;try{localStorage.removeItem(KEY+'-recovered')}catch(e){} /* v136: a confirmed import replaces history wholesale — the recovery ledger's retained results belong to the history it replaces, so it clears with it */nutrition=m.nutrition||defaultNutrition();saveNutrition();dietProfile=m.dietProfile||defaultProfile();saveProfile();if(['men','women'].includes(m.standardsSet)){try{localStorage.setItem('forge-proof-standards-v1',m.standardsSet)}catch(e){}}save();historyDetail=null;programDetail=null;exerciseDetail=null;expanded=state.draft?state.draft.exercises.find(e=>_workingSets(e).some(t=>!t.done))?.id||state.draft.exercises[0]?.id:null;navigate('dashboard');showToast('Backup imported — '+state.sessions.length+' workout'+(state.sessions.length===1?'':'s')+' restored'+(m.format&&m.format!=='current'?' and converted to the current format':'')+'.')}else if(m.type==='health-weight-delete'){healthDeleteMetric(m.date,'weightLb');healthSyncProfileWeight(m.date);if(healthEditDate===m.date)healthEditDate=null;save();render();showToast('Weigh-in deleted — trend recalculated.')}else if(m.type==='health-delete-all'){state.health=_healthDefault();state.measurements={unit:null,entries:[]};try{localStorage.removeItem('forge-proof-standards-v1')}catch(e){} /* v58: measurements are body data; photos are only in delete-all + their own controls */for(const s of [...(state.sessions||[]),state.draft])_stripHealthSession(s);healthEditDate=null;save();render();showToast('Health data deleted from this device. Workouts and diet are untouched.')}else if(m.type==='health-workout-remove'){const hs=healthState();hs.workouts=(hs.workouts||[]).filter(w=>w.id!==m.wid);if(hs.links)for(const k of Object.keys(hs.links))if(hs.links[k]===m.wid)delete hs.links[k];if(hs.detached)hs.detached=hs.detached.filter(p=>p.split('|')[1]!==m.wid);if(hs.links)hs.links=_healthCleanLinks(hs.links,new Set(hs.workouts.map(w=>w.id)));save();render();showToast('Workout removed from this app. Your Apple Health data is untouched.')}else if(m.type==='delete-all'){/* v46: every key this app has ever written, including the quarantined corrupt copy (a full copy of history) and legacy filter keys. Keys are left absent — the true fresh-install state — rather than re-saved empty. The service-worker cache holds only app files, no user data, so offline keeps working. */Object.keys(localStorage).filter(k=>k.startsWith('forge-')).forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});/* every key this app writes, including any future health data */state=defaultState();if(typeof ProofPhotos!=='undefined')ProofPhotos.wipe(); /* v58: IDB photos too; wipe() never save()s, keys stay absent */nutrition=defaultNutrition();dietProfile=defaultProfile();historyDetail=null;programDetail=null;exerciseDetail=null;expanded=null;builderDraft=null;builderPickerDay=null;moreOpen=false;navStack=[];navigate('dashboard');showToast('All your data on this device has been deleted.')}else render()}
 /* One delegated listener for almost every tap in the app. Routing order
    is deliberate: info sheets and help, the first-use hint gate (which
    may intercept an action once and replay the pending target), prefix
@@ -13221,6 +13392,13 @@ applyTheme();render();_v71SchedulePhotos();
    and a load with no recovery never raises a damage popup while
    the data on screen is intact. */
 try{
+ /* v136: a recovery the boot reconciliation concluded as
+    unfinishable is reported once, here — its ledger entry
+    was already pruned by the reconciliation, so this can
+    never fire twice for the same recovery. */
+ if(_reconciledLostN>0&&(!_bootRecovery||_bootRecovery.kind==='reconciled')){
+  showToast(_reconciledLostN===1?'One restored workout could not be finished \u2014 the kept-aside copy no longer holds it, so it could not be brought back.':'Some restored workouts could not be finished \u2014 the kept-aside copy no longer holds them, so they could not be brought back.');
+ }
  if(_bootRecovery){
   const _c=localStorage.getItem(KEY+'-corrupt')||'';
   const _cid=_asideId(_c);
@@ -13235,6 +13413,8 @@ try{
    if(!_reported){
     showToast('Some of your saved data was damaged. Everything the app could read is loaded: '+_bootRecovery.kept+' workout'+(_bootRecovery.kept===1?'':'s')+' kept'+(_bootRecovery.dropped?(', and '+_bootRecovery.dropped+' could not be read and ')+(_bootRecovery.dropped===1?'was':'were')+' kept aside':'')+'.');
    }
+  }else if(_bootRecovery.kind==='reconciled'){
+   showToast('The app finished restoring '+_bootRecovery.kept+' workout'+(_bootRecovery.kept===1?'':'s')+' that could not be saved before. '+(_bootRecovery.kept===1?'It is':'They are')+' in your history now.');
   }else if(_old!==_cid){
    try{localStorage.setItem(KEY+'-corrupt-notified',_cid)}catch(e){}
    if(!_oldV134){
